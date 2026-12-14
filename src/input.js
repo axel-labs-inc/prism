@@ -196,14 +196,25 @@ function inputs(){
     e.preventDefault()
     const now=performance.now(),dt=now-lastWheel;lastWheel=now
     if(now<lockUntil||transition){wheel=0;return}
+    const dy=e.deltaY*(e.deltaMode?22:1)
+    if(!dy)return
+    if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
     const h=rayHit(e)
-    if(!e.ctrlKey&&(e.deltaY>0&&view===1&&destZoom<=1.01||e.deltaY<0&&h)){
-      wheel=dt>150||wheel*e.deltaY<0?e.deltaY:wheel+e.deltaY
-      if(Math.abs(wheel)*(e.deltaMode?22:1)>=38){
-        if(wheel>0)back();else enter(h)
-        lockUntil=now+740;wheel=0
-      }
-    }else magnifyAround(Math.exp(-e.deltaY*(e.ctrlKey?.009:.0015)),e.clientX,e.clientY)
+    const canEnter=dy<0&&h&&(view===0||view===1)
+    const canExit=dy>0&&view===1
+    // Always zoom closer/farther physically first before crossing a granularity boundary.
+    if(canEnter&&destZoom>=1.58){
+      magnifyAround(Math.exp(-dy*.0012),e.clientX,e.clientY)
+      wheel=dt>180||wheel>0?dy:wheel+dy
+      if(-wheel>=48){enter(h);lockUntil=now+720;wheel=0}
+    }else if(canExit&&destZoom<=.82){
+      magnifyAround(Math.exp(-dy*.001),e.clientX,e.clientY)
+      wheel=dt>180||wheel<0?dy:wheel+dy
+      if(wheel>=48){back();lockUntil=now+720;wheel=0}
+    }else{
+      wheel=0
+      magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
+    }
   },{passive:false})
   $('#layers').onpointerover=e=>{const b=e.target.closest('[data-layer]');if(b&&spineDrag===null){hoverLayer=+b.dataset.layer;dirty()}}
   $('#layers').onpointerleave=clearTip
