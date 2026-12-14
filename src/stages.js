@@ -1,0 +1,444 @@
+function gridScores(){
+  const supplied=slice().logits
+  if(supplied)return supplied
+  if(!simulation()||!route().length||!selected().weights?.[layer])return
+  const floor=Math.log(Math.max(1e-12,Math.min(...selected().weights[layer])))
+  return many(256,i=>{
+    const j=route().indexOf(i)
+    return j<0?floor-.24-5*noise(i)**.68:Math.log(Math.max(1e-12,weightOf(j)))
+  })
+}
+function gateBoard(x,h,d,microView=false){
+  const logits=gridScores(),max=logits&&Math.max(...logits),low=logits&&Math.min(...logits)
+  slab([x,0,0],.32,h,d,W,.92)
+  const twin=compare?.b.routes[layer]
+  for(let i=0;i<256;i++){
+    const r=route().indexOf(i),sel=i===focusId(),inB=!!twin?.includes(i),both=inB&&r>=0
+    const c=sel||both?W:r<0?inB?A:S:G
+    if(inB&&r<0&&!sel){const p=microView?[x-.18,(7.5-(i>>4))*h*.113,(i%16-7.5)*d*.113]:gatePin(i);rect(p,h*.045,d*.044,A,1,0,.5,.009);lens(p,A,8.5);continue}
+    const p=microView?[x-.18,(7.5-(i>>4))*h*.113,(i%16-7.5)*d*.113]:gatePin(i)
+    const val=logits?cap((logits[i]-low)/(max-low||1)):0
+    rect(p,h*.045,d*.044,c,r>=0||sel?1:.36,0,sel?.76:r>=0?.53:.02+.31*val,.009)
+    if(r>=0||sel)lens(p,c,sel?13:both?11:8.5)
+    else if(logits)dot(p,c,3.1,val*.92);else if(microView)dot(p,W,2.4,.34)
+    pick(p,[.08,h*.119,d*.121],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:'256 × 2,048 · gate '+(i+1),desc:'The gate scores each expert and forwards the eight winners.',metric:(logits?'Logit '+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top 8':'No route':percent(weightOf(r))+' share')})
+  }
+  pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:'256 × 2,048 · softmax',desc:'Each row scores one expert. Eight switches open for this token.',metric:route().length?expName(0)+' · '+percent(weightOf(0)):'No route'})
+}
+function planePoint(i,j,wide){
+  const field=waveCache,N=field.n,u=(i-(N-1)/2)/(N/2),v=(j-(N-1)/2)/(N/2)
+  const z=field.values[i*N+j]*field.scale
+  const p=wide?[u*4.08,cap(z,-2.3,2.3)*1.26,v*3.7]:[-4.14+cap(z,-1.32,1.32)*.56,u*2.21,v*1.58]
+  return [p,z]
+}
+function manifold(wide){
+  // A 32 × 32 block average is drawn at its own resolution: every vertex is one real block mean.
+  const N=statePlane().n,step=N===128?wide?1:2:1,major=N===128?step*4:4
+  let previous=[]
+  for(let i=0;i<N;i+=step){
+    let last
+    for(let j=0;j<N;j+=step){
+      const [p,z]=planePoint(i,j,wide),c=z>.27?G:z<-.34?A:W
+      if(i)edge(p,previous[j],c,j%major?N===32?.24:.122:.65)
+      if(j)edge(p,last,c,i%major?N===32?.2:.10:.49)
+      if(!(i%major)&&!(j%major))dot(p,c,wide?4:3,.76)
+      else if(N===32)dot(p,c,wide?2.6:1.8,.42)
+      if(wide&&!film&&depth===2)fieldPoints.push({kind:'surface',i:i*N+j,p})
+      previous[j]=last=p
+    }
+  }
+}
+function sparsePages(wide){
+  for(let i=0;i<512;i++){
+    const u=i%32-15.5,v=(i>>5)-7.5,value=slice().pages?.[i]??(simulation()?noise(i)*.72+.28:0)
+    const p=wide?[u*.263,-.84,v*.47]:[-4.14,u*.132,v*.2]
+    const c=value||!simulation()&&!slice().pages?A:S
+    rect(p,wide?.206:.052,wide?.105:.083,c,value?.55:.39,wide?1:0,cap(value)*.27,.014)
+    if(wide&&depth===2)fieldPoints.push({kind:'pages',p:[p[0],p[1]+1.96*cap(value),p[2]],i})
+    if(value){
+      const top=wide?[p[0],-.84+1.96*cap(value),p[2]]:[p[0]+.21*cap(value),p[1],p[2]]
+      edge(p,top,A,.64);dot(top,A,wide?4:2.8,.58)
+    }
+  }
+}
+function pipeline(){
+  const q=isSparse(),c=q?A:G,m=stageSize.w<600,u=cap(depth),v=cap(depth-1),ids=route()
+  opacity=easing(u*1.5)*(1-easing(v*1.6))
+  matScale=.035+.965*u+.62*v;anchor=v?targetPoint():[originX(layer),0,0]
+  const label=(p,s,color,dy,dx=0)=>{
+    if(m&&['4 streams','Proj.','Mix × 4','Merge'].includes(s))return
+    tag(p,s,color,dx,dy,'part')
+  }
+  const wire=(a,b,col,n,h,z,bend,spread)=>bundle(a,b,col,n,h,z,bend,spread)
+  const item=(p,w,h,d,title,dims,desc,metric,kind,slot)=>pick(p,[w,2*h,2*d],{title,dims,desc,metric,kind,slot})
+  if(!only){
+    if(layer){tag([plate(layer-1),1.72,-1.65],layer===1?'01':'01–'+pad(layer),S,m?-1.36:-.75,.84,'node');wire([plate(layer-1),0,0],[-8.15,0,0],W,18,1,.43)}
+    if(layer<39){tag([plate(layer+1),1.72,-1.65],layer===38?'40':pad(layer+2)+'–40',S,m?1.35:.91,.84,'node');wire([8.05,0,0],[plate(layer+1),0,0],G,20,1,.4)}
+  }
+  const streamsX=only?-9.18:-8.06
+  for(let j=0;j<4;j++){
+    const p=[streamsX,1.5-j,0]
+    slab(p,.34,.42,.99,W,.9,8)
+    item(p,.44,.48,1,'Residual stream '+(j+1),'4 × 2,048','The stream carries a separate copy of the residual through the layer.','Token '+selected().token)
+    wire(p,[-6.48,(1.5-j)*1.16,0],c,12,.32,.69,.1,1)
+  }
+  label([streamsX,-1.95,.58],'4 streams',W,-.94)
+  const n=q?3:4
+  for(let j=0;j<n;j++){
+    const y=(.5*(n-1)-j)*4.54/n,p=[-6.48,y,0]
+    slab(p,.39,2/n,1.31,c,.98,12)
+    item(p,.49,2/n,1.31,['Query','Key','Value','Gates'][j]+' projection',q?'16 Q · 2 KV heads':'16 QK · 32 V heads',['Queries describe what the token needs to retrieve.','Keys describe how to find the stored information.','Values carry the information returned to the residual.','Gates control how much memory persists and how much is written.'][j],q?'512 groups':j===3?'Write β '+percent(gate('beta')):'128 channels per head')
+    wire(p,[-4.2,y*.93,0],c,18,1.8/n,1.06,.08,1.36)
+  }
+  label([-6.48,2.26,-1],q?'Q · K · V':'QKV + gates',c,.96)
+  if(q)sparsePages(false);else manifold(false)
+  rect(stateAnchor,2.25,1.64,c,.67,0,.025)
+  label([-4.12,-2.26,1.5],m?q?'Sparse KV':'State':q?'Sparse attention':'Recurrent state',c,-.98)
+  item(stateAnchor,1.04,2.28,1.57,q?'Sparse attention':'Gated DeltaNet',q?'512 groups × 4 entries':'128 × 128 · 32 V heads',q?'The indexer selects context groups before attention reads their keys and values.':'Each head updates a fixed-size memory in place as tokens arrive.',q?simulation()||slice().pages?'512 scores · 2,048 entries':'512 slots · schematic':'α '+percent(gate('alpha'))+'   β '+percent(gate('beta')),'state')
+  const proj=[-2.15,0,0],mixP=[-.56,0,0]
+  wire(stateAnchor,proj,c,45,1.98,1,.06,.87)
+  slab(proj,.29,1.94,1.18,W,.79,22)
+  label([-2.15,1.97,-1],m?'Proj.':'Projection',W,1.05)
+  item(proj,.48,1.96,1.2,'Output projection','→ 2,048 channels','The projection combines head outputs into one residual update.',q?'16 query heads':'32 value heads')
+  wire(proj,mixP,W,26,1.52,.8,-.12,.92)
+  for(let j=0;j<16;j++){
+    const p=[-.56,(1.5-(j>>2))*.76,(j%4-1.5)*.54],val=slice().mixer?.[j]??(simulation()?noise(j):0)
+    slab(p,.22,.339,.25,G,.73,3);dot(p,G,6+val*5,.32+val*.64)
+    item(p,.36,.37,.26,'Stream mixer','4 × 4 · Hyper-Connection','The mixer recombines the four streams before routing.','Mix '+((j>>2)+1)+' → '+((j%4)+1)+' · '+(simulation()||slice().mixer?val.toFixed(3):'—'),undefined,j)
+  }
+  label([-.56,-1.5,.96],'Mix × 4',G,-1.33)
+  wire(mixP,[1.31,0,0],W,27,1.36,.69,0,1.39)
+  gateBoard(1.39,2.22,1.61)
+  label([1.32,2.25,-1.48],'Router',G,1)
+  // Compare: token B's experts that A did not use run as a pink stream past the bank; shared experts turn ivory.
+  const twin=compare?.b.routes[layer]
+  if(twin)for(const [k,e] of twin.entries())if(!ids.includes(e))wire(gatePin(e),[8.04,(1.5-k*.43)*.68,0],A,6,.12,.5,(k%2?1:-1)*.32,.5)
+  for(let i=0;i<9;i++){
+    const shared=i===8,p=block(i),active=shared||ids[i]!==undefined,sel=!shared&&focusId()===ids[i],both=!shared&&twin?.includes(ids[i]),col=shared?A:sel||both?W:active?G:S
+    const w=shared?1.49:.88,h=shared?.395:.416,d=shared?.85:.76
+    if(active){
+      const from=shared?mixP:gatePin(ids[i]),y=shared?-1.69:(i%2?1:-1)*.14
+      wire(from,[p[0]-w/2,p[1],p[2]],shared?A:sel?W:beam,sel?15:8,.074,.113,y,3.5)
+      if(!matrix)lens(from,col,sel?13:4.4)
+      wire([p[0]+w/2,p[1],p[2]],[8.04,p[1]*.68,0],col,7,.29,.46,.08,.32)
+    }
+    slab(p,w,h,d,col,sel?1.41:.98,10)
+    for(let j=0;j<3;j++){const z=p[2]+d+.012,x=p[0]+(j-1)*w*.23;edge([x,p[1]-h*.78,z],[x,p[1]+h*.78,z],col,.63);dot([x,p[1]+h*.78,z],col,4.8,.82)}
+    const id=shared?undefined:ids[i]
+    if(!shared&&compare?.b.routes[layer]?.includes(ids[i]))for(const k of [1.12,1.3])rect([p[0]-w/2-.02,p[1],p[2]],h*k,d*k,W,k<1.2?.9:.4,0,0,.04)
+    pick(p,[w,2*h,2*d],{id,rank:i,kind:active?'expert':undefined,title:expName(i),dims:'3.15M weights · '+(shared?'BF16':'FP8')+' SwiGLU',desc:shared?'An independent gate adds this expert to every token.':'The expert transforms the token and returns a weighted update to the residual.',metric:(shared?'Shared gate ':'Route '+(i+1)+' · ')+percent(weightOf(i))})
+  }
+  label([5.02,2.46,-.62],'Experts × 8',G,1.14)
+  label([5,-3.09,.59],'Shared + 1',A,-.86)
+  const merge=[8.04,0,0]
+  slab(merge,.35,2.13,1.27,W,.92,19)
+  item(merge,.42,2.16,1.32,'Residual merge','4 × 2,048','Weighted expert outputs and the shared path rejoin the residual.',ids.length+' routed + 1 shared')
+  label([8.04,-2.13,1.21],'Merge',W,-1.03)
+  matScale=opacity=1
+}
+
+
+function anatomy(){
+  const wide=stageSize.w>600,sim=simulation(),s=slice(),r=selected(),id=rank===8?'shared':route()[rank]
+  const col=rank===8?A:G
+  const part=(x,y,h,d,t,c,title,dims,desc,metric,detail=18)=>{
+    const p=[x,y,0]
+    slab(p,t,h,d,c,.9,detail)
+    pick(p,[t+.13,h*2,d*2],{title,dims,desc,metric})
+    return p
+  }
+  const note=(x,y,t,c=G,u=.95,z=0)=>tag([x,y,z],t,c,0,u,'part')
+  const vector=(x,h,c=G)=>{
+    const real=s.inputVec,peak=real?Math.max(1e-6,...Array.from(real.subarray(0,64),Math.abs)):1
+    for(let i=0;i<64;i++){
+      const y=(i-31.5)*h/32,v=real?real[i]/peak:s.taps?.find(t=>t.matrix==='input'&&t.col===i)?.value
+      const a=[x,y,0],b=[x+.06,y,(v||0)*.85]
+      edge(a,b,v<0?A:c,.94);dot(b,v<0?A:c,4.6,finite(Math.abs(v))?.92:.23)
+    }
+    pick([x,0,0],[.41,2*h,1.5],{title:'Input vector',dims:'2,048 channels',desc:'Each channel carries one coordinate of the token representation.',metric:'First 64 coordinates · '+(real?provenance(true):s.taps?.some(t=>t.matrix==='input')?'sparse sample':'unsampled')})
+    note(x,-h,wide?'x · 2,048':'x',W,-1.06)
+    return [x,0,0]
+  }
+  if(micro==='expert'){
+    const x=vector(-10.2,2.08),weight=weightOf(rank),act=s.channels?.[id]
+    const precision=rank===8?'BF16':'FP8'
+    const values=channels().values
+    const max=values?Math.max(...values.map(Math.abs),.00001):1
+    for(let j=0;j<2;j++){
+      const y=j?-1.59:1.59,c=j?A:G
+      const p=part(-6.56,y,1.12,1.77,.69,c,j?'Up projection':'Gate projection','512 × 2,048 · '+precision,j?'The up projection produces candidate features.':'SiLU turns the gate projection into a signed scale for each feature.', '1,048,576 weights',23)
+      note(p[0]+(j?1.04:0),y*1.53,(j?'W_up':'W_gate')+(wide?' · '+precision:''),c,j?-1.16:1.19,j?1.46:-1)
+      bundle(x,p,c,35,1.75,.43,0,.55);bundle(p,[-3.58,0,0],c,37,1.03,1.35,0,.33)
+    }
+    const centre=[-3.58,0,0]
+    for(let j=0;j<5;j++)rect([centre[0]+j*.052,0,0],.72,.73,W,.74,0,.061)
+    lens(centre,W,16)
+    pick(centre,[.45,1.52,1.52],{title:'SiLU(gate) ⊙ up',dims:'512 products',desc:'Each gate scales the corresponding up channel.',metric:'Elementwise multiplication'})
+    bundle(centre,[-2.66,0,0],W,24,.34,.35,0,.1)
+    const x0=-2.68,extent=5.75
+    for(let j=0;j<512;j++){
+      const x=x0+(j%128)*extent/127,z=((j>>7)-1.5)*.69
+      const y=values?values[j]/max:0,c=y<0?A:G
+      if(!values){
+        const p=[x0+(j%32)*extent/31,((j>>5)-7.5)*.246,0]
+        dot(p,W,5.3,.87)
+        if(j%32<31)edge(p,[p[0]+extent/31,p[1],0],G,.34)
+        if(j%32===0)curve(centre,p,G,.46,j/512)
+        if(j%32===31)curve(p,[4.91,0,0],G,.45,j/512)
+        continue
+      }
+      const a=[x,0,z],b=[x,Math.sign(y)*Math.sqrt(Math.abs(y))*2.58,z]
+      edge(a,b,c,.68);dot(b,c,3.6,.46)
+      if(Math.abs(y)>.15){dot(b,c,7,.59);dot(b,c,18,.13)}
+      if(!film&&depth===2)fieldPoints.push({kind:'channels',i:j,p:b})
+    }
+    if(values)for(let k=0;k<4;k++)edge([x0,0,(k-1.5)*.69],[x0+extent,0,(k-1.5)*.69],S,.51)
+    note(.16,2.52,'SiLU(gate) ⊙ up',W,1.2,-.87)
+    note(.16,-2.36,values?'512 channels':'512 channel slots · unsampled',W,-1.08,.93)
+    const down=part(5.57,0,2.13,1.82,.66,col,'Down projection','2,048 × 512 · '+precision,'The projection returns the activated channels to residual width.','1,048,576 weights',29)
+    note(5.57,2.15,'W_down',col,1.13,-1.31)
+    bundle([3.18,0,0],down,col,38,.22,.95,.05,8)
+    bundle(down,[8.31,0,0],col,38,1.87,1.22,0,.32)
+    const m=part(8.36,0,.66,.77,.28,col,rank===8?'Shared gate':'Router share','2,048 channels','The scalar weights this contribution before it joins the residual.',percent(weight),8)
+    bundle(m,[10.17,0,0],W,23,.49,.5,0,.21);lens([10.17,0,0],col,9);pick([10.17,0,0],[1,1,1],{title:'Residual merge',dims:'2,048 values',desc:'Weighted outputs rejoin the residual.'})
+    note(8.36,-.75,'× '+percent(weight),col,-1.41)
+    note(10.17,1.17,'Residual',W,.98)
+    return
+  }
+  if(micro==='router'){
+    const x=vector(-9.85,2.24,W),scores=gridScores(),ids=route()
+    const cut=slice().logits?cutoff():null
+    const sorted=cut?cut.order:scores?many(256,i=>i).sort((a,b)=>scores[b]-scores[a]||a-b):ids.slice().sort((a,b)=>weightOf(ids.indexOf(b))-weightOf(ids.indexOf(a)))
+    bundle(x,[-7.01,0,0],G,48,2.03,.62,0,1.16)
+    gateBoard(-7.02,2.79,2.05,true)
+    note(-7.02,2.83,wide?'W_router · 256 × 2,048':'W_router',W,.91,-1.45)
+    const min=scores?scores[sorted[255]]:0,max=scores?scores[sorted[0]]:1
+    const probs=scores&&scores.map(x=>Math.exp(x-max)),sum=probs?.reduce((a,b)=>a+b)
+    const start=-4.42,finish=5.55
+    const loc=i=>start+(scores?Math.sqrt(i/255):i<=8?.30*Math.sqrt(i/8):.30+.70*(i-8)/247)*(finish-start)
+    let prev
+    const height=i=>scores?5.12*(scores[sorted[i]]-min)/(max-min||1):4.89*(weightOf(ids.indexOf(sorted[i]))||0)/Math.max(.000001,...ids.map((_,j)=>weightOf(j)||0))
+    for(let j=0;j<6;j++)edge([start,-2.47+j,0],[finish,-2.47+j,0],S,.14)
+    for(let i=0;i<sorted.length;i++){
+      const k=sorted[i],j=ids.indexOf(k),x=loc(i),c=j>=0?G:S
+      const p=[x,-2.47,0],a=[x,-2.47+height(i),0]
+      edge(p,a,c,j>=0?.97:.43)
+      if(j>=0||k===focusId()){
+        for(let m=-3;m<=3;m++)edge([x+.014*m,p[1],0],[x+.014*m,a[1],0],c,.49)
+        lens(a,c,k===focusId()?13:6)
+      }
+      if(probs){
+        const point=[x,-2.36+probs[k]*4.94,.22]
+        if(prev)curve(prev,point,A,1,-1,0,6)
+        if(i<10)lens(point,A,5)
+        prev=point
+      }
+      pick([x,-2.47+height(i)/2,0],[.035,height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?'Softmax probability '+percent(probs[k]/sum)+' before top-eight normalization.':'Full logits unavailable.',metric:(scores?'Logit '+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
+    }
+    if(scores&&ids.length){
+      const cutoff=loc(7.5)
+      for(let i=0;i<24;i++)edge([cutoff,-2.61+i*.243,0],[cutoff,-2.48+i*.243,0],G,.93)
+      const margin=scores[sorted[7]]-scores[sorted[8]]
+      note(cutoff,3.12,'Top 8',G,.53)
+      note(cutoff+.06,-2.47,cut?.tied?'#8 and #9 tie at Q8':'#9 missed by '+margin.toFixed(3),G,-1.42)
+      note(2.32,2.12,'248 excluded',W,1.38)
+      note(-2.42,-2.47,'Softmax',A,-1.04);if(wide)note(3.28,-2.47,'Rank · √ scale',W,-1.04)
+    }else if(ids.length===8){
+      const cutoff=loc(7.65)
+      for(let i=0;i<24;i++)edge([cutoff,-2.61+i*.243,0],[cutoff,-2.48+i*.243,0],G,.93)
+      note(cutoff,3.12,'Top 8',G,.53)
+      note(2.24,2.05,'248 excluded · schematic',W,1.38)
+      note(-2.69,-2.47,'Relative weight',G,-1.04)
+      note(2.4,-2.47,'Logits not recorded',W,-1.04)
+      for(let i=0;i<8;i++){
+        const point=[loc(i),-2.47+height(i),.12]
+        if(prev)curve(prev,point,A,.9,-1,0,12)
+        prev=point
+      }
+      // No rank, identity, probability or tooltip is assigned to an unobserved gate.
+      for(let i=8;i<256;i++){
+        const u=(i-8)/247,h=.13+3.05*(1-u)**1.75
+        edge([loc(i),-2.47,0],[loc(i),-2.47+h,0],W,.29)
+      }
+    }
+    for(let j=0;j<ids.length;j++){
+      const y=2.24-j*.64,x=6.66,w=weightOf(j),hot=ids[j]===focusId()
+      const p=[x,y,0],k=ids[j]
+      edge(p,[10.28,y,0],S,.28)
+      const b=[x+Math.min((w||0)*10,3.7),y,0]
+      for(let m=-3;m<=3;m++)edge([x,y+m*.025,0],[b[0],y+m*.025,0],G,hot?1:.64)
+      lens(b,G,hot?10:5)
+      pick([8.36,y,0],[3.95,.53,.6],{id:k,title:expName(j),dims:'Rank '+(j+1),desc:'This share multiplies the expert output.',metric:percent(w)})
+      if(wide)tag([8.37,y+.31,0],'E'+pad(k,3)+'   '+percent(w),W,0,0,'share')
+    }
+    note(8.34,2.88,'Route share',G,.82)
+    return
+  }
+  if(isSparse()){
+    const ix=part(-7.16,0,2.48,1.98,.64,A,'Lightning Indexer','4 × 128','The indexer scores compressed groups of four context entries before the sparse read.','Budget · 2,048 entries',30)
+    note(-7.16,2.48,'Lightning Indexer',A,1.06,-1.56)
+    for(let i=0;i<160;i++){
+      const p=[-10+Math.floor(i/40)*.34,(i%40-19.5)*.121,0]
+      dot(p,W,3.7,.65);if(!(i%4))curve(p,ix,A,.29,i/160)
+    }
+    pick([-9.5,0,0],[1.5,5,.4],{title:'Context groups',dims:'Example budget',desc:'The indexer searches the available context before selecting groups.'});note(-9.42,-2.45,'Context',W,-.86)
+    bundle(ix,[-4.15,-.84,0],A,48,2.17,1.5,0,.15)
+    sparsePages(true)
+    note(0,1.04,wide?'512 groups × 4 entries':'512 × 4',A,1.43,-3.42)
+    pick([0,.06,0],[8.2,1.98,7.42],{title:'Selected KV groups',dims:'512 groups × 4 entries',desc:'Pink marks the selected group scores, ordered by slot in the budget.',metric:sim||s.pages?'512 slots':'512 slots · schematic'})
+    for(let i=0;i<16;i++){
+      const y=(i-7.5)*.319,p=[7.04,y,0]
+      slab(p,.68,.108,.94,i<8?G:A,.82,3)
+      pick(p,[.68,.23,1.88],{title:'Query head '+(i+1),dims:'KV head '+(1+(i>>3)),desc:'This query shares keys and values with seven other heads.',metric:'Weighted sum · 256 channels'})
+      const a=[4.17,-.62,(i-7.5)*.45]
+      pulse(curve(a,p,A,.7,i/16),A,5,i/16)
+      curve(p,[9.65,0,0],W,.66,i/16)
+    }
+    lens([9.65,0,0],G,12);pick([9.65,0,0],[1,1,1],{title:'Value sum',dims:'16 heads',desc:'Each output is the sum of selected values weighted by attention.'})
+    note(7.04,2.56,'16 Q / 2 KV',W,1.07)
+    note(9.35,-.45,'Value sum',G,-1.44)
+    pick([7.04,0,0],[.72,5,1.88],{title:'Grouped-query attention',dims:'16 Q · 2 KV',desc:'Eight query heads share each KV head to compute a weighted sum.',metric:'256 channels per head'})
+  }else{
+    const available=sim||(s.head??0)===head,plane=statePlane()
+    for(let i=0;i<2;i++){
+      const y=i?-1.39:1.39,c=i?A:G,v=!plane.measured?(i?plane.beta:plane.decay):available?gate(i?'beta':'alpha'):undefined
+      const p=part(-7.23,y,.86,1.65,.32,c,i?'Write gate β':'Decay α','V head '+pad(head+1),i?'The write gate scales the key and value correction.':'Decay determines how much of the previous memory remains.',(plane.measured?'':'Example · ')+percent(v),14)
+      bundle(p,[-4.05,0,0],c,24,.65,1.48,0,1.36)
+      for(let j=0;j<32;j++){
+        const x=-10.38+j*.076
+        edge([x,y-.28,0],[x,y+.28,0],c,j<v*32?.94:.2)
+      }
+      note(-8,y*1.63,(i?'β · ':'α · ')+percent(v),c,i?-1.2:1.2)
+    }
+    manifold(true)
+    rect([0,-1.71,0],3.87,4.21,W,.47,1,.021)
+    const blk=statePlane().block
+    note(0,1.57,blk?wide?'State · 32 × 32 block-avg':'32 × 32 block-avg':wide?'State · 128 × 128':'128 × 128',W,.79,-3.43)
+    note(0,-1.71,'Fixed state · 0 KV',G,-.76,3.81)
+    pick([0,0,0],[8.24,3.46,7.5],{title:'Recurrent state',dims:(blk?'32 × 32 block-avg of 128 × 128':'128 × 128')+' · V head '+pad(head+1),desc:'After decay, the write gate scales the correction between the incoming value and the current prediction.',metric:blk?provenance(true,'state')+' · 1,024 block means':available&&(s.surface||sim)?'16,384 entries per head':'Schematic · 16,384 entries per head'})
+    const o=part(7.31,0,2.1,1.88,.42,G,'Readout','128 channels','The query reads the updated memory for this head.','Value head '+pad(head+1),23)
+    bundle([4.18,0,0],o,G,42,.54,2.55,0,3.22)
+    bundle(o,[9.92,0,0],W,28,1.86,.94,0,.09)
+    note(7.31,2.17,'Readout',G,.97,-1)
+  }
+}
+function machine(){
+  if(depth<1||depth<1.42&&!only)backbone()
+  if(depth>0&&depth<1.64)pipeline()
+  if(depth>1){
+    const u=depth-1
+    anchor=targetPoint();matScale=.04+.96*u;opacity=easing(u*1.5)
+    anatomy()
+    matScale=opacity=1
+  }
+}
+
+function branchTree(small,start=-7){
+  const r=activeTree()
+  if(!r.parents)return
+  const p=r.parents,states=r.verdicts??[],depth=[],pos=[],siblings={},maxByDepth={}
+  let max=1
+  for(let i=0;i<p.length;i++){
+    const d=depth[i]=i===0?0:depth[p[i]]+1
+    max=Math.max(max,d)
+    if(states[i]!=='accepted'&&i)maxByDepth[d]=(maxByDepth[d]||0)+1
+  }
+  const end=small?start+3.12:8.4,spacing=d=>small||max===1?d/max:!d?0:.24+.76*(d-1)/(max-1)
+  if(!small){
+    iris(-9.7,1.68,W,'Draft model',simulation()?'M-007 v3 · five layers':'Reported tree input')
+    for(let k=0;k<(simulation()?5:0);k++){
+      const x=-9+k*.29
+      rect([x,0,0],1.68,1.68,G,.68,0,.042)
+      for(let j=0;j<144;j++)dot([x,((j%12)-5.5)*.265,Math.floor(j/12)*.265-1.46],G,3.5,.64)
+      ring([x,0,0],1.38,W,.33)
+    }
+    for(let j=0;j<36;j++){
+      const t=j*pi/18
+      curve([-9.4,1.32*cos(t),1.32*sin(t)],[start,0,0],j%3?W:G,.38,j/36)
+    }
+    for(let i=0;i<=max;i++){
+      const x=mix(start,end,spacing(i))
+      edge([x,-3.7,0],[x,3.7,0],S,.18)
+      if(!film&&stageSize.w>620)tag([x,-4.08,0],i?'D'+pad(i):'Root',S)
+    }
+  }
+  for(let i=0;i<p.length;i++){
+    const d=depth[i],win=states[i]==='accepted',prune=states[i]==='pruned',c=win?G:prune?R:W
+    const n=siblings[d]=(siblings[d]??0)+(win?0:1)
+    const x=mix(start,end,spacing(d))
+    const offset=win||!i?0:Math.ceil(n/2)*(n%2?-1:1)*Math.min(1.72,3.28/Math.ceil(maxByDepth[d]/2))
+    const a=pos[i]=[x,offset*(small?.36:.93),win||!i?0:(n%2?1:-1)*(small?.24:.67)]
+    if(i){
+      const b=pos[p[i]],u=curve(b,a,c,win?.98:.72,win?0:-1,0,36)
+      if(win){pulse(u,G,small?4:9,d*.32,.52);if(!small)for(const pt of u)dot(pt,G,22,.089)}
+      if(!small)for(let j=0;j<9;j++){
+        const v=(j-4)*.032
+        curve([b[0],b[1]+v,b[2]],[a[0],a[1]+v,a[2]],c,win?.25:.128,-1,v*1.75,28)
+      }
+    }
+    const rad=small?.083:win||!i?.255:.17
+    if(prune){
+      rect(a,rad,rad,c,.88,2,.01,.008)
+      edge([x-rad,a[1]-rad,a[2]],[x+rad,a[1]+rad,a[2]],c,1)
+      edge([x-rad,a[1]+rad,a[2]],[x+rad,a[1]-rad,a[2]],c,1)
+    }else{ring(a,rad,c,.92,2,36);ring(a,rad*1.38,c,.3,2,36)}
+    lens(a,c,small?prune?3.5:6:win||!i?15:5,prune?.57:1)
+    pick(a,[rad*3,rad*3,rad*3],{node:i,title:'Node '+i+' · '+(states[i]??'unreported'),desc:showText(r.nodeText?.[i])})
+    if(!small&&(stageSize.w>600||!prune))tag(a,showText(r.nodeText?.[i]??'#'+i).slice(0,14),c,0,win||!i?.82:.66,'node')
+  }
+}
+function memory(){
+  const s=selected().stats??{},snapshot=stateOf(selected())?.tiers
+  const modes=tiers?['NVMe','Host RAM','GPU VRAM']:['Cold prefill','KV + GDN state','Warm append']
+  const cols=tiers?[W,A,G]:[A,W,G]
+  for(let t=0;t<3;t++){
+    const x=(t-1)*7.7,c=cols[t],layers=tiers?[8,6,4][t]:[6,4,1][t]
+    if(!tiers&&t===1){
+      for(let j=0;j<10;j++){
+        const r=2.72+j*.058
+        ring([x,0,0],r,j%3?W:G,j%3?.135:.66,1,140)
+      }
+      for(let j=0;j<84;j++){
+        const a=j*pi/42
+        dot([x+3.45*cos(a),0,3.45*sin(a)],G,4,.8)
+      }
+    }
+    if(!tiers&&t===2){
+      for(let j=0;j<6;j++)rect([x,(j-3)*.095,0],1.43,1.26,G,.51,1,.04)
+      for(let j=0;j<24;j++){
+        const u=j*pi/12
+        pulse(curve([x-1.4,.54*cos(u),.56*sin(u)],[x,0,0],G,.3,j/24),G,4,j/24,.4)
+      }
+      lens([x,0,0],W,19)
+    }
+    for(let z=0;z<layers&&(tiers||t!==2);z++){
+      const y=z*.39-(layers-1)*.195
+      rect([x,y,0],2.55,2.25,c,.64,1,.029,.2)
+      rect([x,y+.04,0],2.39,2.1,c,.28,1,.012,.16)
+      const count=tiers?Math.min(1024,source.experts):256,side=Math.ceil(Math.sqrt(count)),mid=(side-1)*.5
+      for(let i=0;i<count;i++){
+        const p=[x+(i%side-mid)*.25*(16/side),y+.055,(Math.floor(i/side)-mid)*.289*(16/side)]
+        const slot=(indexLayer()*source.experts+i)
+        const active=tiers?snapshot?.[slot]==='NRG'[t]&&z===i%layers:(i*71+z*17)%53<4
+        if(active&&tiers)fieldPoints.push({p,kind:'residency',i})
+        if(active&&i===focusId()&&tiers){ring(p,.24,W,.95,1);lens(p,W,13)}
+        else if(active)lens(p,c,5.2,.88)
+        else dot(p,c,2.4,.37)
+      }
+    }
+    const stat=tiers?[s.promotions,s.ramHits,s.gpuHits][t]:['128.6 s','511,055 tok','96.2 ms'][t]
+    tag([x,1.5,-2],modes[t],c,0,.89)
+    tag([x,-1.4,2],tiers?(stat?.toLocaleString('en-US')??'—')+[' promotions',' hits',' hits'][t]:stat,c,0,-1.04,'node')
+    pick([x,0,0],[4.4,layers*.39,5.1],{tier:t,title:modes[t],desc:tiers?['A miss brings expert weights in from disk.','The host cache can serve the GPU without another disk read.','Resident experts run without a host transfer.'][t]:['The GPU builds state for the initial prompt.','The next turn can reuse the saved state.','Only the new input needs a prefill.'][t],
+      metric:tiers?(stat?.toLocaleString('en-US')??'—')+[' promotions',' RAM hits',' GPU hits'][t]+(simulation()?' · simulated':''):['128.614 s · cold TTFT','511,055 cached tokens','96.20 ms · warm TTFT'][t]})
+    if(t===2)break
+    for(let j=0;j<32;j++){
+      const z=(j%8-3.5)*.41,y=((j>>3)-1.5)*.4
+      const path=curve([x+2.12,y,z],[x+(!tiers&&t===1?6.4:5.58),.58*y,z*.66],cols[t+1],.35,j/32,.25*sin(j*.48),28)
+      if(j%4===0&&(!tiers||simulation()&&s.promotions>0))pulse(path,cols[t+1],5,j/32,.5)
+    }
+  }
+}
+
+
+

@@ -1,18 +1,18 @@
 # Axel Prism
 
-**Real-time 3D inference telemetry explorer for modern MoE & hybrid-attention LLMs.**
+**Real-time 3D inference microscope and telemetry explorer for modern MoE & hybrid-attention LLMs.**
 
-Inspect real token flow, per-layer routed experts (`top-k / N`), routing weights, residual activations, speculative decoding trees, and memory tiers in the browser — either live over SSE/HTTP from your own engine or offline from recorded `tokens-v1` JSON traces.
+Inspect real token flow, 128×128 Gated DeltaNet recurrent memory waves, QSA global attention beams, all 256 pre-softmax router logits, 512 signed SwiGLU neuron activations, real dequantized FP8 weight tiles (`x × W`), 40-layer Logit Lens prediction evolution, side-by-side token route divergence, and expert biographies directly in the browser — live over SSE/HTTP or offline from recorded `tokens-v1` JSON traces.
 
-**Live demo (preloaded with real RTX PRO 6000 Blackwell recordings):** [axel-labs.com/prism](https://axel-labs.com/prism)
+**Live demo (preloaded with 100% real RTX PRO 6000 Blackwell GPU tensors):** [axel-labs.com/prism](https://axel-labs.com/prism)
 
-![Axel Prism 3D inference explorer running a real Qwen4-35B-A3B-FP8 GPU trace](docs/preview.jpg)
+![Axel Prism 3D inference microscope running a real Qwen4-35B-A3B-FP8 Blackwell trace](docs/preview.jpg)
 
 ---
 
 ## 5-Second Quickstart
 
-Zero build step, zero npm dependencies. Requires Node 22+ (or any static file server for offline replay):
+Zero build step, zero npm dependencies. Requires Node 22+ (or any static file server):
 
 ```sh
 git clone https://github.com/axel-labs-inc/prism.git
@@ -21,7 +21,7 @@ node server.mjs
 # Open http://127.0.0.1:8000
 ```
 
-Want to see live SSE streaming immediately using the built-in simulator?
+Want to stream live simulated SSE telemetry immediately?
 
 ```sh
 node server.mjs --mock
@@ -30,15 +30,39 @@ node server.mjs --mock
 
 ---
 
-## Bundled Real GPU Traces
+## What You Can Explore
 
-Prism ships with three real, privacy-audited recordings captured directly from Axel Labs' C++/CUDA `Qwen4-35B-A3B-FP8` engine on a single **RTX PRO 6000 Blackwell** (`0.00%` measured decode overhead when detached):
+- **Full-Microscope Real Silicon View (Zero Worked Examples):** Click any layer to unfold **Layer X-Ray**, dive into the real **3D GDN recurrent state wave** (`128×128` / `32×32`) with real decay `α` and write `β` gates, open the **256-expert Router** to see all 256 pre-softmax logits and the exact `#8` vs `#9` cutoff margin, inspect **512 signed SwiGLU channels**, and drill straight into real **32×32 FP8 weight tiles** (`W_gate`, `W_up`, `W_down`, `W_router`) with live `input x[col] × W[row, col] = contribution` arithmetic.
+- **Live QSA Attention Beams:** On every Sparse Attention layer (`L04, L08, ..., L40`), watch real attention beams arch directly across the token tape back to the exact prompt and earlier tokens the model attended to.
+- **40-Layer Logit Lens (`L`):** Drag down the 40-layer spine or open the full Logit Lens strip to watch the model's top-3 predicted next tokens evolve and lock in layer by layer.
+- **Side-by-Side Token Compare (`C`):** Compare any two tokens with a 40-layer **Twin-Stream Divergence Ribbon** (Token A in green, Token B in pink, shared experts in ivory, Jaccard overlap, and 1-click jump to sharpest divergence).
+- **Expert Biography:** Click any expert to see every token across the run that routed through it, ranked by routing weight, plus its most frequent co-firing partners.
+- **6-Stop Guided Tour (`G`):** Interactive walkthrough across the real GPU recording, exitable at any click.
 
-- **`traces/pelican.json`** — Solo Pelican SVG decode (`308 tok/s`, 595 steps, real 12-node speculative trees with `0 B` draft KV).
+---
+
+## Bundled Real RTX PRO 6000 Blackwell Traces
+
+Prism ships with four real, privacy-audited recordings captured directly from Axel Labs' C++/CUDA `Qwen4-35B-A3B-FP8` engine on a single **NVIDIA RTX PRO 6000 Blackwell**:
+
+- **`traces/microscope.json`** *(default)* — **Full-Microscope v1.1 capture** (`44` prompt tokens → `48` generated tokens × all `40` layers, `0` worked examples): 48/48 bit-exact greedy tokens, `1,920/1,920` exact 256-expert router argmax, real `128×128` & `32×32` GDN recurrent states, real QSA attention weights, 40-layer Logit Lens, real SwiGLU channels, and `96` real `32×32` FP8 weight tiles (`0.134%` median dot-product error vs GPU).
 - **`traces/batch100.json`** — 100 concurrent streams (`6,465 tok/s` aggregate, `7,399 tok/s` peak round, 116 steps, all 40 layers of real top-8/256 routed experts & weights).
+- **`traces/pelican.json`** — Solo Pelican SVG decode (`308 tok/s`, 595 steps, real 12-node speculative trees with `0 B` draft KV).
 - **`traces/append511k.json`** — 510,899-token warm context append (`284 ms`, 71 steps, peaking `1,108 tok/s`).
 
-Switch runs from the top-right source pill, scrub any token, click **Trace token** to follow a single token across all 40 layers, click any layer to expand **Layer X-Ray**, or hover active gates in the **256-expert Router** while playback keeps running.
+---
+
+## Modular Source & Hacking (`src/`)
+
+Prism's entire viewer is organized into clean zero-dependency ES modules under [`src/`](src/) (`stages.js`, `scope.js`, `insight.js`, `tour.js`, `camera.js`, `input.js`, `playback.js`, `transport.js`, `values.js`, `schema.mjs`, `geometry.js`, `ui.html`, `base.css`, `study.css`, etc.):
+
+```sh
+# Rebuild index.html after editing any file in src/
+node build.mjs
+
+# Optional: build a single-file offline bundle with all traces embedded
+node build.mjs --offline
+```
 
 ---
 
@@ -96,16 +120,16 @@ node examples/openai_proxy.mjs --upstream http://127.0.0.1:11434 --model llama3 
 
 ### Option 3: Export & Replay Recorded `tokens-v1` JSON
 
-Emit a static JSON trace matching [protocol/validator.mjs](protocol/validator.mjs) and drag-and-drop it straight onto the Prism window. Full wire and schema details are in [docs/protocol.md](docs/protocol.md).
+Emit a static JSON trace (v1 or v1.1 with compact `Q8Blob` tensors) matching [protocol/validator.mjs](protocol/validator.mjs) and drag-and-drop it straight onto the Prism window. Full wire and tensor details are in [docs/protocol.md](docs/protocol.md).
 
 ---
 
 ## Truth Boundary & Supported Architectures
 
-Prism is strict about never fabricating telemetry:
-- **`LIVE ENGINE` vs `SIMULATED LIVE` vs `RECORDED TRACE`:** Provenance is always shown explicitly in the telemetry badge and never inferred from transport.
-- **Unsampled tensors stay clearly labeled:** If a producer emits top-k expert routes and weights without full 256-gate router logits or internal SwiGLU/GDN/QSA tensors, Prism plots the measured values and labels the unsampled cutaway structure explicitly as schematic.
-- **Model geometry:** Full 3D 40-layer GDN/QSA Backbone + Layer X-Ray geometry renders natively for `Qwen4-35B-A3B` (`40` layers, `8/256` experts). Any other declared topology (`1–256` layers, `1–65,536` experts) automatically opens in the topology-adaptive tier, routing grid, and live token inspector without falsely substituting Qwen4 geometry. PRs adding native 3D plate layouts for DeepSeek-V4.1 (MLA + Engram), Mixtral, Llama, or Qwen3 are very welcome!
+Prism never fabricates telemetry:
+- **`LIVE ENGINE` vs `SIMULATED LIVE` vs `RECORDED TRACE`:** Provenance is always shown explicitly and never inferred from transport.
+- **Real GPU tensors vs worked examples:** When a recording or engine supplies internal tensors (`surface`, `surface32`, `logits`, `channels`, `attn`, `logitLens`, `tiles`, `inputVec`), Prism displays the real measured values with a `REAL GPU` badge. When a routes-only trace omits internal tensors, Prism explicitly labels illustrative cutaways as `Worked example`.
+- **Model geometry:** Native 3D 40-layer GDN/QSA Backbone + Layer X-Ray geometry renders for `Qwen4-35B-A3B` (`40` layers, `8/256` experts). Any other declared topology (`1–256` layers, `1–65,536` experts) opens cleanly in the topology-adaptive tier, routing grid, and live token inspector. PRs adding native 3D architectures for DeepSeek-V4.1 (MLA + Engram), Mixtral, Llama, or Qwen3 are very welcome!
 
 ---
 

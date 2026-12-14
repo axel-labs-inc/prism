@@ -1,0 +1,47 @@
+function seekFilm(t){
+  t=cap(Number.isFinite(t)?t:0,0,14.5)
+  const oldDepth=depth
+  const layerOpen=easing((t-1.65)/1.08),expertOpen=easing((t-4.19)/.97)-easing((t-6.7)/.68),stateOpen=easing((t-7.61)/.82)
+  const i=t<2.17?0:t<9.89?1:t<12.12?2:3
+  depth=i<2?layerOpen+expertOpen+stateOpen:0
+  const next=i!==1?null:t>=7.52?'state':t>4.19&&t<7.41?'expert':null
+  const cue=i===0?0:i===1?t<4.66?1:t<7.43?2:3:i+2
+  if(chapter!==cue||view!==i||at!==115||oldDepth!==depth||next!==micro)dirty()
+  chapter=cue
+  view=i;micro=next;at=115;nodes=8;layer=17;tiers=false;rank=0;chosen=-1;hoverLayer=hoverExpert=-1;head=0
+  aim()
+  const a=cap(depth),b=cap(depth-1)
+  const f=easing((t-[0,2.17,9.89,12.12][i])/[2.17,7.72,2.23,2.38][i])
+  yaw=i>=2?destYaw+(f-.5)*.135:.61-.15*a+.09*b-.24*stateOpen+.046*sin(.89*t)
+  tilt=i>=2?destTilt+(f-.5)*.043:.347-.113*a+.047*b+.203*stateOpen+.028*sin(.97*t)
+  zoom=.99+.021*f
+  paint(t)
+}
+window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
+  await Promise.all([document.fonts.ready,...all('img').map(im=>im.decode())])
+  size();fillDemo()
+  if(film){window.__PRISM_SEEK=window.__ATLAS_SEEK=seekFilm;seekFilm(0);return}
+  options();inputs();aim();yaw=destYaw;tilt=destTilt
+  const ro=new ResizeObserver(size);for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
+  paint(0);requestAnimationFrame(frame)
+  if(query.has('live')){try{connect(query.get('live'))}catch{toast('Invalid live source')}}
+  else{
+    const req=(query.get('trace')||'microscope').toLowerCase()
+    await window.__loadPreset(req,true)
+    const reqView=query.get('view')
+    if(reqView!==null&&'0123'.includes(reqView)&&reqView.length===1)changeView(+reqView)
+    const layerNo=Number(query.get('layer')),which=query.get('micro')
+    if(Number.isInteger(layerNo)&&layerNo>=1&&layerNo<=source.layers.length)setLayer(layerNo-1)
+    if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1)
+    if(['router','state','expert'].includes(which))dive(which)
+    if(query.get('map')==='1')inspectPoint('journey',layer)
+    // v5 deep links: compare=<step>, expert=<id> (biography at the current layer), lens=1, tour=1.
+    const cmp=query.get('compare'),ex=query.get('expert')
+    if(qwen()&&cmp&&/^\d+$/.test(cmp)&&rows[+cmp-1])compareWith(rows[+cmp-1])
+    if(qwen()&&ex&&/^\d+$/.test(ex)&&+ex<source.experts)openBio(layer,+ex)
+    if(qwen()&&query.get('lens')==='1'&&selected()?.logitLens)inspectPoint('lens',layer)
+    if(query.get('tour')==='1')startTour()
+  }
+})()
+
+

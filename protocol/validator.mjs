@@ -1,4 +1,5 @@
-// Axel Prism v1 · shared schema validator for browser and Node 22+.
+
+// Prism v1 + v1.1 · shared by browser modules and Node 22. Units are part of the keys.
 export function validateAtlas(d){
   const bad=s=>{throw new TypeError('Prism v1 · '+s)}
   const has=(s,a)=>a.includes(s)
@@ -41,7 +42,7 @@ export function validateAtlas(d){
   return d
 }
 
-// Optional helper for text-free rse-routing-v2 JSONL logs.
+// research/routing_v0_1/trace.py emits one manifest then ordered selections.
 // Pick one request. Preserve gate invocation identity, especially in verification.
 export function fromRoutingV2(jsonl,{request,layers,hardware,source,scope}){
   const [m,...events]=jsonl.trim().split(/\r?\n/).map(row=>JSON.parse(row))
@@ -74,11 +75,33 @@ export function fromConcurrencySweep(bench,{hardware,source,scope,rev}){
       committed:r.total_completion_tokens,wallS:r.wall_s,aggregateTokS:r.aggregate_tok_s}))})
 }
 
+// Prism v1.1 · any tensor array may be a compact Q8Blob {q8: base64 signed int8, scale > 0, bias?}.
+// Decode exactly: v[i] = (bias ?? 0) + int8[i] * scale. Plain number[] stays valid everywhere.
+const B64=/^[A-Za-z0-9+/]*={0,2}$/
+export function isQ8(x){
+  return !!x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.q8==='string'&&Number.isFinite(x.scale)&&x.scale>0&&
+    (x.bias===undefined||Number.isFinite(x.bias))&&Number.isFinite((x.bias??0)+127*x.scale)&&Number.isFinite((x.bias??0)-127*x.scale)
+}
+export function q8Size(x){
+  const s=x.q8
+  return s.length%4||!B64.test(s)?-1:s.length/4*3-(s.endsWith('==')?2:s.endsWith('=')?1:0)
+}
+export function decodeQ8(x){
+  if(!isQ8(x))return x
+  const raw=atob(x.q8),n=raw.length,v=new Float32Array(n),bias=x.bias??0,scale=x.scale
+  for(let i=0;i<n;i++){const u=raw.charCodeAt(i);v[i]=bias+(u>127?u-256:u)*scale}
+  return v
+}
+
 // Ordered token frames are shared by the SSE, poll and Atlas v1 replay paths.
 const natural = n => Number.isSafeInteger(n) && n >= 0
 const finite = n => Number.isFinite(n) && n >= 0
 const str = s => typeof s==='string' && s.length>0 && s.length<=1024
 const list = (a,n,test) => Array.isArray(a) && a.length===n && a.every(test)
+// A tensor is number[] or Q8Blob. Non-negative tensors tolerate half a quantization step below zero.
+const tensor = (a,n,test) => Array.isArray(a)?list(a,n,test):isQ8(a)&&q8Size(a)===n&&(test!==finite||decodeQ8(a).every(v=>v>=-a.scale/2))
+const word = s => typeof s==='string' && s.length<=1024
+const ranked = (a,max) => Array.isArray(a) && a.length<=max && a.every(p=>word(p?.text)&&finite(p.p)&&p.p<=1) && a.reduce((s,p)=>s+p.p,0)<=1.000001
 const requireThat = (ok,s) => { if(!ok) throw new TypeError('Prism · '+s) }
 const hashOK = h => typeof h==='string' && /^[0-9a-f]{1,64}$/i.test(h)
 export const atlasLayers = Array.from({length:40},(_,i)=>i%4===3?'QSA':'GDN')
@@ -124,6 +147,8 @@ function telemetry(r,d){
   if(r.vector!==undefined)requireThat(list(r.vector,64,Number.isFinite),'64 residual samples')
   if(r.probs!==undefined)requireThat(Array.isArray(r.probs)&&r.probs.length<=5&&r.probs.every(p=>str(p?.text)&&finite(p.p)&&p.p<=1)
     &&r.probs.reduce((s,p)=>s+p.p,0)<=1.000001,'top probabilities')
+  if(r.logitLens!==undefined)requireThat(list(r.logitLens,d.layers.length,x=>x===null||ranked(x,5)),'logit lens')
+  if(r.layerNorms!==undefined)requireThat(list(r.layerNorms,d.layers.length,finite),'residual norms')
   if(r.parents!==undefined||r.nodeText!==undefined||r.verdicts!==undefined){
     const p=r.parents
     requireThat(Array.isArray(p)&&p.length>0&&p.length<=16&&p[0]===-1&&p.every((x,i)=>!i||natural(x)&&x<i),'tree parents')
@@ -145,14 +170,40 @@ function telemetry(r,d){
       requireThat(natural(+i)&&+i<d.layers.length&&s&&typeof s==='object','layer sample')
       for(const key of ['alpha','beta','sharedGate'])if(s[key]!==undefined)requireThat(Number.isFinite(s[key])&&s[key]>=0&&s[key]<=1,key)
       if(s.head!==undefined)requireThat(natural(s.head)&&s.head<32,'value head')
-      if(s.logits!==undefined)requireThat(list(s.logits,d.experts,Number.isFinite),'router logits')
+      if(s.logits!==undefined)requireThat(tensor(s.logits,d.experts,Number.isFinite),'router logits')
       if(s.channels!==undefined){
         requireThat(s.channels&&typeof s.channels==='object'&&!Array.isArray(s.channels),'expert channels')
-        for(const [id,x] of Object.entries(s.channels))requireThat((id==='shared'||natural(+id)&&+id<d.experts)&&list(x,512,Number.isFinite),'SwiGLU channels')
+        for(const [id,x] of Object.entries(s.channels))requireThat((id==='shared'||natural(+id)&&+id<d.experts)&&tensor(x,512,Number.isFinite),'SwiGLU channels')
       }
-      if(s.mixer!==undefined)requireThat(list(s.mixer,16,Number.isFinite),'mixer')
-      if(s.surface!==undefined)requireThat(list(s.surface,128*128,Number.isFinite),'GDN plane')
-      if(s.pages!==undefined)requireThat(list(s.pages,512,finite),'page groups')
+      if(s.inputVec!==undefined)requireThat(tensor(s.inputVec,2048,Number.isFinite),'MoE input vector')
+      if(s.attn!==undefined)requireThat(Array.isArray(s.attn)&&s.attn.length<=32&&s.attn.every((a,k)=>natural(a?.pos)&&finite(a.w)&&a.w<=1&&(!k||a.w<=s.attn[k-1].w))
+        &&s.attn.reduce((t,a)=>t+a.w,0)<=1.000001,'attention weights')
+      if(s.tiles!==undefined){
+        requireThat(Array.isArray(s.tiles)&&s.tiles.length<=16,'weight tiles')
+        for(const t of s.tiles){
+          const dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[d.experts,2048]}[t?.matrix]
+          requireThat(Array.isArray(dims)&&[t.row0,t.col0,t.rows,t.cols].every(natural)&&t.rows>=1&&t.cols>=1&&t.rows*t.cols<=4096&&
+            t.row0+t.rows<=dims[0]&&t.col0+t.cols<=dims[1]&&tensor(t.data,t.rows*t.cols,Number.isFinite),'tile bounds')
+          requireThat(t.matrix==='router'?t.expert===undefined:t.expert==='shared'||natural(t.expert)&&t.expert<d.experts,'tile owner')
+        }
+      }
+      if(s.taps!==undefined){
+        requireThat(Array.isArray(s.taps)&&s.taps.length<=4096,'tensor samples')
+        const seen=new Set()
+        for(const tap of s.taps){
+          const dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[d.experts,2048],input:[1,2048]}[tap?.matrix]
+          requireThat(Array.isArray(dims)&&natural(tap.row)&&natural(tap.col)&&tap.row<dims[0]&&tap.col<dims[1]&&Number.isFinite(tap.value),'tensor coordinate')
+          const ffn=['gate','up','down'].includes(tap.matrix)
+          requireThat(ffn?tap.expert==='shared'||natural(tap.expert)&&tap.expert<d.experts:tap.expert===undefined,'matrix owner')
+          const address=[tap.matrix,tap.expert,tap.row,tap.col].join('/')
+          requireThat(!seen.has(address),'duplicate coordinate')
+          seen.add(address)
+        }
+      }
+      if(s.mixer!==undefined)requireThat(tensor(s.mixer,16,Number.isFinite),'mixer')
+      if(s.surface!==undefined)requireThat(tensor(s.surface,128*128,Number.isFinite),'GDN plane')
+      if(s.surface32!==undefined)requireThat(tensor(s.surface32,32*32,Number.isFinite),'GDN block plane')
+      if(s.pages!==undefined)requireThat(tensor(s.pages,512,finite),'page groups')
     }
   }
 }
@@ -162,6 +213,7 @@ export function validateDelta(d){
   topology(shape)
   requireThat(isQwen(shape)||d.layers&&d.experts&&d.topK,'declare model topology')
   statsOK(d.stats)
+  if(d.promptTokens!==undefined)requireThat(Array.isArray(d.promptTokens)&&d.promptTokens.length<=4096&&d.promptTokens.every(word),'prompt tokens')
   requireThat(hashOK(d.states_hash),'states_hash')
   if(d.states!==undefined)statesOK(d.states,shape)
   ordered(d.routes,d.route_seq); eventsOK(d.events,d.event_seq)
@@ -193,9 +245,15 @@ function validateRecording(d){
   }
   eventsOK(d.events??[],d.events?.at(-1)?.seq??0)
   for(const [h,s] of Object.entries(d.states??{})){requireThat(hashOK(h),'state index');statesOK(s,d)}
-  for(const step of d.steps){
+  const P=d.promptTokens?.length??0
+  if(d.promptTokens!==undefined)requireThat(Array.isArray(d.promptTokens)&&P<=4096&&d.promptTokens.every(word),'prompt tokens')
+  if(d.spotlightSteps!==undefined)requireThat(Array.isArray(d.spotlightSteps)&&d.spotlightSteps.every(i=>natural(i)&&i<d.steps.length)&&new Set(d.spotlightSteps).size===d.spotlightSteps.length,'spotlight steps')
+  for(const [k,step] of d.steps.entries()){
     telemetry(step,d)
     if(step.stateHash)requireThat(Object.hasOwn(d.states??{},step.stateHash),'missing snapshot')
+    // Attention is causal: step k sits at position P + k and reads only positions up to itself.
+    for(const s of Object.values(step.slices??{}))if(s.attn)requireThat(s.attn.every(a=>a.pos<=P+k),'attention position')
   }
   return d
 }
+

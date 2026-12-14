@@ -1,5 +1,5 @@
 // One deterministic, explicitly simulated stream for offline teaching, capture and transport QA.
-import {qwenShape} from './validator.mjs'
+import {qwenShape} from './schema.mjs'
 const words='The| first| ray| of| light| crosses| the| valley| and| lands| on| a| ridge| of| snow|.|\n|<svg| viewBox|="|0| 0| 640| 480|">|\n|  <path| d|="|M|32| 320| L|192| 96| L|288| 224| L|400| 80| L|608| 320| Z|"| fill|="|#|9f|d2|7a|"/>|\n|</svg>|\n'.split('|')
 const many=(n,f)=>Array.from({length:n},(_,i)=>f(i))
 const bound=x=>Math.min(15,Math.max(0,Math.round(x)))

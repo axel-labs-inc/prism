@@ -1,0 +1,217 @@
+/* Transport and microscope. */
+#pace,#follow,#rateset button,#axes button,#further button,#return,#pinToken{
+  border-radius:10px;padding:8px 12px;background:rgba(243,240,234,.075);font:500 13px/1.2 var(--sans);white-space:nowrap
+}
+#follow[aria-pressed=true],#rateset button[aria-pressed=true],#pinToken{background:rgba(159,210,122,.14);color:var(--green)}
+#pace{font:400 12px/1.25 var(--mono);min-width:86px}
+#pace:after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 3px 9px;transform:rotate(45deg);border:solid var(--body);border-width:0 1px 1px 0}
+#rates{margin:0;inset:auto;padding:19px;width:296px;border:none;border-radius:20px;background:rgba(25,24,22,.96);box-shadow:var(--shadow-lg);color:var(--text)}
+#rates:popover-open,#scope:not([hidden]){animation:lift .3s var(--out)}
+#velocity{width:100%;accent-color:var(--green);margin:18px 0}
+#rateset{gap:4px}#rateset button{flex:auto;padding:8px}
+#rates p{font:400 13px/1.42 var(--sans);color:var(--body);margin-top:15px}
+#layers,#tracks{touch-action:none;cursor:ew-resize;user-select:none}
+#layers button{cursor:ew-resize}
+#log{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#393936 transparent;min-height:64px;mask-image:none}
+#log button{width:100%;font:inherit;text-align:left;line-height:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;border-radius:5px}
+#log button:hover{color:var(--green)}
+#clock{font:400 10.5px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.wave i{cursor:crosshair}
+.wave i:hover{outline:2px solid var(--text)}
+#flight{display:flex;align-items:center;gap:15px;height:38px;padding-inline:6px}
+#tracks{height:34px;flex:1;display:flex;position:relative;align-items:center}
+#tracks:after{content:"";position:absolute;width:2px;height:100%;background:var(--text);left:var(--progress);pointer-events:none;border-radius:1px}
+#tracks button{flex:1;height:100%;padding:0 1px}
+#tracks button:before{content:"";display:block;height:50%;background:var(--hue);border-radius:2px;opacity:.47}
+#tracks button[aria-current=true]:before,#tracks button:hover:before{opacity:1;height:76%}
+#pinToken{font:500 13px var(--mono);max-width:25%;overflow:hidden;text-overflow:ellipsis}
+.travel .tape,.travel .mini{display:none}
+#scope{position:absolute;inset:calc(var(--head) + 76px) calc(var(--insp) + 2*var(--gap) + var(--pad)) calc(var(--dock) + 2*var(--gap)) var(--pad);display:flex;flex-direction:column}
+.cinema #scope{right:var(--pad);bottom:var(--gap)}
+#return{display:flex;align-items:center;gap:6px;background:transparent;color:var(--body);padding-left:0}
+#return svg{width:16px;height:16px}
+#field{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(285px,1fr);gap:4%;flex:1;min-height:0}
+#maparea{position:relative;min-height:0}
+#map{position:absolute;inset:0;width:100%;height:100%;outline:none;cursor:crosshair;touch-action:none}
+#readout{align-self:center;overflow:auto;max-height:100%;padding:16px 6px}
+#quantity{font-size:clamp(26px,2.4vw,44px);margin:14px 0;overflow-wrap:anywhere}
+#value{font:400 clamp(18px,1.6vw,30px)/1.26 var(--mono);letter-spacing:-.04em;overflow-wrap:anywhere}
+#why{color:var(--body);font-size:15px;line-height:1.5;margin:16px 0}
+#profile{width:100%;height:58px}
+#calc{font:400 12px/1.8 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#calc span{display:block;padding-left:8ch;text-indent:-8ch}
+#calc b{font-weight:inherit;white-space:pre}
+#axes{margin:20px 0;justify-content:flex-start;gap:10px}
+#axes label{display:flex;align-items:center;gap:6px;font-size:13px}
+#axes input{font:400 13px var(--mono);border:none;width:68px;padding:8px;background:#252422;border-radius:8px;color:var(--text)}
+#axes button{margin-left:auto}
+#further{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+#further button{display:flex;align-items:center;gap:4px;color:var(--green);padding:8px 10px}
+#further button:hover,#follow:hover,#pace:hover,#return:hover{color:white;background-color:rgba(243,240,234,.13)}
+#further .g{width:13px;height:13px}
+.studying :is(#gl,#options,#overlay,#labels,#tip,#heading,#legend){display:none!important}
+#heading{background:radial-gradient(ellipse at 30% 37%,#0a0a0a96,transparent 70%);text-shadow:0 1px 7px #0a0a0a}
+@media(min-width:941px) and (max-width:1160px){.rail .mini,#export b{display:none}#field{gap:1%}}
+@media(max-width:940px){
+  #scope{inset:68px 20px 10px}
+  #stage.studying{height:740px}
+  #field{display:flex;flex-direction:column;gap:0}
+  #maparea{height:47%}
+  /* Forty lens rows need real height on a phone: never below 10 px type. */
+  #stage.studying:has(#scope[data-view=lens]){height:1090px}
+  #scope[data-view=lens] #maparea{height:600px;flex:none}
+  /* A biography ranks every firing: give the list room for a dozen rows, not two. */
+  #stage.studying:has(#scope[data-view=bio]){height:980px}
+  #scope[data-view=bio] #maparea{height:480px;flex:none}
+  #readout{width:100%;flex:1;padding:8px 4px}
+  #quantity{margin:6px 0}
+  #why{font-size:14px;margin:10px 0}
+  #profile{height:30px}
+  #axes{margin:8px 0}
+  #calc{line-height:1.4}
+  #flight{gap:8px}#checkpoint{font-size:10px}
+}
+@media(max-width:600px){#position{display:none}#pace,#follow{min-width:0;font-size:11px;padding:8px}#pace:after{display:none}.rail .mini{order:5}.rail #traceState{display:none}#follow{font-size:12px}#pace{min-width:62px}}
+@media(max-width:420px){.rail .mini{display:none}}
+
+#journey{margin-right:auto;margin-left:6px;font:500 11px/1.4 var(--sans);color:var(--body);padding:4px 9px;background:#ffffff0d;border-radius:8px}
+#journey:hover{color:var(--green)}
+#experiment{margin-top:10px;display:grid;gap:6px}
+#experiment label{display:flex;gap:12px;align-items:center;font-size:13px}
+#experiment input{min-width:36px;flex:1;accent-color:var(--green)}
+#experiment #write{accent-color:var(--pink)}
+#resetZoom{position:absolute;z-index:3;top:calc(var(--head) + 10px);right:calc(var(--insp) + 2*var(--gap) + var(--pad));font:400 12px var(--mono);padding:10px;background:#22211ff0;border-radius:12px}
+.cinema #resetZoom{right:var(--pad)}
+.magnified:not(.studying) #heading{background:#11100fd9;box-shadow:var(--shadow-md);backdrop-filter:var(--blur);padding:10px 14px;border-radius:14px}
+.magnified #heading h1,.magnified #heading #subtitle,.studying #resetZoom{display:none}
+.magnified #microbar{margin-top:4px}
+.magnified #heading:not(:has(#crumb button)){display:none}
+@media(max-width:940px){
+  #resetZoom{top:65px;right:12px}
+  .brand .name{display:flex}
+  .brand{gap:8px}
+}
+@media(max-width:520px){
+  .brand .logo{width:77px}
+  .brand .name{font-size:13px;gap:7px}
+  .tools{gap:5px}
+  #source{max-width:95px;padding:0 9px;overflow:hidden;display:block;font-size:11px}
+  #source svg{display:none}
+  #sourceText{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header{padding-inline:10px;gap:6px}
+  .cluster .tool{padding:0 6px}
+  .tag.input:after,.tag.output:after{font-size:8px}
+}
+@media(max-width:374px){#source{max-width:68px}.brand .logo{width:62px}}
+@media(min-width:941px) and (max-width:1140px){#journey{margin:0;padding-inline:6px}}
+
+/* Prism v5 · insight lenses. Provenance, compare, biography, attention beams, logit lens, guide. */
+.prov{display:inline-flex;align-items:center;gap:7px;font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text);vertical-align:.1em;white-space:nowrap}
+.prov:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text);flex:none}
+.prov[data-kind=real]{color:var(--green)}.prov[data-kind=real]:before{background:var(--green);box-shadow:0 0 0 3px rgba(159,210,122,.16)}
+.prov[data-kind=example]{color:var(--pink)}.prov[data-kind=example]:before{background:none;box-shadow:inset 0 0 0 1.25px var(--pink)}
+#proven{display:inline-flex;align-items:center;gap:7px;padding:6px 10px 6px 9px;border-radius:9px;background:var(--well);color:var(--text)}
+#proven:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text);flex:none}
+#proven[data-kind=real]{color:var(--green)}#proven[data-kind=real]:before{background:var(--green);box-shadow:0 0 0 3px rgba(159,210,122,.16)}
+#proven[data-kind=example]{color:var(--pink)}#proven[data-kind=example]:before{background:none;box-shadow:inset 0 0 0 1.25px var(--pink)}
+#tip .cue{display:flex;align-items:center;gap:6px;margin-top:10px;font:500 10px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:var(--soft)}
+#tip .cue:before{content:"";width:5px;height:5px;border-radius:1px;background:var(--text);opacity:.6}
+
+/* Custom microscope views own the whole field; the readout keeps its column. */
+#scope[data-view=compare] #field,#scope[data-view=lens] #field,#scope[data-view=bio] #field,#scope[data-view=routes] #field{grid-template-columns:minmax(0,1.75fr) minmax(285px,1fr)}
+#scope[data-view] #map{cursor:pointer}
+#scope:is([data-view=compare],[data-view=lens],[data-view=bio]) #quantity{font-size:clamp(24px,2.1vw,38px)}
+#further .pill{background:var(--bone);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 18px -10px rgba(0,0,0,.8)}
+#further .pill:hover{background:#fffdf8;color:var(--ink)}
+#further .pill .g{color:var(--ink)}
+
+/* Inspector: logit lens and expert biography entry. */
+#lensSec .row:first-child{gap:10px}
+#lensOpen{display:flex;align-items:center;gap:6px;margin:-4px -6px;padding:4px 6px;border-radius:9px}
+#lensOpen:after{content:"";width:5px;height:5px;transform:rotate(-45deg);border:solid var(--soft);border-width:0 1.25px 1.25px 0;margin-left:2px;transition:transform 420ms var(--spring)}
+#lensOpen:hover:after{transform:translateX(2px) rotate(-45deg)}
+#lensLayer{margin-left:auto;letter-spacing:.06em}
+#normSpark{color:var(--soft)}#normDot{fill:var(--text)}
+#lensRows{margin-top:8px;display:grid;gap:2px}
+#lensRows .prob.final span{color:var(--green)}
+#lensRows small{text-transform:none;letter-spacing:0}
+#bioOpen{margin-left:auto;margin-right:2px;font:500 11px/1.4 var(--sans);color:var(--body);padding:4px 9px;background:#ffffff0d;border-radius:8px}
+#bioOpen:hover{color:var(--green)}
+#bioOpen+output{margin-left:0}
+
+/* Compare and guide controls. */
+#compare{display:flex;align-items:center;gap:7px;border-radius:10px;padding:8px 12px 8px 10px;background:rgba(243,240,234,.075);font:500 13px/1.2 var(--sans)}
+#compare svg{width:15px;height:15px;transition:transform 420ms var(--spring)}
+#compare:hover svg{transform:scaleX(-1)}
+#compare[aria-pressed=true]{background:rgba(242,166,200,.14);color:var(--pink)}
+#guide svg{width:15px;height:15px;transition:transform 420ms var(--spring)}
+#guide:hover svg{transform:translateY(-1px) rotate(-6deg)}
+.touring #guide{background:var(--well-3)}
+
+/* Token strip modes: compare partner, biography activations, prompt prefix under the beams. */
+.tape button.twin{background-color:rgba(242,166,200,.16);color:var(--text)}
+.tape button.twin:after{background:var(--pink);opacity:1;transform:none}
+.tape button.fired{background-color:rgba(159,210,122,.12)}
+.tape button.fired:after{background:var(--green);opacity:.9;transform:scaleX(.72)}
+.tape button.prompt{color:var(--soft);cursor:default;min-width:0;padding-inline:6px}
+.tape button.prompt:after{display:none}
+.tape button.prompt:hover{background:transparent}
+.tape button.prompt+button:not(.prompt){margin-left:14px}
+.tape.beam button{min-width:0;padding-inline:7px}
+
+/* QSA attention beams rise from the strip into the stage. */
+#beams{position:absolute;left:0;width:100%;overflow:visible;pointer-events:none;z-index:2}
+#beams path{fill:none;stroke:var(--pink);stroke-linecap:round}
+#beams .halo{filter:blur(2.5px)}
+#beams circle{fill:var(--pink)}
+#beams .origin{fill:var(--text)}
+#beams .hit{stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:help}
+#beams .off{stroke-dasharray:2 4}
+#beamBar{position:absolute;left:18px;right:18px;display:flex;align-items:center;gap:12px;pointer-events:none;z-index:2}
+#beamBar small{letter-spacing:.1em;white-space:nowrap}
+#beamNote{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#beamNote b{font-weight:400;text-transform:none;letter-spacing:0;color:var(--text)}
+#beamLabel{color:var(--pink)}
+#promptToggle{pointer-events:auto;margin-left:auto;font:500 11px/1.4 var(--sans);padding:4px 10px;border-radius:8px;background:var(--glass-strong);box-shadow:var(--shadow-sm);color:var(--body);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+#promptToggle[aria-pressed=true]{color:var(--text)}
+#beamTip{position:absolute;z-index:6;width:270px;translate:-50% calc(-100% - 14px);padding:12px 14px 13px;border-radius:16px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg);font-size:13px;line-height:1.38;pointer-events:none;animation:lift 220ms var(--out)}
+#beamTip strong{display:flex;align-items:center;gap:6px;font:500 15px/1.2 var(--sans);letter-spacing:-.02em;color:var(--text);flex-wrap:wrap}
+#beamTip strong .g{width:13px;height:13px;color:var(--pink)}
+#beamTip small{display:block;margin-top:4px;font:400 11px/1.3 var(--mono);letter-spacing:0;text-transform:none;color:var(--soft)}
+#beamTip p{margin-top:7px;color:var(--body)}
+#options,#legend{transition:transform 520ms var(--spring),opacity 320ms var(--out)}
+.beaming #options{transform:translateY(calc(-1 * var(--beamH,124px)))}
+.beaming #legend{opacity:0}
+.beaming #notice{bottom:calc(var(--dock) + 30px + var(--beamH,124px))}
+
+/* Guided tour card: docks over the inspector's head so the stage keeps its full frame. Smoked glass, bone primary, compositor-only swaps. */
+#tour{position:fixed;z-index:6;top:var(--head);right:var(--gap);width:var(--insp);padding:22px 22px 16px;border-radius:24px;background:rgba(17,16,14,.99);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg);
+  opacity:1;transform:none;transition:opacity 240ms var(--out),transform 520ms var(--spring),display 520ms allow-discrete}
+@starting-style{#tour{opacity:0;transform:translateY(-8px) scale(.985)}}
+#tour[hidden]{display:none!important;opacity:0;transform:translateY(-6px)}
+#tour.swap>:not(.row:first-child){animation:tourIn 420ms var(--out)}
+@keyframes tourIn{from{opacity:0;transform:translateY(6px)}}
+#tourStep{color:var(--soft)}
+#tourDots{display:flex;gap:6px}
+#tourDots i{width:6px;height:6px;border-radius:50%;background:rgba(243,240,234,.22);cursor:pointer;transition:background-color 220ms var(--out),transform 420ms var(--spring)}
+#tourDots i[aria-current=true]{background:var(--text);transform:scale(1.25)}
+#tourTitle{margin:10px 0 8px;font-size:22px;letter-spacing:-.03em}
+#tourBody{color:var(--body);font-size:14px;line-height:1.5}
+#tourBody .g{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em}
+#tour .row:last-child{margin-top:14px;justify-content:flex-end;gap:6px}
+#tourSkip{padding:8px 12px;font:500 13px/1.2 var(--sans);color:var(--body)}
+.bone{padding:8px 18px;border-radius:11px;background:var(--bone);color:var(--ink);font:500 13px/1.2 var(--sans);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(0,0,0,.4),0 10px 22px -10px rgba(0,0,0,.85)}
+.bone:hover{background-color:#fffdf8;color:var(--ink);transform:translateY(-1px)}
+@media(max-width:940px){
+  footer{position:relative}
+  #tour{position:fixed;top:auto;left:10px;right:10px;bottom:10px;width:auto;z-index:20;padding:16px 18px 14px;border-radius:20px}
+  @starting-style{#tour{opacity:0;transform:translateY(10px) scale(.98)}}
+  #beamTip{width:230px}
+  .beaming #options{transform:translateY(calc(-1 * var(--beamH,90px)))}
+  #compare{padding:8px}
+  #compare b{display:none}
+}
+@media(max-width:640px){#beamLabel .long,#beamNote .more{display:none}#guide b{display:none}#bioOpen{padding:4px 7px}#beamBar{gap:8px}#beamBar small{font-size:9.5px;letter-spacing:.06em}}
+/* Short desktops: keep every inspector section whole instead of clipping the run log at the edge. */
+@media(min-width:941px) and (max-height:960px){#predictions .prob:nth-child(n+5){display:none}#lensRows{margin-top:4px}#inspect section.obs{min-height:52px}#log{min-height:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}}
+@media(min-width:941px) and (max-height:820px){#scope[data-view=compare] #profile{display:none}#scope:is([data-view=compare],[data-view=bio]) #why{font-size:13.5px}#readout{padding-block:6px}#quantity{margin:8px 0}#why{font-size:14px;line-height:1.45;margin:10px 0}#profile{height:42px}#calc{line-height:1.6}#axes{margin:12px 0}#predictions .prob:nth-child(n+4),#lensRows .prob:nth-child(n+3){display:none}#inspect{padding-top:15px;padding-bottom:12px}}
