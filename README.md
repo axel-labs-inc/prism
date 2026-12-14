@@ -113,7 +113,8 @@ Prism is strict about never fabricating telemetry:
 
 - **Visual inspiration:** Huge credit to **[@SashaSawX](https://x.com/SashaSawX)** and [qwen-atlas](https://sashasaw.github.io/qwen-atlas/) for the original 3D neural visualization concept.
 - **Live telemetry inspiration:** Inspired by [SmallTide](https://github.com/raspy135/SmallTide).
-- **Built by [Axel Labs](https://axel-labs.com)** — we build custom inference systems and [Axel](https://axelagent.io/?utm_source=github&utm_medium=referral&utm_campaign=prism-oss), a personal AI agent with his own computer.
+- **Built by [Axel Labs](https://axel-labs.com).** We build custom inference systems, personal intelligence models and [Axel](https://axelagent.io/?utm_source=github&utm_medium=referral&utm_campaign=prism-oss), a personal AGI built around one person's real life.
+- **Follow updates:** [@axellabsinc](https://x.com/axellabsinc) · [@bobbitybobob](https://x.com/bobbitybobob)
 
 ## License
 
