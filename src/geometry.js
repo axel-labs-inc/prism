@@ -179,40 +179,46 @@ function plate(l){
   return mix(originX(l),x,cap(depth))
 }
 const lift=l=>hoverLayer===l&&view===0?.29:0
-const cell=(l,id)=>[plate(l)-.1,lift(l)+(7.5-(id>>4))*.283,(id%16-7.5)*.283]
+// Plate lattice: Qwen4 carries 16 × 16 experts on square plates; DeepSeek 16 rows × 24 columns on lower, wider plates.
+const LATTICE={qwen:{deep:false,rows:16,cols:16,py:.283,pz:.283,h:2.45,d:2.45,dot:1},deep:{deep:true,rows:16,cols:24,py:.26,pz:.225,h:2.2,d:2.85,dot:.84}}
+const lattice=()=>arch().deep?LATTICE.deep:LATTICE.qwen
+const cell=(l,id)=>{const g=lattice();return [plate(l)-.1,lift(l)+((g.rows-1)/2-Math.floor(id/g.cols))*g.py,(id%g.cols-(g.cols-1)/2)*g.pz]}
 function backbone(){
   const focus=indexLayer(),id=focusId(),ids=route(),start=plate(0),end=plate(39),u=cap(depth)
+  const g=lattice(),E=source.experts,K=source.topK,kvs=arch().kv
   for(let l=39;l>=0;l--){
-    const x=plate(l)+Math.sign(l-layer)*cap(depth-1)*9,sel=focus===l,sparse=l%4===3,c=sparse?A:sel?G:W
+    const x=plate(l)+Math.sign(l-layer)*cap(depth-1)*9,sel=focus===l,sparse=g.deep?kvs.includes(l):l%4===3,c=sparse?A:sel?G:W
     const k=mix(1,.61-.008*Math.abs(layer-l),u),y=lift(l)
     opacity=l===layer?1-easing(u*2.5):only?1-u:1-.29*u
     if(opacity<=0)continue
     opacity*=1-easing((depth-1)*2.4)
-    const h=2.45*k,p=[x,y,0],w=mix(.254,.094,u)
-    slab(p,w,h,h,c,(sel?1.18:sparse?1.09:.53)*(u?.86:1))
+    const h=g.h*k,d=g.d*k,p=[x,y,0],w=mix(.254,.094,u)
+    slab(p,w,h,d,c,(sel?1.18:sparse?1.09:.53)*(u?.86:1))
     const act=selected().routes[l]??[],twin=compare?.b.routes[l]??[]
-    for(let j=0;j<256;j++){
-      const loc=u?[x-w/2,y+(7.5-(j>>4))*.283*k,(j%16-7.5)*.283*k]:cell(l,j)
+    for(let j=0;j<E;j++){
+      const loc=u?[x-w/2,y+((g.rows-1)/2-Math.floor(j/g.cols))*g.py*k,(j%g.cols-(g.cols-1)/2)*g.pz*k]:cell(l,j)
       physicalInk=true
-      dot([x-w*.51,loc[1],loc[2]],c,(sel||!l?4.25:3.24)*k,(sel?.91:l===0?.78:.36)*(.67+.32*cos(l+j*33)))
+      dot([x-w*.51,loc[1],loc[2]],c,(sel||!l?4.25:3.24)*k*g.dot,(sel?.91:l===0?.78:.36)*(.67+.32*cos(l+j*33)))
       physicalInk=false
-      if((sel||!l||spread&&Math.abs(l-focus)===1)&&u<.2)rect(loc,.094,.094,c,sel?.22:.13,0,.033,0)
+      if((sel||!l||spread&&Math.abs(l-focus)===1)&&u<.2)rect(loc,g.py/3,g.pz/3,c,sel?.22:.13,0,.033,0)
       if(act.includes(j))lens(loc,sel||twin.includes(j)?W:G,(sel?7.8:twin.includes(j)?6.4:4.8)*k,sel?.88:.64)
       else if(twin.includes(j))lens(loc,A,(sel?7.8:4.8)*k,sel?.88:.6)
     }
     if(sparse||sel){
       for(let j=0;j<4;j++){
         const a=x-w*(.4-j*.21)
-        edge([a,y+h,-h+.08],[a,y+h,h-.08],sel?G:A,sel?.61:.37)
-        edge([a,y+h-.09,h],[a,y-h+.09,h],sel?G:A,sel?.68:.46)
+        edge([a,y+h,-d+.08],[a,y+h,d-.08],sel?G:A,sel?.61:.37)
+        edge([a,y+h-.09,d],[a,y-h+.09,d],sel?G:A,sel?.68:.46)
       }
     }
+    // DeepSeek's four indexer layers read the shared KV cache: a quiet pink halo, never a slab colour.
+    if(g.deep&&attnLayer(l)&&!sparse){rect([x,y,0],h+.2,d+.2,A,sel?.5:.36,0,0,.36);rect([x,y,0],h+.33,d+.33,A,.13,0,0,.42)}
     if(sel){
-      rect([x-.14,y,0],h+.04,h+.04,G,.95,0,.028,.14)
-      for(const v of [-h,h])for(const z of [-h,h])lens([x,y+v,z],G,4.8,.88)
+      rect([x-.14,y,0],h+.04,d+.04,G,.95,0,.028,.14)
+      for(const v of [-h,h])for(const z of [-d,d])lens([x,y+v,z],G,4.8,.88)
       if(id!==-1&&u===0){rect(cell(l,id),.15,.15,W,1);lens(cell(l,id),ids.includes(id)?G:A,12)}
     }
-    pick(p,[w,h*2,h*2],{l,title:layerName(l),desc:sparse?'Sparse attention reads selected groups of earlier keys and values.':'Gated DeltaNet updates a fixed-size state before expert routing.',dims:'Layer '+pad(l+1)+' / 40',metric:act.length?act.length+' of 256 experts routed':'Route unavailable'})
+    pick(p,[w,h*2,d*2],{l,title:layerName(l),desc:g.deep?deepLayerDesc(l):sparse?'Sparse attention reads selected groups of earlier keys and values.':'Gated DeltaNet updates a fixed-size state before expert routing.',dims:'Layer '+pad(l+1)+' / 40',metric:act.length?act.length+' of '+arch().En+' experts routed':'Route unavailable'})
   }
   opacity=1
   if(u>=1)return
@@ -221,8 +227,14 @@ function backbone(){
   const port=start-1.98,headX=end+1.89
   slab([port,0,0],.38,1.89,1.58,G,.86,22)
   slab([headX,0,0],.37,1.69,1.35,A,.92,21)
+  if(g.deep){
+    deepStructures(g,port,headX)
+    pick([port,0,0],[.4,3.8,3.16],{title:'Embedding',desc:'Token features enter four Hyper-Connection residual streams.',metric:'Hidden '+arch().Hn+' · 4 streams'})
+    pick([headX,0,0],[.4,3.4,2.7],{title:'LM head',desc:'The head scores vocabulary candidates. L38 to L40 also feed the DSpark draft.',metric:'Next · '+showText(selected().probs?.[0]?.text)})
+  }else{
   pick([port,0,0],[.4,3.8,3.16],{title:'Embedding & PLE',desc:'Token features enter four residual streams.',metric:'Bigram and trigram · PLE at L02'})
   pick([headX,0,0],[.4,3.4,2.7],{title:'Cert-LM',desc:'The target head scores vocabulary candidates.',metric:'Next · '+showText(selected().probs?.[0]?.text)})
+  }
   const left=[port-2.27,0,0],right=[headX+.96,0,0]
   for(let j=0;j<54;j++){
     const t=2*pi*j/54,r=sin(31*j)*.33+.67
@@ -254,7 +266,7 @@ function backbone(){
     // Twin streams: token A in green, token B in pink, ivory wherever both routed through the same expert.
     const a=selected(),b=compare.b
     for(const [r,c,base] of [[b,A,.72],[a,G,.9]]){
-      for(let j=0;j<8;j++){
+      for(let j=0;j<K;j++){
         const path=[]
         for(let l=0;l<39;l++){
           if(!r.routes[l]||!r.routes[l+1])continue
@@ -269,7 +281,7 @@ function backbone(){
       if(ra&&rb)for(const e of ra)if(rb.includes(e)){lens(cell(l,e),W,10,1);dot(cell(l,e),W,26,.16)}
     }
   }else if(switches.fibers){
-    for(let j=0;j<8;j++){
+    for(let j=0;j<K;j++){
       if(selected().routes[0])pulse(curve([port,((j%4)-1.5)*.64,0],cell(0,selected().routes[0][j]),G,.7),G,4,j/8,.67)
       if(selected().routes[39])pulse(curve(cell(39,selected().routes[39][j]),[headX,0,0],G,.77),G,4,j/8,.62)
     }
@@ -277,7 +289,7 @@ function backbone(){
     const hist=history(),stride=Math.max(1,Math.ceil(hist.length/(simulation()?30:9)))
     for(let h=0;h<hist.length;h+=stride){
       const r=hist[h],age=h?(selected().tUs-r.tUs)/1e6/trail:0,alpha=h?(id>=0||pose===1?.012:.093)*(1-age)**1.65:1
-      for(let j=0;j<8;j++){
+      for(let j=0;j<K;j++){
         const path=[]
         for(let l=0;l<39;l++){
           if(!r.routes[l]||!r.routes[l+1])continue
@@ -310,23 +322,34 @@ function backbone(){
     const mobile=stageSize.w<600
     tag(left,showText((writes()?readText():selected().text)??'#'+selected().token).slice(0,12),G,-.12,-1.31,'input')
     tag(right,showText(writes()?selected().text:selected().probs?.[0]?.text??rows[at+1]?.text).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
-    tag([plate(focus),lift(focus)+2.48,-2.44],layerName(focus,mobile),G,0,.86)
-    tag([port,1.85,-1.28],mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
-    tag([headX,1.67,-1.1],'Cert-LM',A,.27,.94)
+    tag([plate(focus),lift(focus)+g.h+.03,-g.d+.01],layerName(focus,mobile),G,0,.86)
+    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
+    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94)
     if(!mobile&&switches.tree&&activeTree().parents)tag([right[0]+2,0,0],simulation()?'M-007 v3':'Verify',G,.64,1.73)
   }
   opacity=1
 }
-const layerName=(l,short=false)=>'L'+pad(l+1)+' · '+(short?source.layers[l]:source.layers[l]==='QSA'?'Sparse attention':'Gated DeltaNet')
+const DEEP_NAMES={SWA:'Sliding window',ENG:'Engram memory',KVS:'KV source','KVS+ENG':'KV source + Engram',IDX:'Sparse indexer'}
+const layerName=(l,short=false)=>'L'+pad(l+1)+' · '+(short?source.layers[l]:ds()?DEEP_NAMES[source.layers[l]]??source.layers[l]:source.layers[l]==='QSA'?'Sparse attention':'Gated DeltaNet')
+function deepLayerDesc(l){
+  const k=source.layers[l],{kv,boundary}=arch(),from=kv.filter(s=>s<l).at(-1)
+  const shared=from===undefined?'its own window cache':'the KV cache written by L'+pad(from+1)
+  return {SWA:'Sliding-window attention over the last 128 tokens, reading '+shared+'.',
+    ENG:'Sliding-window attention plus an Engram lookup: hashed n-grams fetched from host RAM.',
+    KVS:'A KV source writes '+(l<boundary?'2× compressed':'full-width')+' keys and values that the following layers share. Its sparse indexer keeps 512 groups.',
+    'KVS+ENG':'A KV source and an Engram bank in one layer: shared 2× KV for downstream layers, plus a host-RAM n-gram lookup.',
+    IDX:'A sparse indexer scores '+shared+' and keeps the top 512 groups for attention.'}[k]??'Layer '+(l+1)}
 const slice=(r=selected(),l=layer)=>dense(r?.slices?.[l])
-const isSparse=()=>source.layers[layer]==='QSA'
+const isSparse=()=>attnLayer(layer)
 const noise=i=>Math.abs(sin(i*17.76+selected().seq*.34+layer*2.12))
 const percent=v=>finite(v)?(100*v).toFixed(2)+'%':'—'
 const gate=k=>(k==="sharedGate"||(slice().head??0)===head?slice()[k]:undefined)??(simulation()?.32+.65*noise(k==='alpha'?head+191:k==='beta'?head:474):undefined)
-const weightOf=i=>i===8?gate('sharedGate'):selected().weights?.[layer]?.[i]
-const expName=i=>i===8?'Shared expert':route()[i]===undefined?'Rank '+(i+1):'Expert E'+pad(route()[i],3)
-const block=i=>i===8?[5.04,-2.66,0]:[4.18+i%2*1.83,2.03-Math.floor(i/2)*1.12,(i%2)*.32-.16]
-const gatePin=id=>[1.22,(7.5-(id>>4))*.249,(id%16-7.5)*.18]
+// The shared expert sits after the routed ranks: rank 8 on Qwen4, rank 6 on DeepSeek, where it has no gate.
+const SH=()=>source.topK
+const weightOf=i=>i===SH()?ds()?1:gate('sharedGate'):selected().weights?.[layer]?.[i]
+const expName=i=>i===SH()?'Shared expert':route()[i]===undefined?'Rank '+(i+1):'Expert E'+pad(route()[i],3)
+const block=i=>i===SH()?[5.04,-2.66,0]:ds()?[4.18+i%2*1.83,1.74-Math.floor(i/2)*1.42,(i%2)*.32-.16]:[4.18+i%2*1.83,2.03-Math.floor(i/2)*1.12,(i%2)*.32-.16]
+const gatePin=id=>{const g=lattice();return [1.22,((g.rows-1)/2-Math.floor(id/g.cols))*.249,(id%g.cols-(g.cols-1)/2)*.18*16/g.cols]}
 const stateAnchor=[-4.14,0,0]
 const targetPoint=()=>micro==='expert'?block(rank):micro==='router'?[1.3,0,0]:stateAnchor
 function bundle(a,b,c,n=24,dy=1,dz=.5,bend=0,spread=1){
@@ -335,5 +358,68 @@ function bundle(a,b,c,n=24,dy=1,dz=.5,bend=0,spread=1){
     const p=[a[0],a[1]+y,a[2]+z],q=[b[0],b[1]+y*spread,b[2]+z*Math.min(1.33,spread)]
     const path=curve(p,q,i%5?c:W,matrix?.076:.386,matrix?-1:f,bend+.09*sin(i*4),22)
     if(!matrix&&i%6===0)pulse(path,c,4.9,f,.4)
+  }
+}
+
+// DeepSeek-V4.1-Flash around the stack: Hyper-Connection rails, shared-KV buses, the compression boundary and two Engram banks.
+// Rails cross by each layer's recorded Sinkhorn mixer; conduits pulse by each Engram bank's recorded gate and norm.
+function deepStructures(g,port,headX){
+  const a=arch(),r=selected(),railY=-g.h-.5,rz=j=>(j-1.5)*.46,x0=plate(0)-.32,x1=plate(39)+.32,mobile=stageSize.w<600
+  for(let j=0;j<4;j++){
+    const s=curve([port,-1.3,rz(j)*.7],[x0,railY,rz(j)],W,.34,j/4,0,10)
+    const t=curve([x0,railY,rz(j)],[x1,railY,rz(j)],W,.46,j/4+.1,0,60)
+    const e=curve([x1,railY,rz(j)],[headX,-1.15,rz(j)*.7],W,.34,j/4+.2,0,10)
+    if(j%2===0)pulse(s.concat(t.slice(1),e.slice(1)),W,3.4,j/4,.11)
+  }
+  for(let l=0;l<40;l++){
+    const x=plate(l),m=dense(r.slices?.[l]).mixer
+    edge([x,railY+.06,0],[x,-g.h+.05,0],W,.1)
+    if(!m)continue
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+      const v=m[i*4+j]
+      if(i===j)dot([x,railY,rz(i)],W,2+4.5*v,.28+.55*v)
+      else if(v>.04)edge([x-.08,railY,rz(j)],[x+.08,railY,rz(i)],G,Math.min(.9,.08+1.5*v))
+    }
+  }
+  // Each KV source arches over the layers that reuse its cache until the next source takes over.
+  const src=a.kv.slice().sort((p,q)=>p-q),zb=-g.d*.42,top=g.h+.05
+  src.forEach((s,i)=>{
+    const last=(src[i+1]??source.layers.length)-1
+    if(last<=s)return
+    const xs=plate(s),xe=plate(last),bend=.42+.052*(last-s)
+    pulse(curve([xs,top,zb],[xe,top,zb],A,.6,i/4,bend,Math.max(16,(last-s)*3)),A,4.2,i/4,.24)
+    lens([xs,top,zb],A,6,.9)
+    for(let c=s+1;c<=last;c++){
+      const xc=plate(c),yc=top+bend*sin(pi*(xc-xs)/(xe-xs||1))
+      edge([xc,yc,zb],[xc,top,zb],A,.22);dot([xc,top,zb],A,3,.5)
+    }
+  })
+  if(a.boundary>=0){
+    const x=plate(a.boundary)
+    rect([x-.16,0,0],g.h+.3,g.d+.3,W,.5,0,0,.32);rect([x-.16,0,0],g.h+.44,g.d+.44,W,.15,0,0,.38)
+    if(!mobile)tag([x,-g.h-.3,g.d+.3],'KV 2× → 1×',W,.5,-1.1,'node')
+  }
+  // Engram banks stand on the floor beside their layers. Head bars and conduits follow the recorded lookup.
+  const banks=a.engram.map(l=>({l,e:r.slices?.[l]?.engram})),peak=Math.max(1e-6,...banks.map(b=>b.e?.norm??0))
+  for(const [n,{l,e}] of banks.entries()){
+    const x=plate(l),p=[x,-3.45+1.1,g.d+1.4],face=p[2]+.47
+    slab(p,1.1,1.1,.46,W,.78,8)
+    const hp=Math.max(1e-6,...(e?.heads??[1]))
+    for(let h=0;h<8;h++){
+      const y=-3.12+h*.25,v=e?e.heads[h]/hp:0
+      edge([x-.44,y,face],[x+.44,y,face],W,.14)
+      if(e)edge([x-.44,y,face],[x-.44+.88*v,y,face],G,.95),dot([x-.44+.88*v,y,face],G,3.6,.85)
+    }
+    const gate=e?.gate??0,pace=.22+.5*gate
+    for(let j=0;j<5;j++){
+      const from=[x+(j-2)*.19,-1.25,p[2]-.1],to=[x-.07,-1.9+j*.12,g.d*.72]
+      const path=curve(from,to,G,e?.16+.74*gate:.12,e?j/5:-1,.32,14)
+      if(e&&gate>.02)pulse(path,G,3+4*(e.norm/peak),j/5,pace)
+    }
+    pick(p,[1.2,2.3,1],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M hashed n-grams',desc:'A static table of 2-, 3- and 4-gram embeddings kept in host RAM. A gate decides how much of each lookup joins the residual.',metric:e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded'})
+    // Labels lean left of each bank, clear of the legend below and the KV boundary callout to the right.
+    // The first bank carries the capacity line for both: 188.8 GiB is the total; each bank hashes into 384M rows.
+    if(n===0&&!mobile)tag([x-.55,-1.4,p[2]+.46],'Engram L'+pad(l+1)+'\n188.8 GiB host RAM · 384M n-grams × 2',W,-.6,.95,'bank')
+    else tag([x+.55,-1.4,p[2]+.46],'Engram L'+pad(l+1),G,.9,.3,'node')
   }
 }

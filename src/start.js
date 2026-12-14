@@ -26,7 +26,9 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
   paint(0);requestAnimationFrame(frame)
   if(query.has('live')){try{connect(query.get('live'))}catch{toast('Invalid live source')}}
   else{
-    const req=(query.get('trace')||'microscope').toLowerCase()
+    // ?trace=<preset> picks a recording; ?model=deepseek|qwen picks that model's full microscope.
+    const model=(query.get('model')||'').toLowerCase()
+    const req=(query.get('trace')||(model.startsWith('deepseek')?'deepseek':'microscope')).toLowerCase()
     await window.__loadPreset(req,true)
     const reqView=query.get('view')
     if(reqView!==null&&'0123'.includes(reqView)&&reqView.length===1)changeView(+reqView)
@@ -37,9 +39,10 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     if(query.get('map')==='1')inspectPoint('journey',layer)
     // v5 deep links: compare=<step>, expert=<id> (biography at the current layer), lens=1, tour=1.
     const cmp=query.get('compare'),ex=query.get('expert')
-    if(qwen()&&cmp&&/^\d+$/.test(cmp)&&rows[+cmp-1])compareWith(rows[+cmp-1])
-    if(qwen()&&ex&&/^\d+$/.test(ex)&&+ex<source.experts)openBio(layer,+ex)
-    if(qwen()&&query.get('lens')==='1'&&selected()?.logitLens)inspectPoint('lens',layer)
+    if(rich3d()&&cmp&&/^\d+$/.test(cmp)&&rows[+cmp-1])compareWith(rows[+cmp-1])
+    if(rich3d()&&ex&&/^\d+$/.test(ex)&&+ex<source.experts)openBio(layer,+ex)
+    if(rich3d()&&query.get('lens')==='1'&&selected()?.logitLens)inspectPoint('lens',layer)
+    if(ds()&&query.get('engram')&&/^\d+$/.test(query.get('engram')))openEngram(+query.get('engram')-1)
     if(query.get('tour')==='1')startTour()
   }
 })()

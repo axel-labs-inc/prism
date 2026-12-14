@@ -1,6 +1,6 @@
 // The microscope preserves source coordinates. Unknown samples stay empty.
 let scopeState=null,scopeStack=[],field=null,heatBounds,draggingMap=false
-const oneBased=t=>['journey','compare','lens','bio'].includes(t)
+const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||t==='mixer'&&ds()
 const axis=(label,n,id)=>{
   const start=oneBased(scopeState.type)?1:0
   return '<label>'+label+'<input type="number" min="'+start+'" max="'+(n-1+start)+'" id="'+id+'"></label>'
@@ -16,7 +16,7 @@ function scopeBack(){
 }
 function alignScope(){
   if(['lens','compare'].includes(scopeState.type)){if(scopeState.type==='compare'&&scopeState.i!==layer)ribbonGlide={from:scopeState.i,t:performance.now()};scopeState.i=layer;return}
-  if(['surface','pages'].includes(scopeState.type)){
+  if(['surface','pages'].includes(scopeState.type)&&!ds()){
     const type=isSparse()?'pages':'surface'
     if(type!==scopeState.type){scopeState.type=type;scopeState.i=0;scopeState.mag=1}
   }
@@ -38,12 +38,16 @@ function openHit(h){
   const t=h.title
   const matrix={'Gate projection':'gate','Up projection':'up','Down projection':'down','Input vector':'input'}
   if(matrix[t])return inspectPoint(matrix[t],-1)
+  if(h.engram!==undefined)return openEngram(h.engram)
+  if(t==='Engram lookup')return openEngram(layer)
   if(t==='Stream mixer')return inspectPoint('mixer',h.slot??0)
+  if(t==='HC write'||/^HC stream/.test(t))return inspectPoint('mixer',(h.slot??0)*5)
+  if(view===3&&ds())return inspectPoint('part',0,h)
   if(view===3)return inspectPoint(tiers?'residency':'receipt',tiers?Math.max(0,focusId()):h.tier??0,h)
   if(t==='Router'||t==='Router share')return inspectPoint('routes',Math.max(0,route()[rank]??0))
   if(t==='Recurrent state'||/Decay|Write gate|Readout/.test(t)){const n=statePlane().n;return inspectPoint('surface',n/2*n+n/2,h)}
   if(t==='SiLU(gate) ⊙ up')return inspectPoint('channels',0)
-  if(/Indexer|Selected KV|Context groups/.test(t))return inspectPoint('pages',0,h)
+  if(/Indexer|Selected KV|Context groups|^Sparse indexer$|^KV source$/.test(t))return inspectPoint('pages',0,h)
   if(/Draft model/.test(t)&&activeTree().parents)return inspectPoint('tree',0)
   if(/Cert-LM|Output token/.test(t))return inspectPoint('residual',0,h)
   inspectPoint('part',0,h)
@@ -62,6 +66,8 @@ function dataField(){
   if(type==='compare')return compareField()
   if(type==='bio')return bioField()
   if(type==='lens')return lensField()
+  if(type==='engram')return engramField()
+  if(type==='mixer'&&ds())return mixerField()
   if(type==='routes'&&s.logits)return {...logitField(),current}
   if(type==='journey'){
     const N=source.layers.length
@@ -78,15 +84,16 @@ function dataField(){
   }
   if(type==='channels'){
     const a=channels()
-    return {...result('SwiGLU channels','The gate controls how much of the up projection reaches the output. Each signed product feeds one column of the down projection.',32,16,i=>a.values[i],a.measured?status:'Worked example',['Channel']),...a}
+    const {M}=arch(),cw=M===512?32:48
+    return {...result('SwiGLU channels','The gate controls how much of the up projection reaches the output. Each signed product feeds one column of the down projection.',cw,Math.ceil(M/cw),i=>a.values[i],a.measured?status:'Worked example',['Channel']),...a,count:M}
   }
   if(type==='residual')return result(activePreset&&sourceKind==='file'?'Final residual':'Residual samples','Each bar is one reported sample of the token representation. These 64 values cannot reconstruct the intermediate layers.',8,8,i=>r.vector?.[i],r.vector?status:'Unreported',['Bin'])
   if(type==='pages')return result('Sparse attention','The indexer selects groups before the attention read. Slot numbers refer to the selection budget. Recovering the original context positions requires group IDs.',32,16,i=>s.pages?.[i],s.pages?status:'Budget only',['Slot'])
   if(type==='mixer')return result('Stream mixer','One coefficient tells the mixer how strongly an input stream contributes to an output stream.',4,4,i=>s.mixer?.[i],s.mixer?status:'Shape only',['From','To'])
   if(type==='residency'||type==='routes'){
     const ids=route(),w=r.weights?.[layer],tier=stateOf(r)?.tiers
-    const side=Math.ceil(Math.sqrt(source.experts))
-    return {...result(type==='routes'?'Routing map':'Expert residency',type==='routes'?'The router chooses experts for this token. Each share scales an expert’s output before the outputs merge.':'The same expert can live on disk, in host memory or on the GPU. A snapshot tells you where its weights were stored.',side,side,i=>{
+    const {cols:side,rows:tall}=arch()
+    return {...result(type==='routes'?'Routing map':'Expert residency',type==='routes'?'The router chooses experts for this token. Each share scales an expert’s output before the outputs merge.':'The same expert can live on disk, in host memory or on the GPU. A snapshot tells you where its weights were stored.',side,tall,i=>{
       if(i>=source.experts)return
       const j=ids.indexOf(i)
       return type==='routes'?j>=0?w?.[j]??1:ids.length?0:undefined:({N:.15,R:-.72,G:1})[tier?.[layer*source.experts+i]]
@@ -97,22 +104,23 @@ function dataField(){
     return {...result('Verification tree','The target checks a proposed continuation. A child can survive only if its parent survives. Each branch here follows a reported parent link.',t.parents?.length??1,1,i=>({root:.3,accepted:1,pruned:-1})[t.verdicts?.[i]],t.parents?status:'Unreported',['Node']),tree:t}
   }
   if(type==='receipt')return result('GPU state reuse','The GPU builds the initial prompt state once. A later turn reuses that state and processes only its new tokens. The times come from two different turns.',3,1,i=>[128.614,undefined,.09620][i],'M23 · Separate receipt',['Stage'])
-  if(type==='input'&&s.inputVec)return result('Router input','The real pre-MoE hidden vector x that enters this layer’s router and experts. Every gate, up and router row takes a dot product with these 2,048 values.',64,32,i=>s.inputVec[i],status,['Channel'])
-  const dims={gate:[512,2048],up:[512,2048],down:[2048,512],input:[1,2048],router:[source.experts,2048]}[type]
+  const {H,M,E,Hn}=arch()
+  if(type==='input'&&s.inputVec)return result('Router input','The real pre-MoE hidden vector x that enters this layer’s router and experts. Every gate, up and router row takes a dot product with these '+Hn+' values.',H===2048?64:80,H===2048?32:Math.ceil(H/80),i=>s.inputVec[i],status,['Channel'])
+  const dims={gate:[M,H],up:[M,H],down:[H,M],input:[1,H],router:[E,H]}[type]
   if(dims){
-    const owner=rank===8?'shared':route()[rank],ffn=['gate','up','down'].includes(type)
+    const owner=rank===SH()?'shared':route()[rank],ffn=['gate','up','down'].includes(type)
     const tile=type!=='input'&&tileFor(type,type==='router'?undefined:owner,s)
     if(tile)return tileField(type,tile)
     const found=new Map()
     for(const t of s.taps??[])if(t.matrix===type&&(!ffn||t.expert===owner))found.set(t.row*dims[1]+t.col,t.value)
-    const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all 2,048 input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
+    const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all '+Hn+' input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
     return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),found.size?status+' · Sparse':'Shape only'),found,ffn}
   }
   // Structural views avoid borrowing an unrelated activation when the tensor is absent.
   const t=meta.title??'Layer',q=isSparse()
   const n=/Query/.test(t)?16:/Key|Value projection/.test(t)&&q?2:/Value projection|Gates/.test(t)?32:/Key/.test(t)?16:/stream|merge/i.test(t)?4:1
-  const size=/Embedding|token|Residual|Output projection|merge/i.test(t)?2048:n>1?q?256:128:1
-  return result(t,meta.desc??'',size===2048?64:size,size===2048?32*n:n,()=>undefined,'Architecture',['Row','Col'])
+  const size=/Embedding|token|Residual|Output projection|merge/i.test(t)?H:n>1?q?256:128:1
+  return result(t,meta.desc??'',size===H?64:size,size===H?Math.ceil(H/64)*n:n,()=>undefined,'Architecture',['Row','Col'])
 }
 function canvas2d(el){
   const w=el.clientWidth,h=el.clientHeight,s=stageSize.ratio
@@ -154,7 +162,7 @@ function renderSample(){
   const offset=oneBased(kind)?1:0
   setIndex('#sample',i+offset);setIndex('#rowIndex',row+(f.tile?0:offset));setIndex('#columnIndex',col+(f.tile?0:offset))
   if($('#magnify'))txt('#magnify',ss.mag+'×')
-  const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?'256 experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · FP8 tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
+  const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
   txt('#context',(kind==='receipt'?'TTFT':kind==='tree'||kind==='residual'?stepTitle():f.current)+'  /  '+detail)
   txt('#quantity',f.name)
   let value=signed(v),lines=[],links=[]
@@ -187,13 +195,33 @@ function renderSample(){
     if(selected().layerNorms)lines.push('Residual norm  '+fmt(selected().layerNorms[i],1)+'  after L'+pad(i+1))
     if(k>=0)lines.push('Final answer '+showText(f.final)+' locks in at L'+pad(k+1))
     add('open3d','Open L'+pad(i+1)+' in 3D')
+  }else if(kind==='engram'){
+    const e=f.e,gm=e?.ngrams?.[i],hi=e?e.heads.indexOf(Math.max(...e.heads)):-1
+    txt('#context',f.current+'  /  '+(gm?gm.n+'-gram':'No lookup'))
+    value=e?'Gate '+e.gate.toFixed(3):'Unreported'
+    if(e){
+      lines=['Norm '+e.norm.toFixed(3)+'  ·  '+e.ngrams.length+' n-grams  ·  8 heads']
+      if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+' of 384M  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
+      lines.push('Strongest head H'+(hi+1)+'  '+e.heads[hi].toFixed(3))
+    }else lines=['This layer has no Engram bank.']
+    for(const l of arch().engram)if(l!==layer)add('engram'+l,'Engram L'+pad(l+1))
+    add('layer3d','L'+pad(layer+1)+' in 3D')
+  }else if(kind==='mixer'&&f.custom){
+    const r0=Math.floor(i/4),c0=i%4,m=f.m
+    txt('#context',f.current+'  /  Stream '+(r0+1)+' into '+(c0+1))
+    value=m?'H['+(r0+1)+', '+(c0+1)+']  '+m[i].toFixed(4):'Unreported'
+    if(m)lines=['Row '+(r0+1)+' sum  '+f.rowSum(r0).toFixed(4)+'  ·  column '+(c0+1)+' sum  '+f.colSum(c0).toFixed(4),
+      'Pre-read S'+(r0+1)+'  '+(f.pre?f.pre[r0].toFixed(3):'—')+'  ·  post-write S'+(c0+1)+'  '+(f.post?f.post[c0].toFixed(3):'—'),
+      'Largest |column − 1|  '+f.colWorst.toExponential(1)+'  ·  |row − 1|  '+f.rowWorst.toFixed(3)]
+    add('layer3d','L'+pad(layer+1)+' in 3D')
   }else if(kind==='routes'&&f.v){
-    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order
+    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch()
     value='E'+pad(i,3)+' · logit '+f.v[i].toFixed(3)
-    lines=['Rank '+(k+1)+' / 256  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
-      'Softmax of all 256  '+percent(f.soft(i))+'  ·  top 8 hold '+percent(f.mass[7]),
-      'Cutoff  #8 '+f.v[o[7]].toFixed(3)+'  #9 '+f.v[o[8]].toFixed(3)+'  gap '+gapText(f.cut)]
-    if(j<0)lines.push(f.v[o[7]]-f.v[i]<f.cut.step/2?'Tied #8 at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[7]]-f.v[i]).toFixed(3))
+    lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
+      deep?'Affinity √softplus '+f.aff(i).toFixed(3)+'  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+'  ·  top '+K+' hold '+percent(f.mass[K-1]),
+      'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut)]
+    if(j<0)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
+    else if(deep)lines.push('Share = affinity ÷ top-'+K+' sum × 1.5')
     add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert')
     if(tileFor('router',undefined))add('router','W_router tile')
   }else if(f.tile){
@@ -205,7 +233,7 @@ function renderSample(){
     lines=[L((f.type==='down'?'channel h[':'input x[')+C+']',finite(Math.abs(x))?x.toFixed(6):'unreported'),
       L('× W['+R+', '+C+']',v.toFixed(6)),
       L('= contribution',finite(Math.abs(term))?term.toFixed(6):'—'),
-      'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum.toFixed(5)+'  ·  '+t.cols+' of '+(f.type==='down'?'512':'2,048')]
+      'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum.toFixed(5)+'  ·  '+t.cols+' of '+(f.type==='down'?arch().Mn:arch().Hn)]
     $('#why').textContent=f.desc+' '+(finite(Math.abs(term))?term>0?'Here the product is positive, so this term pushes '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' up.':'Here the product is negative, so this term pulls '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' down.':'')
     if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes','Router logits')}
     else add('channel','Channel '+(f.type==='down'?C:R))
@@ -221,8 +249,8 @@ function renderSample(){
     const prev=rows[at]===r&&at?rows[at-1]:null,prior=prev?.routes[col]
     lines=['Token '+stepTitle()+'  ·  '+r.routes.filter(Boolean).length+' layers reported']
     if(prior&&r.routes[col])lines.push(prior.filter(e=>r.routes[col].includes(e)).length+' of '+source.topK+' also routed on prior step')
-    if(qwen()&&id!=null){add('layer','Layer '+pad(col+1));add('winner','Expert '+pad(id,3));add('follow-id','Follow E'+pad(id,3))}
-    if(!flight&&qwen())add('follow','Trace token')
+    if(rich3d()&&id!=null){add('layer','Layer '+pad(col+1));add('winner','Expert '+pad(id,3));add('follow-id','Follow E'+pad(id,3))}
+    if(!flight&&rich3d())add('follow','Trace token')
   }else if(kind==='surface'){
     lines=['S['+row+', '+col+'] · '+(f.measured?'Sample':'Example')]
     if(f.block)lines[0]='S̄['+row+', '+col+'] = mean of S['+4*row+'–'+(4*row+3)+', '+4*col+'–'+(4*col+3)+']'
@@ -238,14 +266,14 @@ function renderSample(){
   }else if(kind==='channels'){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
     if(!f.measured)lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
-    lines.push((rank===8?'Shared gate ':'Route share ')+percent(weightOf(rank)))
+    lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':'Route share ')+percent(weightOf(rank)))
     add('gate','W_gate');add('up','W_up');add('down','W_down')
   }else if(kind==='routes'||kind==='residency'){
     const tier=({G:'GPU',R:'Host RAM',N:'NVMe'})[stateOf(r)?.tiers[layer*source.experts+i]]
     const share=r.weights?.[layer]?.[j]
     value='E'+pad(i,3)+' · '+(kind==='residency'?tier??'Unknown':j<0?route().length?'Inactive':'Unknown':share===undefined?'Selected':percent(share))
     lines=[j<0?route().length?'Outside top '+source.topK:'No route':'Slot '+(j+1)+' of '+route().length+'  ·  '+signed(share), 'Logit  '+signed(slice().logits?.[i])+'    Tier  '+(tier??'—')]
-    if(qwen()){add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert');add('router','Router weights')}
+    if(rich3d()){add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert');add('router','Router weights')}
   }else if(kind==='tree'){
     const t=f.tree,chain=[]
     if(t.parents)for(let n=i;n>=0;n=t.parents[n])chain.unshift(n)
@@ -264,9 +292,9 @@ function renderSample(){
   }else if(kind==='part'){
     value=ss.meta.dims??'Architecture'
     lines=[ss.meta.metric??'', 'Index '+i+' · schematic']
-    if(qwen())add('route','Token route')
-  }else if(kind==='pages')lines=['Slot '+i+' of 0–511','4 entries per group']
-  else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(qwen())add('route','Token route')}
+    if(rich3d())add('route','Token route')
+  }else if(kind==='pages')lines=['Slot '+i+' of 0–511',ds()?'Index top-k 512 of the shared KV':'4 entries per group']
+  else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(rich3d())add('route','Token route')}
   else lines=['Stream '+(row+1)+' → '+(col+1)]
   txt('#value',value)
   $('#value').style.color=f.custom?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
@@ -309,7 +337,7 @@ function renderGrid(){
   const dw=Math.max(1,xs*stepX-Math.min(4,xs*.2)),dh=Math.max(1,ys*stepY-Math.min(4,ys*.2))
   const mark=(x,y,v)=>{
     const a=Math.abs(v)/scale
-    g.fillStyle=v===undefined?white:v<0||journey&&source.layers[x]==='QSA'?pink:green
+    g.fillStyle=v===undefined?white:v<0||journey&&attnLayer(x)?pink:green
     g.globalAlpha=v===undefined?(x===cx||y===cy?.29:.105):.09+.91*Math.sqrt(a)
     g.fillRect(X(x)-dw/2,Y(y)-dh/2,dw,dh)
     if(found&&v!==undefined&&xs>38&&ys>23){g.globalAlpha=1;g.font='11px "IBM Plex Mono",monospace';g.fillStyle='#0a0a0a';g.textAlign='center';fitText(g,signed(v),X(x),Y(y)+3,xs-4)}
@@ -354,7 +382,7 @@ function renderGrid(){
   const room=width-Math.min(width*.5,g.measureText(coord).width)-18
   g.textAlign='right';g.fillStyle='#d6d1c7'
   const legend=field.tile?(g.measureText('1 cell = 1 weight · −  /  +').width*.8<=room?'1 cell = 1 weight · −  /  +':'1 cell = 1 weight'):null
-  fitText(g,journey?'GDN  /  QSA':legend?legend:found?(found.size?'Sparse samples':'Shape only'):tree?'Parent to child':max?'−  /  +':'Structure',left+width,top+height+26,room)
+  fitText(g,journey?ds()?'Window  /  KV · indexer':'GDN  /  QSA':legend?legend:found?(found.size?'Sparse samples':'Shape only'):tree?'Parent to child':max?'−  /  +':'Structure',left+width,top+height+26,room)
   // Show a signed cross-section of the selected row (all slots for vectors).
   if(field.profile){field.profile(p,pw,ph);return}
   const length=field.labels.length===1?cols*rows:cols,start=length===cols?cy*cols:0
@@ -430,6 +458,8 @@ function scopeControls(){
     const {type,i}=scopeState
     if(action==='sharpest'){const l=field.sharp.l;ribbonGlide={from:i,t:performance.now()};scopeState.i=l;setLayer(l)}
     else if(action==='open3d'){const l=i;dismissScope();setLayer(l,true)}
+    else if(action==='layer3d'){const l=layer;dismissScope();setLayer(l,true)}
+    else if(action.startsWith('engram'))openEngram(+action.slice(6))
     else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare.b=a;seek(k)}}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
@@ -453,10 +483,10 @@ function scopeControls(){
     else if(action==='expert'){const id=type==='bio'?scopeState.meta.e:i,n=route().indexOf(id);if(n>=0)dive('expert',n)}
     else if(action==='route')inspectPoint('routes',route()[0]??0,{},true)
     else if(action==='channel'){
-      const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%512:Math.floor(i/2048)
+      const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%arch().M:Math.floor(i/arch().H)
       if(scopeStack.at(-1)?.type==='channels'){scopeBack();scopeState.i=j}
       else inspectPoint('channels',j,{},true)
-    }else if(action==='router'&&type==='routes'){const t=tileFor('router',undefined);inspectPoint('router',t&&!(i>=t.row0&&i<t.row0+t.rows)?-1:i*2048+(t?t.col0:0),{},true)}
-    else inspectPoint(action,action==='down'?i:i*2048,{},true)
+    }else if(action==='router'&&type==='routes'){const t=tileFor('router',undefined);inspectPoint('router',t&&!(i>=t.row0&&i<t.row0+t.rows)?-1:i*arch().H+(t?t.col0:0),{},true)}
+    else inspectPoint(action,action==='down'?i:i*arch().H,{},true)
   }
 }

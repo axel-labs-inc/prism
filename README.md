@@ -1,12 +1,14 @@
 # Axel Prism
 
-**Real-time 3D inference microscope and telemetry explorer for modern MoE & hybrid-attention LLMs.**
+**Real-time 3D inference microscope and telemetry explorer for modern MoE & hybrid-attention LLMs, with native 3D support for both Qwen4-35B-A3B and DeepSeek-V4.1-Flash-1214.**
 
-Inspect real token flow, 128×128 Gated DeltaNet recurrent memory waves, QSA global attention beams, all 256 pre-softmax router logits, 512 signed SwiGLU neuron activations, real dequantized FP8 weight tiles (`x × W`), 40-layer Logit Lens prediction evolution, side-by-side token route divergence, and expert biographies directly in the browser — live over SSE/HTTP or offline from recorded `tokens-v1` JSON traces.
+Inspect real token flow, 128×128 Gated DeltaNet recurrent memory waves, 188.8 GiB Host-RAM Engram n-gram lookups, 4-stream Sinkhorn-20 Hyper-Connections, QSA and Sparse Indexer attention beams, all 256 or 384 pre-softmax router logits, signed SwiGLU neuron activations, real dequantized FP8 and MXFP4 weight tiles (`x × W`), 40-layer Logit Lens prediction evolution, side-by-side token route divergence, and expert biographies directly in the browser, live over SSE/HTTP or offline from recorded `tokens-v1` JSON traces.
 
-**Live demo (preloaded with 100% real RTX PRO 6000 Blackwell GPU tensors):** [axel-labs.com/prism](https://axel-labs.com/prism)
+**Live demo (preloaded with 100% real RTX PRO 6000 Blackwell GPU tensors):** [axel-labs.com/prism](https://axel-labs.com/prism) ([Qwen4](https://axel-labs.com/prism) · [DeepSeek-V4.1-Flash-1214](https://axel-labs.com/prism?model=deepseek))
 
 ![Axel Prism 3D inference microscope running a real Qwen4-35B-A3B-FP8 Blackwell trace](docs/preview.jpg)
+
+![Axel Prism 3D inference microscope running a real DeepSeek-V4.1-Flash-1214 Blackwell trace](docs/preview-deepseek.jpg)
 
 ---
 
@@ -43,12 +45,13 @@ node server.mjs --mock
 
 ## Bundled Real RTX PRO 6000 Blackwell Traces
 
-Prism ships with four real, privacy-audited recordings captured directly from Axel Labs' C++/CUDA `Qwen4-35B-A3B-FP8` engine on a single **NVIDIA RTX PRO 6000 Blackwell**:
+Prism ships with five real, privacy-audited recordings captured on a single **NVIDIA RTX PRO 6000 Blackwell** (four Qwen4-35B-A3B-FP8 traces from Axel Labs' C++/CUDA engine, plus a launch-day forward-hook capture of the unmodified official DeepSeek-V4.1-Flash-1214 checkpoint):
 
-- **`traces/microscope.json`** *(default)* — **Full-Microscope v1.1 capture** (`44` prompt tokens → `48` generated tokens × all `40` layers, `0` worked examples): 48/48 bit-exact greedy tokens, `1,920/1,920` exact 256-expert router argmax, real `128×128` & `32×32` GDN recurrent states, real QSA attention weights, 40-layer Logit Lens, real SwiGLU channels, and `96` real `32×32` FP8 weight tiles (`0.134%` median dot-product error vs GPU).
-- **`traces/batch100.json`** — 100 concurrent streams (`6,465 tok/s` aggregate, `7,399 tok/s` peak round, 116 steps, all 40 layers of real top-8/256 routed experts & weights).
-- **`traces/pelican.json`** — Solo Pelican SVG decode (`308 tok/s`, 595 steps, real 12-node speculative trees with `0 B` draft KV).
-- **`traces/append511k.json`** — 510,899-token warm context append (`284 ms`, 71 steps, peaking `1,108 tok/s`).
+- **`traces/microscope.json`** *(default Qwen4)*: **Full-Microscope v1.1 capture** (`44` prompt tokens → `48` generated tokens × all `40` layers, `0` worked examples): 48/48 bit-exact greedy tokens, `1,920/1,920` exact 256-expert router argmax, real `128×128` & `32×32` GDN recurrent states, real QSA attention weights, 40-layer Logit Lens, real SwiGLU channels, and `96` real `32×32` FP8 weight tiles (`0.134%` median dot-product error vs GPU).
+- **`traces/deepseek_v41.json`** *(Model #2, `?model=deepseek`)*: **DeepSeek-V4.1-Flash-1214 v1.2 capture** (unmodified official checkpoint `1589ebaa`, `475.24 GiB` incl. `188.8 GiB` Host-RAM Engram tables, recorded with forward hooks on one 96 GiB RTX PRO 6000 Blackwell + 128 GiB RAM, separate from our Qwen4 C++ engine): 38/38 bit-exact greedy tokens, `1,520/1,520` exact 384-expert router argmax, `72` real MXFP4 weight tiles (`0.147%` median SwiGLU error), `1,520` real 4×4 Sinkhorn-20 stream mixers, `76` real Host-RAM Engram lookup slices (`L02` & `L15`), and `304` real Sparse Indexer attention slices across 8 index layers.
+- **`traces/batch100.json`**: 100 concurrent Qwen4 streams (`6,465 tok/s` aggregate, `7,399 tok/s` peak round, 116 steps, all 40 layers of real top-8/256 routed experts & weights).
+- **`traces/pelican.json`**: Solo Qwen4 Pelican SVG decode (`308 tok/s`, 595 steps, real 12-node speculative trees with `0 B` draft KV).
+- **`traces/append511k.json`**: Qwen4 510,899-token warm context append (`284 ms`, 71 steps, peaking `1,108 tok/s`).
 
 ---
 
@@ -129,7 +132,7 @@ Emit a static JSON trace (v1 or v1.1 with compact `Q8Blob` tensors) matching [pr
 Prism never fabricates telemetry:
 - **`LIVE ENGINE` vs `SIMULATED LIVE` vs `RECORDED TRACE`:** Provenance is always shown explicitly and never inferred from transport.
 - **Real GPU tensors vs worked examples:** When a recording or engine supplies internal tensors (`surface`, `surface32`, `logits`, `channels`, `attn`, `logitLens`, `tiles`, `inputVec`), Prism displays the real measured values with a `REAL GPU` badge. When a routes-only trace omits internal tensors, Prism explicitly labels illustrative cutaways as `Worked example`.
-- **Model geometry:** Native 3D 40-layer GDN/QSA Backbone + Layer X-Ray geometry renders for `Qwen4-35B-A3B` (`40` layers, `8/256` experts). Any other declared topology (`1–256` layers, `1–65,536` experts) opens cleanly in the topology-adaptive tier, routing grid, and live token inspector. PRs adding native 3D architectures for DeepSeek-V4.1 (MLA + Engram), Mixtral, Llama, or Qwen3 are very welcome!
+- **Model geometry:** Native 3D Backbone, Layer X-Ray, and microscopes render for both **`Qwen4-35B-A3B`** (`40` layers, 30 GDN + 10 QSA, `8/256` FP8 experts) and **`DeepSeek-V4.1-Flash-1214`** (`40` layers, 4 KV-source buses, 8 Sparse Indexer layers, 2 Host-RAM Engram banks, 4-stream Sinkhorn-20 Hyper-Connections, `6/384` MXFP4 experts). Any other declared topology (`1–256` layers, `1–65,536` experts) opens cleanly in the topology-adaptive tier, routing grid, and live token inspector. PRs adding native 3D architectures for Mixtral, Llama, or Qwen3 are very welcome!
 
 ---
 

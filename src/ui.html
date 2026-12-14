@@ -22,7 +22,7 @@
 <label>Decay α<input id="decay" type="range" min="0" max="1" step=".001"><output></output></label>
 <label>Write β<input id="write" type="range" min="0" max="1" step=".001"><output></output></label>
 </div><div id="further"></div></div></div></section>
-<div id="specEmpty" hidden><small>No draft model in this run</small><h2>This capture ran greedy (K=1)</h2><p>Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
+<div id="specEmpty" hidden><small id="specKicker">No draft model in this run</small><h2 id="specTitle">This capture ran greedy (K=1)</h2><p id="specBody">Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
 <div id="filmMeta"><img class="logo" alt="Axel Labs"><span>Axel Engine &nbsp; / &nbsp; Qwen4-35B-A3B-FP8</span></div><div id="caption"></div><div id="tip" hidden></div>
 </div>
 <aside><div id="inspect">
@@ -50,20 +50,28 @@
 <input id="file" type="file" accept=".json,application/json" hidden>
 <dialog id="connection" closedby="any" tabindex="-1"><div class="row"><h2>Traces &amp; live source</h2><button class="tool close" title="Close"></button></div>
 <p class="mono" id="origin"></p>
-<span class="preset-head">Recorded GPU runs · RTX PRO 6000 Blackwell</span>
-<div class="presets" id="presets">
+<div class="models" id="models" role="group" aria-label="Model" hidden><button type="button" class="model" data-model="qwen"><b>Qwen4</b><small>35B-A3B · FP8</small></button><button type="button" class="model" data-model="deepseek"><b>DeepSeek V4.1</b><small>1214 · MXFP4</small></button></div>
+<div id="presets">
+<span class="preset-head" data-group="qwen">Qwen4-35B-A3B-FP8 · RTX PRO 6000</span>
+<div class="presets" data-group="qwen">
   <button type="button" class="preset" data-preset="microscope" hidden><span><b>Full Microscope · Qwen4 FP8</b><small>All 256 logits · attention · FP8 tiles · logit lens</small></span><i>v1.1</i></button>
   <button type="button" class="preset" data-preset="batch100"><span><b>Batch 100 · 6,465 tok/s</b><small>100 streams · 116 sampled tokens</small></span><i>GPU</i></button>
   <button type="button" class="preset" data-preset="pelican"><span><b>Pelican SVG · 308 tok/s</b><small>12-node spec trees · 595 tok</small></span><i>GPU</i></button>
   <button type="button" class="preset" data-preset="append511k"><span><b>511K Warm Append · 284 ms</b><small>510,899 cached · 1,108 peak</small></span><i>GPU</i></button>
   <button type="button" class="preset sim" data-preset="nvme"><span><b>3-Tier NVMe Residency</b><small>NVMe → RAM → GPU tiers</small></span><i>Sim</i></button>
 </div>
+<span class="preset-head" data-group="deepseek" hidden>DeepSeek-V4.1-Flash-1214</span>
+<div class="presets" data-group="deepseek" hidden>
+  <button type="button" class="preset" data-preset="deepseek" hidden><span><b>Full Microscope · DeepSeek V4.1</b><small>384 logits · Engram · Sinkhorn</small></span><i>v1.2</i></button>
+</div>
+</div>
 <div class="divider"></div>
 <form id="connect"><label for="address">Connect local Prism engine</label><input id="address" type="url" required value="http://127.0.0.1:8000"><button class="action primary">Connect</button></form>
 <button class="action" id="load">Load local trace JSON</button>
-<p>Recorded runs contain real per-token top-8/256 routed experts, weights, speculative trees, and round speeds captured directly from our C++/CUDA engine (telemetry tap).</p></dialog>
+<p>Each recording keeps every token’s routed experts and weights, its spec tree and round speed.</p></dialog>
 <dialog id="ledger" closedby="any" tabindex="-1"><div class="row"><h2>Receipts</h2><button class="tool close" title="Close"></button></div><small>Measured receipts · separate runs</small>
 <p id="provenance"></p>
+<section id="dsReceipt" hidden><small>RTX PRO 6000 Blackwell · Prism v1.2 Microscope · DeepSeek-V4.1-Flash-1214 rev 1589ebaa</small><p>Not Axel&rsquo;s C++ Qwen4 engine: the unmodified official <code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code> checkpoint (<code>475.24 GiB</code>, of which <code>188.8 GiB</code> are Engram tables in host RAM), recorded with forward hooks on one RTX PRO 6000 Blackwell. One greedy answer recorded in full: <code>28</code> prompt tokens and <code>38</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>38/38</code>, bit-exact. Router argmax was exact on <code>1,520/1,520</code> slices. Recomputing SwiGLU from the <code>72</code> real MXFP4 tiles matched the GPU&rsquo;s channels to a median <code>0.147%</code> (max <code>0.584%</code>). All <code>1,520</code> Sinkhorn-20 mixers have columns within <code>2.3e-6</code> of 1. Capture tok/s is the instrumented dump rate, not decode speed. Trace SHA-256 <code>81e05ce8…36c0a1</code>.</p></section>
 <section><small>RTX PRO 6000 · Prism v5 Microscope · 28d51669 · Qwen4-35B-A3B-FP8 rev 4d35041f</small><p>One greedy answer recorded in full: <code>44</code> prompt tokens and <code>48</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>48/48</code>, bit-exact. Router argmax was exact on <code>1,920/1,920</code> slices. Recomputing SwiGLU from the <code>96</code> real FP8 tiles matched the GPU&rsquo;s channels to a median <code>0.134%</code> (max <code>0.313%</code>). Trace SHA-256 <code>a098bbea…8b7100</code>.</p></section>
 <section><small>RTX PRO 6000 · M22 · 62538b96 · §4</small><p>Cold TTFT <code>128.74 s</code>, warm append <code>96.8 ms</code> with 30 new tokens and 510,917 cached. Different turns, <code>1,330×</code> ratio. After spill, Turn 2C read DDR5 directly with zero pages refilled.</p></section>
 <section><small>RTX PRO 6000 · M23 · d2b09925 · §2A, §3B</small><p>On diverse12, B=1 pooled decode measured <code>305.81 tok/s</code> BF16 dense and <code>325.99 tok/s</code> opt-in blk128 at N=4. BF16 measurements covered N=4, 6 and 8. Larger trees here are illustrative.</p>
@@ -71,7 +79,7 @@
 <section><small>RTX PRO 6000 · M24 · 7b8abec0 · §1</small><p>B=100 aggregate committed throughput <code>5,008.81 tok/s</code> in repeat 2, mean <code>4,980.69</code> over two bursts. K=3 opt-in both, no quality_26 on this arm.</p></section>
 <section><small>B200 · M24b · 312324aa</small><p>One B200, 45/45 GPU oracles passed. Separate 511K edit run, warm append TTFT <code>110.7 ms</code>.</p></section>
 <section><small>RTX 4090 · Gate 3A · 8994a3c6 · shot 5</small><p>DeepSeek V4.1 Flash 748B native MXFP4, below the Pod precision floor. Pelican SVG decode <code>77.94 tok/s</code>, end to end <code>69.22 tok/s</code>. EngineCore peak <code>246.73 GiB</code> on a <code>755.20 GiB</code> host, observed swap <code>0 B</code>.</p></section>
-<section><small>RTX PRO 6000 · M25 · Live Telemetry Tap</small><p>Preloaded traces in Prism are real GPU recordings from our C++/CUDA Qwen4-35B-A3B-FP8 engine with measured rates of <code>199.80</code> and <code>199.60 tok/s</code> in the detached comparison. The recordings include routing shares and final residual samples; where those older traces lack GDN or SwiGLU values, Prism shows labelled worked examples. Shapes, gate illustrations and motion timing are schematic.</p></section>
+<section><small>RTX PRO 6000 · M25 · Live Telemetry Tap</small><p>The Qwen4 traces in Prism are real GPU recordings from our C++/CUDA Qwen4-35B-A3B-FP8 engine with measured rates of <code>199.80</code> and <code>199.60 tok/s</code> in the detached comparison. The recordings include routing shares and final residual samples; where those older traces lack GDN or SwiGLU values, Prism shows labelled worked examples. Shapes, gate illustrations and motion timing are schematic.</p></section>
 <section><small>Credits &amp; Research</small><p>Visual inspiration from <a href="https://sashasaw.github.io/qwen-atlas/" target="_blank" rel="noopener">qwen-atlas by @SashaSawX</a>; live telemetry framing inspired by <a href="https://github.com/raspy135/SmallTide" target="_blank" rel="noopener">SmallTide</a>. Read more at <a href="https://axel-labs.com/research" target="_top">axel-labs.com/research</a>.</p></section></dialog>
 <dialog id="keys" closedby="any" tabindex="-1"><div class="row"><h2>Controls</h2><button class="tool close" title="Close"></button></div><p class="note">Drag to orbit. Click, scroll in or press Enter to open a layer. Pick the state, router or any expert to examine it. Scroll out, press Esc or use the path to return. Pinch for magnification.</p>
 <p><span class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span>Switch views</p>

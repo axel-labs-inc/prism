@@ -105,6 +105,8 @@ button:hover>.g-out,button:hover .g-out{transform:translate(1.5px,-1.5px)}
 .tag.input:after,.tag.output:after{content:"INPUT TOKEN";position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);font:500 9.5px/1 var(--mono);letter-spacing:.12em;color:var(--soft);text-shadow:0 1px 6px #000}
 .tag.output:after{content:"NEXT TOKEN"}
 .tag.part{font:500 14px/1.25 var(--sans);letter-spacing:-.012em}
+.tag.bank{padding:5px 10px 6px;border-radius:8px;background:rgba(21,20,18,.88);box-shadow:inset 0 1px 0 var(--lip),0 8px 18px -8px rgba(0,0,0,.8);white-space:pre;text-align:left;line-height:1.45;font-variant-numeric:tabular-nums;text-shadow:none}
+.tag.bank::first-line{color:var(--green)}
 .tag.share{font-size:11px;background:transparent;padding:0}
 #heading{position:absolute;z-index:1;top:96px;left:var(--pad);max-width:92%}
 #crumb{display:flex;align-items:center;gap:0;margin:0 0 11px -8px;font:500 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;pointer-events:auto}
@@ -438,9 +440,19 @@ a.tool{text-decoration:none}
 @media (min-width:941px){#speed{min-width:104px}}
 #cells button.focus:before{inset:-2%;border-radius:3px;box-shadow:0 0 0 2px #fff,0 0 0 3px #111}
 #cells button.focus{z-index:1}
+.models{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 0;padding:4px;border-radius:14px;background:rgba(255,255,255,.04)}
+.models[hidden]{display:none}
+.model{display:block;min-width:0;padding:7px 11px;border-radius:10px;text-align:left;background:transparent;color:var(--text);transition:background-color 200ms var(--out),box-shadow 200ms var(--out)}
+.model b{display:block;font:500 14px/1.2 var(--sans);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model small{display:block;margin-top:3px;font:400 10.5px/1.3 var(--mono);color:rgba(214,209,199,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model:hover{background:rgba(255,255,255,.06)}
+.model:active{transform:scale(.98)}
+.model[aria-pressed="true"]{background:rgba(159,210,122,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 6px 16px -10px rgba(0,0,0,.8)}
+.model[aria-pressed="true"] small{color:var(--green)}
+.preset-head[hidden],.presets[hidden]{display:none}
 .preset-head{display:block;margin:10px 0 6px;font:500 11px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.presets{display:grid;gap:7px;margin:0 0 12px}
-.preset{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;border-radius:12px;overflow:hidden;text-align:left;background:rgba(255,255,255,.045);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);color:var(--text);transition:background-color .14s var(--ease),box-shadow .14s var(--ease)}
+.presets{display:grid;gap:6px;margin:0 0 10px}
+.preset{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border-radius:12px;overflow:hidden;text-align:left;background:rgba(255,255,255,.045);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);color:var(--text);transition:background-color .14s var(--ease),box-shadow .14s var(--ease)}
 .preset>span{min-width:0;flex:1}
 .preset:hover{background:rgba(255,255,255,.09)}
 .preset[aria-current="true"]{background:rgba(159,210,122,.12);box-shadow:inset 0 0 0 1px rgba(159,210,122,.34),inset 0 1px 0 rgba(255,255,255,.1)}
@@ -666,10 +678,9 @@ a.tool{text-decoration:none}
   #compare{padding:8px}
   #compare b{display:none}
 }
-@media(max-width:640px){#beamLabel .long,#beamNote .more{display:none}#guide b{display:none}#bioOpen{padding:4px 7px}#beamBar{gap:8px}#beamBar small{font-size:9.5px;letter-spacing:.06em}}
-/* Short desktops: keep every inspector section whole instead of clipping the run log at the edge. */
-@media(min-width:941px) and (max-height:960px){#predictions .prob:nth-child(n+5){display:none}#lensRows{margin-top:4px}#inspect section.obs{min-height:52px}#log{min-height:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}}
+/* Spec Tree on a capture without a drafter: one honest card with one-click jumps to recordings that carry real trees. */
 #specEmpty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(460px,calc(100% - 40px));padding:24px 26px;border-radius:22px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg),inset 0 1px 0 var(--lip);display:flex;flex-direction:column;gap:12px}
+#specEmpty[hidden],#specEmpty [hidden]{display:none}
 #specEmpty h2{font:500 22px/1.15 var(--sans);letter-spacing:-.03em;color:var(--text)}
 #specEmpty p{font:400 13.5px/1.55 var(--sans);color:var(--body)}
 #specEmpty .spec-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
@@ -677,6 +688,9 @@ a.tool{text-decoration:none}
 #specEmpty .spec-pri:hover{background:#fff;color:var(--ink)}
 #specEmpty .spec-sec{height:36px;padding:0 14px;border-radius:999px;background:var(--well-2);color:var(--text);font:500 13px/1 var(--sans);letter-spacing:-.01em}
 #specEmpty .spec-sec:hover{background:var(--well-3)}
+@media(max-width:640px){#beamLabel .long,#beamNote .more{display:none}#guide b{display:none}#bioOpen{padding:4px 7px}#beamBar{gap:8px}#beamBar small{font-size:9.5px;letter-spacing:.06em}}
+/* Short desktops: keep every inspector section whole instead of clipping the run log at the edge. */
+@media(min-width:941px) and (max-height:960px){#predictions .prob:nth-child(n+5){display:none}#lensRows{margin-top:4px}#inspect section.obs{min-height:52px}#log{min-height:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}}
 @media(min-width:941px) and (max-height:820px){#scope[data-view=compare] #profile{display:none}#scope:is([data-view=compare],[data-view=bio]) #why{font-size:13.5px}#readout{padding-block:6px}#quantity{margin:8px 0}#why{font-size:14px;line-height:1.45;margin:10px 0}#profile{height:42px}#calc{line-height:1.6}#axes{margin:12px 0}#predictions .prob:nth-child(n+4),#lensRows .prob:nth-child(n+3){display:none}#inspect{padding-top:15px;padding-bottom:12px}}
 </style></head>
 <body><div class="world" aria-hidden="true"><i class="glow"></i><i class="horizon"></i><i class="vignette"></i><i class="grain"></i></div>
@@ -703,7 +717,7 @@ a.tool{text-decoration:none}
 <label>Decay α<input id="decay" type="range" min="0" max="1" step=".001"><output></output></label>
 <label>Write β<input id="write" type="range" min="0" max="1" step=".001"><output></output></label>
 </div><div id="further"></div></div></div></section>
-<div id="specEmpty" hidden><small>No draft model in this run</small><h2>This capture ran greedy (K=1)</h2><p>Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
+<div id="specEmpty" hidden><small id="specKicker">No draft model in this run</small><h2 id="specTitle">This capture ran greedy (K=1)</h2><p id="specBody">Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
 <div id="filmMeta"><img class="logo" alt="Axel Labs"><span>Axel Engine &nbsp; / &nbsp; Qwen4-35B-A3B-FP8</span></div><div id="caption"></div><div id="tip" hidden></div>
 </div>
 <aside><div id="inspect">
@@ -731,20 +745,28 @@ a.tool{text-decoration:none}
 <input id="file" type="file" accept=".json,application/json" hidden>
 <dialog id="connection" closedby="any" tabindex="-1"><div class="row"><h2>Traces &amp; live source</h2><button class="tool close" title="Close"></button></div>
 <p class="mono" id="origin"></p>
-<span class="preset-head">Recorded GPU runs · RTX PRO 6000 Blackwell</span>
-<div class="presets" id="presets">
+<div class="models" id="models" role="group" aria-label="Model" hidden><button type="button" class="model" data-model="qwen"><b>Qwen4</b><small>35B-A3B · FP8</small></button><button type="button" class="model" data-model="deepseek"><b>DeepSeek V4.1</b><small>1214 · MXFP4</small></button></div>
+<div id="presets">
+<span class="preset-head" data-group="qwen">Qwen4-35B-A3B-FP8 · RTX PRO 6000</span>
+<div class="presets" data-group="qwen">
   <button type="button" class="preset" data-preset="microscope" hidden><span><b>Full Microscope · Qwen4 FP8</b><small>All 256 logits · attention · FP8 tiles · logit lens</small></span><i>v1.1</i></button>
   <button type="button" class="preset" data-preset="batch100"><span><b>Batch 100 · 6,465 tok/s</b><small>100 streams · 116 sampled tokens</small></span><i>GPU</i></button>
   <button type="button" class="preset" data-preset="pelican"><span><b>Pelican SVG · 308 tok/s</b><small>12-node spec trees · 595 tok</small></span><i>GPU</i></button>
   <button type="button" class="preset" data-preset="append511k"><span><b>511K Warm Append · 284 ms</b><small>510,899 cached · 1,108 peak</small></span><i>GPU</i></button>
   <button type="button" class="preset sim" data-preset="nvme"><span><b>3-Tier NVMe Residency</b><small>NVMe → RAM → GPU tiers</small></span><i>Sim</i></button>
 </div>
+<span class="preset-head" data-group="deepseek" hidden>DeepSeek-V4.1-Flash-1214</span>
+<div class="presets" data-group="deepseek" hidden>
+  <button type="button" class="preset" data-preset="deepseek" hidden><span><b>Full Microscope · DeepSeek V4.1</b><small>384 logits · Engram · Sinkhorn</small></span><i>v1.2</i></button>
+</div>
+</div>
 <div class="divider"></div>
 <form id="connect"><label for="address">Connect local Prism engine</label><input id="address" type="url" required value="http://127.0.0.1:8000"><button class="action primary">Connect</button></form>
 <button class="action" id="load">Load local trace JSON</button>
-<p>Recorded runs contain real per-token top-8/256 routed experts, weights, speculative trees, and round speeds captured directly from our C++/CUDA engine (telemetry tap).</p></dialog>
+<p>Each recording keeps every token’s routed experts and weights, its spec tree and round speed.</p></dialog>
 <dialog id="ledger" closedby="any" tabindex="-1"><div class="row"><h2>Receipts</h2><button class="tool close" title="Close"></button></div><small>Measured receipts · separate runs</small>
 <p id="provenance"></p>
+<section id="dsReceipt" hidden><small>RTX PRO 6000 Blackwell · Prism v1.2 Microscope · DeepSeek-V4.1-Flash-1214 rev 1589ebaa</small><p>Not Axel&rsquo;s C++ Qwen4 engine: the unmodified official <code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code> checkpoint (<code>475.24 GiB</code>, of which <code>188.8 GiB</code> are Engram tables in host RAM), recorded with forward hooks on one RTX PRO 6000 Blackwell. One greedy answer recorded in full: <code>28</code> prompt tokens and <code>38</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>38/38</code>, bit-exact. Router argmax was exact on <code>1,520/1,520</code> slices. Recomputing SwiGLU from the <code>72</code> real MXFP4 tiles matched the GPU&rsquo;s channels to a median <code>0.147%</code> (max <code>0.584%</code>). All <code>1,520</code> Sinkhorn-20 mixers have columns within <code>2.3e-6</code> of 1. Capture tok/s is the instrumented dump rate, not decode speed. Trace SHA-256 <code>81e05ce8…36c0a1</code>.</p></section>
 <section><small>RTX PRO 6000 · Prism v5 Microscope · 28d51669 · Qwen4-35B-A3B-FP8 rev 4d35041f</small><p>One greedy answer recorded in full: <code>44</code> prompt tokens and <code>48</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>48/48</code>, bit-exact. Router argmax was exact on <code>1,920/1,920</code> slices. Recomputing SwiGLU from the <code>96</code> real FP8 tiles matched the GPU&rsquo;s channels to a median <code>0.134%</code> (max <code>0.313%</code>). Trace SHA-256 <code>a098bbea…8b7100</code>.</p></section>
 <section><small>RTX PRO 6000 · M22 · 62538b96 · §4</small><p>Cold TTFT <code>128.74 s</code>, warm append <code>96.8 ms</code> with 30 new tokens and 510,917 cached. Different turns, <code>1,330×</code> ratio. After spill, Turn 2C read DDR5 directly with zero pages refilled.</p></section>
 <section><small>RTX PRO 6000 · M23 · d2b09925 · §2A, §3B</small><p>On diverse12, B=1 pooled decode measured <code>305.81 tok/s</code> BF16 dense and <code>325.99 tok/s</code> opt-in blk128 at N=4. BF16 measurements covered N=4, 6 and 8. Larger trees here are illustrative.</p>
@@ -752,7 +774,7 @@ a.tool{text-decoration:none}
 <section><small>RTX PRO 6000 · M24 · 7b8abec0 · §1</small><p>B=100 aggregate committed throughput <code>5,008.81 tok/s</code> in repeat 2, mean <code>4,980.69</code> over two bursts. K=3 opt-in both, no quality_26 on this arm.</p></section>
 <section><small>B200 · M24b · 312324aa</small><p>One B200, 45/45 GPU oracles passed. Separate 511K edit run, warm append TTFT <code>110.7 ms</code>.</p></section>
 <section><small>RTX 4090 · Gate 3A · 8994a3c6 · shot 5</small><p>DeepSeek V4.1 Flash 748B native MXFP4, below the Pod precision floor. Pelican SVG decode <code>77.94 tok/s</code>, end to end <code>69.22 tok/s</code>. EngineCore peak <code>246.73 GiB</code> on a <code>755.20 GiB</code> host, observed swap <code>0 B</code>.</p></section>
-<section><small>RTX PRO 6000 · M25 · Live Telemetry Tap</small><p>Preloaded traces in Prism are real GPU recordings from our C++/CUDA Qwen4-35B-A3B-FP8 engine with measured rates of <code>199.80</code> and <code>199.60 tok/s</code> in the detached comparison. The recordings include routing shares and final residual samples; where those older traces lack GDN or SwiGLU values, Prism shows labelled worked examples. Shapes, gate illustrations and motion timing are schematic.</p></section>
+<section><small>RTX PRO 6000 · M25 · Live Telemetry Tap</small><p>The Qwen4 traces in Prism are real GPU recordings from our C++/CUDA Qwen4-35B-A3B-FP8 engine with measured rates of <code>199.80</code> and <code>199.60 tok/s</code> in the detached comparison. The recordings include routing shares and final residual samples; where those older traces lack GDN or SwiGLU values, Prism shows labelled worked examples. Shapes, gate illustrations and motion timing are schematic.</p></section>
 <section><small>Credits &amp; Research</small><p>Visual inspiration from <a href="https://sashasaw.github.io/qwen-atlas/" target="_blank" rel="noopener">qwen-atlas by @SashaSawX</a>; live telemetry framing inspired by <a href="https://github.com/raspy135/SmallTide" target="_blank" rel="noopener">SmallTide</a>. Read more at <a href="https://axel-labs.com/research" target="_top">axel-labs.com/research</a>.</p></section></dialog>
 <dialog id="keys" closedby="any" tabindex="-1"><div class="row"><h2>Controls</h2><button class="tool close" title="Close"></button></div><p class="note">Drag to orbit. Click, scroll in or press Enter to open a layer. Pick the state, router or any expert to examine it. Scroll out, press Esc or use the path to return. Pinch for magnification.</p>
 <p><span class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span>Switch views</p>
@@ -770,7 +792,7 @@ a.tool{text-decoration:none}
 
 <script type="module">
 const bundled=null
-const traceSlots=["microscope","pelican","batch100","append511k"]
+const traceSlots=["microscope","pelican","batch100","append511k","deepseek"]
 /* Three.js r187
 The MIT License
 
@@ -5028,7 +5050,8 @@ void main() {
 
 
 
-// Prism v1 + v1.1 · shared by browser modules and Node 22. Units are part of the keys.
+// Prism v1 + v1.1 + v1.2 · shared by browser modules and Node 22. Units are part of the keys.
+// v1.2 adds DeepSeek-V4.1-Flash topology metadata, Hyper-Connection weights and Engram lookups. Every addition is optional.
 export function validateAtlas(d){
   const bad=s=>{throw new TypeError('Prism v1 · '+s)}
   const has=(s,a)=>a.includes(s)
@@ -5138,9 +5161,31 @@ export const qwenShape = {model:'Qwen4-35B-A3B-FP8',layers:atlasLayers,experts:2
 export function isQwen(d){
   return d.model===qwenShape.model && d.experts===256 && d.topK===8 && list(d.layers,40,(k,i)=>k===atlasLayers[i])
 }
+// Prism v1.2 · DeepSeek-V4.1-Flash: 40 layers of SWA, KV-source, indexer and Engram kinds, 384 experts, top 6.
+export const deepseekKinds = ['SWA','ENG','KVS','KVS+ENG','IDX']
+export const deepseekShape = {model:'DeepSeek-V4.1-Flash-1214',experts:384,topK:6,hiddenSize:5120,moeIntermediate:2304,hcMult:4,
+  kvSources:[2,8,14,20],indexLayers:[2,8,14,20,24,28,32,36],engramLayers:[1,14],compressBoundary:20,dsparkLayers:[37,38,39]}
+export const deepseekLayers = Array.from({length:40},(_,i)=>i===1?'ENG':i===14?'KVS+ENG':[2,8,20].includes(i)?'KVS':[24,28,32,36].includes(i)?'IDX':'SWA')
+export function isDeepSeek(d){
+  return /^DeepSeek-V4\.1-Flash/.test(d?.model??'') && d.experts===384 && d.topK===6 && list(d.layers,40,k=>deepseekKinds.includes(k))
+}
+export const isRich3D = d => isQwen(d) || isDeepSeek(d)
 function topology(d){
   requireThat(str(d.model)&&Array.isArray(d.layers)&&d.layers.length>0&&d.layers.length<=256&&d.layers.every(str)
     &&natural(d.experts)&&d.experts<=65536&&natural(d.topK)&&d.topK>0&&d.topK<=Math.min(64,d.experts),'topology')
+  for(const k of ['hiddenSize','moeIntermediate'])if(d[k]!==undefined)requireThat(natural(d[k])&&d[k]>=64&&d[k]<=32768,k)
+  if(d.hcMult!==undefined)requireThat(natural(d.hcMult)&&d.hcMult>=1&&d.hcMult<=16,'hcMult')
+  const layerIndex=l=>natural(l)&&l<d.layers.length
+  for(const k of ['kvSources','indexLayers','engramLayers','dsparkLayers'])
+    if(d[k]!==undefined)requireThat(Array.isArray(d[k])&&d[k].length<=d.layers.length&&d[k].every(layerIndex)&&new Set(d[k]).size===d[k].length,k)
+  if(d.compressBoundary!==undefined)requireThat(layerIndex(d.compressBoundary),'compressBoundary')
+}
+// Matrix shapes follow the model: [rows, cols] for W_gate, W_up, W_down, W_router and the router input.
+export const dimsOf = d => {const H=d.hiddenSize??2048,M=d.moeIntermediate??512;return {gate:[M,H],up:[M,H],down:[H,M],router:[d.experts,H],input:[1,H]}}
+function engramOK(e){
+  requireThat(e&&typeof e==='object'&&!Array.isArray(e)&&finite(e.gate)&&e.gate<=1&&finite(e.norm)&&list(e.heads,8,finite)
+    &&Array.isArray(e.ngrams)&&e.ngrams.length<=12&&e.ngrams.every(g=>[2,3,4].includes(g?.n)&&typeof g.text==='string'&&g.text.length>0&&g.text.length<=256
+      &&(g.hash===undefined||natural(g.hash))&&(g.norm===undefined||finite(g.norm))),'Engram lookup')
 }
 function statsOK(s){
   requireThat(s && typeof s==='object'&&!Array.isArray(s),'stats')
@@ -5202,15 +5247,17 @@ function telemetry(r,d){
       if(s.logits!==undefined)requireThat(tensor(s.logits,d.experts,Number.isFinite),'router logits')
       if(s.channels!==undefined){
         requireThat(s.channels&&typeof s.channels==='object'&&!Array.isArray(s.channels),'expert channels')
-        for(const [id,x] of Object.entries(s.channels))requireThat((id==='shared'||natural(+id)&&+id<d.experts)&&tensor(x,512,Number.isFinite),'SwiGLU channels')
+        for(const [id,x] of Object.entries(s.channels))requireThat((id==='shared'||natural(+id)&&+id<d.experts)&&tensor(x,d.moeIntermediate??512,Number.isFinite),'SwiGLU channels')
       }
-      if(s.inputVec!==undefined)requireThat(tensor(s.inputVec,2048,Number.isFinite),'MoE input vector')
+      if(s.inputVec!==undefined)requireThat(tensor(s.inputVec,d.hiddenSize??2048,Number.isFinite),'MoE input vector')
+      for(const key of ['hcPre','hcPost'])if(s[key]!==undefined)requireThat(tensor(s[key],d.hcMult??4,Number.isFinite),key)
+      if(s.engram!==undefined)engramOK(s.engram)
       if(s.attn!==undefined)requireThat(Array.isArray(s.attn)&&s.attn.length<=32&&s.attn.every((a,k)=>natural(a?.pos)&&finite(a.w)&&a.w<=1&&(!k||a.w<=s.attn[k-1].w))
         &&s.attn.reduce((t,a)=>t+a.w,0)<=1.000001,'attention weights')
       if(s.tiles!==undefined){
         requireThat(Array.isArray(s.tiles)&&s.tiles.length<=16,'weight tiles')
         for(const t of s.tiles){
-          const dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[d.experts,2048]}[t?.matrix]
+          const dims=t?.matrix==='input'?undefined:dimsOf(d)[t?.matrix]
           requireThat(Array.isArray(dims)&&[t.row0,t.col0,t.rows,t.cols].every(natural)&&t.rows>=1&&t.cols>=1&&t.rows*t.cols<=4096&&
             t.row0+t.rows<=dims[0]&&t.col0+t.cols<=dims[1]&&tensor(t.data,t.rows*t.cols,Number.isFinite),'tile bounds')
           requireThat(t.matrix==='router'?t.expert===undefined:t.expert==='shared'||natural(t.expert)&&t.expert<d.experts,'tile owner')
@@ -5220,7 +5267,7 @@ function telemetry(r,d){
         requireThat(Array.isArray(s.taps)&&s.taps.length<=4096,'tensor samples')
         const seen=new Set()
         for(const tap of s.taps){
-          const dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[d.experts,2048],input:[1,2048]}[tap?.matrix]
+          const dims=dimsOf(d)[tap?.matrix]
           requireThat(Array.isArray(dims)&&natural(tap.row)&&natural(tap.col)&&tap.row<dims[0]&&tap.col<dims[1]&&Number.isFinite(tap.value),'tensor coordinate')
           const ffn=['gate','up','down'].includes(tap.matrix)
           requireThat(ffn?tap.expert==='shared'||natural(tap.expert)&&tap.expert<d.experts:tap.expert===undefined,'matrix owner')
@@ -5229,7 +5276,7 @@ function telemetry(r,d){
           seen.add(address)
         }
       }
-      if(s.mixer!==undefined)requireThat(tensor(s.mixer,16,Number.isFinite),'mixer')
+      if(s.mixer!==undefined)requireThat(tensor(s.mixer,(d.hcMult??4)**2,Number.isFinite),'mixer')
       if(s.surface!==undefined)requireThat(tensor(s.surface,128*128,Number.isFinite),'GDN plane')
       if(s.surface32!==undefined)requireThat(tensor(s.surface32,32*32,Number.isFinite),'GDN block plane')
       if(s.pages!==undefined)requireThat(tensor(s.pages,512,finite),'page groups')
@@ -5382,7 +5429,21 @@ const switches={fibers:true,tree:true,labels:true}
 let source=simSource(),rows=[],events=[],states=new Map(),at=0,playing=!reduced,speed='step8',sourceKind='demo',transport='',fileData=null,stepAcc=0,activePreset='',presetLabel=''
 let pointerOnTape=false,changed=true,redraw=true,topologyKey='',lastTick=0,runClock=0,toastTimer,connection=null
 const selected=()=>flight?.r??rows[at],indexLayer=()=>flight||view===1||hoverLayer<0||scopeState?layer:hoverLayer,focusId=()=>hoverExpert>=0?hoverExpert:chosen
-const qwen=()=>isQwen(source),timeOrigin=()=>selected()?.tUs??0
+const qwen=()=>isQwen(source),rich3d=()=>isRich3D(source),ds=()=>isDeepSeek(source),timeOrigin=()=>selected()?.tUs??0
+// One architecture profile per loaded model. The scene, lenses and copy read shapes from here, never from literals.
+let archSource=null,archMemo=null
+function arch(){
+  if(archSource===source&&archMemo)return archMemo
+  const d=source,deep=isDeepSeek(d),D=deepseekShape,E=d.experts,K=d.topK,H=d.hiddenSize??(deep?D.hiddenSize:2048),M=d.moeIntermediate??(deep?D.moeIntermediate:512)
+  const cols=deep?24:Math.ceil(Math.sqrt(Math.min(1024,E))),gridRows=Math.ceil(Math.min(1024,E)/cols)
+  const attn=new Set(deep?d.indexLayers??D.indexLayers:d.layers.flatMap((k,i)=>k==='QSA'?[i]:[]))
+  const n=x=>x.toLocaleString('en-US')
+  archSource=d
+  return archMemo={deep,E,K,H,M,cols,rows:gridRows,attn,indexLayers:[...attn].sort((a,b)=>a-b),En:n(E),Hn:n(H),Mn:n(M),
+    kv:deep?d.kvSources??D.kvSources:[],engram:deep?d.engramLayers??D.engramLayers:[],boundary:deep?d.compressBoundary??D.compressBoundary:-1,
+    dspark:deep?d.dsparkLayers??D.dsparkLayers:[],short:deep?'DeepSeek':'Qwen4',routed:deep?'MXFP4':'FP8',scoring:deep?'sqrtsoftplus':'Softmax'}
+}
+const attnLayer=l=>arch().attn.has(l)
 const route=()=>selected()?.routes[indexLayer()]||[]
 const stateOf=r=>flight?.r===r&&r?flight.snapshot:states.get(r?.stateHash)
 const simulation=()=>source.truth==='SIMULATED LIVE'||source.originTruth==='SIMULATED LIVE'
@@ -5463,11 +5524,11 @@ function loadTrace(data,custom=false){
   layer=first;chosen=probe;stepAcc=0
   document.body.classList.toggle('observed',!rows.some(r=>r.probs))
   const startStep=typeof loadTrace._start==='number'?cap(loadTrace._start,0,rows.length-1):cursor
-  const startView=typeof loadTrace._view==='number'?loadTrace._view:(!qwen()||data.mode==='nvme-3tier'?3:0)
+  const startView=typeof loadTrace._view==='number'?loadTrace._view:(!rich3d()||data.mode==='nvme-3tier'?3:0)
   const quiet=!!loadTrace._quiet
   loadTrace._start=loadTrace._view=loadTrace._quiet=undefined
   paceHz=8;speed=$('#speed').value='step8'
-  seek(startStep,false);tiers=!qwen()||data.mode==='nvme-3tier';changeView(startView);pause(reduced)
+  seek(startStep,false);tiers=!rich3d()||data.mode==='nvme-3tier';changeView(startView);pause(reduced)
   if(!quiet)toast((presetLabel||'Recorded trace')+' · '+rows.length+' steps')
 }
 async function loadFile(f){
@@ -5504,7 +5565,7 @@ function ingest(raw,c,via){
     c.boot=d.boot_id;c.key=JSON.stringify([d.model,d.rev,d.hardware,d.mode,d.truth,d.layers,d.experts,d.topK])
     speed=$('#speed').value='live';pause(false)
     layer=Math.min(17,d.layers.length-1);chosen=-1
-    tiers=d.mode==='nvme-3tier'||!qwen()
+    tiers=d.mode==='nvme-3tier'||!rich3d()
   }
   if(snapshot){
     if(!add.length&&c.hash!==d.states_hash&&!rows.some(r=>r.stateHash===c.hash))states.delete(c.hash)
@@ -5630,17 +5691,19 @@ function layoutInspector(){
   const key=JSON.stringify([source.layers,source.experts,source.model])
   if(topologyKey===key)return
   topologyKey=key
-  const cols=Math.ceil(Math.sqrt(Math.min(1024,source.experts)))
+  const {cols,rows:gridRows,deep}=arch()
   $('#cells').style.gridTemplateColumns='repeat('+cols+',1fr)'
+  $('#cells').style.aspectRatio=deep?cols+' / '+gridRows:''
   html('#cells',many(Math.min(1024,source.experts),i=>'<button data-id="'+i+'" aria-label="Expert '+i+'"></button>').join(''))
   $('#layers').style.gridTemplateColumns='repeat('+source.layers.length+',1fr)'
-  html('#layers',source.layers.map((k,l)=>'<button style="color:'+(k==='QSA'?'#f2a6c8':'#e4e0d8')+'" data-layer="'+l+'" title="L'+pad(l+1)+' · '+esc(k)+'"><i></i></button>').join(''))
-  txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':source.layers.length+' layers')
+  html('#layers',source.layers.map((k,l)=>'<button style="color:'+(attnLayer(l)?'#f2a6c8':'#e4e0d8')+'" data-layer="'+l+'" title="L'+pad(l+1)+' · '+esc(k)+'"><i></i></button>').join(''))
+  const count=k=>source.layers.filter(x=>x===k||x.split('+').includes(k)).length
+  txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':ds()?count('KVS')+' KV  ·  '+count('IDX')+' IDX  ·  '+count('ENG')+' ENG':source.layers.length+' layers')
 }
 function highlight(){
   const l=indexLayer(),e=focusId()
   all('#layers button').forEach((b,i)=>b.setAttribute('aria-current',i===l))
-  html('#dive',esc('L'+pad(l+1)+' · '+source.layers[l])+(qwen()?glyph('out'):''))
+  html('#dive',esc('L'+pad(l+1)+' · '+source.layers[l])+(rich3d()?glyph('out'):''))
   const tier=stateOf(selected())?.tiers[l*source.experts+e]
   const location=({G:'GPU',R:'RAM',N:'NVMe'})[tier]
   txt('#expert',e<0?route().length+' / '+source.experts:'E'+pad(e,3)+(route().includes(e)?' · active':' · inactive')+(location?' · '+location:''))
@@ -5653,8 +5716,10 @@ function inspector(){
   if(!connection)txt('#sourceText',presetLabel||(sourceKind==='demo'?'Simulator':'Trace file'))
   txt('#truth',live&&transport==='Offline'?'OFFLINE · '+source.truth:source.truth+(source.originTruth==='SIMULATED LIVE'?' · SIMULATED':''))
   $('#truth').className='badge '+(live&&!sim&&transport!=='Offline'?'live':sim?'':'file')
+  // A full-microscope capture's speed is the instrumented tensor-dump rate, never the engine's decode speed: say so.
+  const inst=activePreset==='microscope'||activePreset==='deepseek'||/microscope/i.test(source.scope||''),rl=$('#rateLabel')
+  if(rl){rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?ds()?'Instrumented full-tensor dump rate across all 40 layers, not DeepSeek-V4.1-Flash decode speed':'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#rate',fmt(s.tokS,1));txt('#al',fmt(s.acceptedLen));txt('#round',fmt(s.roundMs,1))
-  const rl=$('#rateLabel');if(rl){const inst=activePreset==='microscope'||/microscope/i.test(source.scope||'');rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#kv',s.draftKV===undefined?'—':s.draftKV+' B')
   const sample=(flight&&rows[at]!==r?[r]:rows.slice(Math.max(0,at-31),at+1)).map(x=>x.stats?.tokS),valid=sample.filter(finite)
   const lo=Math.min(...valid),hi=Math.max(...valid)
@@ -5869,40 +5934,46 @@ function plate(l){
   return mix(originX(l),x,cap(depth))
 }
 const lift=l=>hoverLayer===l&&view===0?.29:0
-const cell=(l,id)=>[plate(l)-.1,lift(l)+(7.5-(id>>4))*.283,(id%16-7.5)*.283]
+// Plate lattice: Qwen4 carries 16 × 16 experts on square plates; DeepSeek 16 rows × 24 columns on lower, wider plates.
+const LATTICE={qwen:{deep:false,rows:16,cols:16,py:.283,pz:.283,h:2.45,d:2.45,dot:1},deep:{deep:true,rows:16,cols:24,py:.26,pz:.225,h:2.2,d:2.85,dot:.84}}
+const lattice=()=>arch().deep?LATTICE.deep:LATTICE.qwen
+const cell=(l,id)=>{const g=lattice();return [plate(l)-.1,lift(l)+((g.rows-1)/2-Math.floor(id/g.cols))*g.py,(id%g.cols-(g.cols-1)/2)*g.pz]}
 function backbone(){
   const focus=indexLayer(),id=focusId(),ids=route(),start=plate(0),end=plate(39),u=cap(depth)
+  const g=lattice(),E=source.experts,K=source.topK,kvs=arch().kv
   for(let l=39;l>=0;l--){
-    const x=plate(l)+Math.sign(l-layer)*cap(depth-1)*9,sel=focus===l,sparse=l%4===3,c=sparse?A:sel?G:W
+    const x=plate(l)+Math.sign(l-layer)*cap(depth-1)*9,sel=focus===l,sparse=g.deep?kvs.includes(l):l%4===3,c=sparse?A:sel?G:W
     const k=mix(1,.61-.008*Math.abs(layer-l),u),y=lift(l)
     opacity=l===layer?1-easing(u*2.5):only?1-u:1-.29*u
     if(opacity<=0)continue
     opacity*=1-easing((depth-1)*2.4)
-    const h=2.45*k,p=[x,y,0],w=mix(.254,.094,u)
-    slab(p,w,h,h,c,(sel?1.18:sparse?1.09:.53)*(u?.86:1))
+    const h=g.h*k,d=g.d*k,p=[x,y,0],w=mix(.254,.094,u)
+    slab(p,w,h,d,c,(sel?1.18:sparse?1.09:.53)*(u?.86:1))
     const act=selected().routes[l]??[],twin=compare?.b.routes[l]??[]
-    for(let j=0;j<256;j++){
-      const loc=u?[x-w/2,y+(7.5-(j>>4))*.283*k,(j%16-7.5)*.283*k]:cell(l,j)
+    for(let j=0;j<E;j++){
+      const loc=u?[x-w/2,y+((g.rows-1)/2-Math.floor(j/g.cols))*g.py*k,(j%g.cols-(g.cols-1)/2)*g.pz*k]:cell(l,j)
       physicalInk=true
-      dot([x-w*.51,loc[1],loc[2]],c,(sel||!l?4.25:3.24)*k,(sel?.91:l===0?.78:.36)*(.67+.32*cos(l+j*33)))
+      dot([x-w*.51,loc[1],loc[2]],c,(sel||!l?4.25:3.24)*k*g.dot,(sel?.91:l===0?.78:.36)*(.67+.32*cos(l+j*33)))
       physicalInk=false
-      if((sel||!l||spread&&Math.abs(l-focus)===1)&&u<.2)rect(loc,.094,.094,c,sel?.22:.13,0,.033,0)
+      if((sel||!l||spread&&Math.abs(l-focus)===1)&&u<.2)rect(loc,g.py/3,g.pz/3,c,sel?.22:.13,0,.033,0)
       if(act.includes(j))lens(loc,sel||twin.includes(j)?W:G,(sel?7.8:twin.includes(j)?6.4:4.8)*k,sel?.88:.64)
       else if(twin.includes(j))lens(loc,A,(sel?7.8:4.8)*k,sel?.88:.6)
     }
     if(sparse||sel){
       for(let j=0;j<4;j++){
         const a=x-w*(.4-j*.21)
-        edge([a,y+h,-h+.08],[a,y+h,h-.08],sel?G:A,sel?.61:.37)
-        edge([a,y+h-.09,h],[a,y-h+.09,h],sel?G:A,sel?.68:.46)
+        edge([a,y+h,-d+.08],[a,y+h,d-.08],sel?G:A,sel?.61:.37)
+        edge([a,y+h-.09,d],[a,y-h+.09,d],sel?G:A,sel?.68:.46)
       }
     }
+    // DeepSeek's four indexer layers read the shared KV cache: a quiet pink halo, never a slab colour.
+    if(g.deep&&attnLayer(l)&&!sparse){rect([x,y,0],h+.2,d+.2,A,sel?.5:.36,0,0,.36);rect([x,y,0],h+.33,d+.33,A,.13,0,0,.42)}
     if(sel){
-      rect([x-.14,y,0],h+.04,h+.04,G,.95,0,.028,.14)
-      for(const v of [-h,h])for(const z of [-h,h])lens([x,y+v,z],G,4.8,.88)
+      rect([x-.14,y,0],h+.04,d+.04,G,.95,0,.028,.14)
+      for(const v of [-h,h])for(const z of [-d,d])lens([x,y+v,z],G,4.8,.88)
       if(id!==-1&&u===0){rect(cell(l,id),.15,.15,W,1);lens(cell(l,id),ids.includes(id)?G:A,12)}
     }
-    pick(p,[w,h*2,h*2],{l,title:layerName(l),desc:sparse?'Sparse attention reads selected groups of earlier keys and values.':'Gated DeltaNet updates a fixed-size state before expert routing.',dims:'Layer '+pad(l+1)+' / 40',metric:act.length?act.length+' of 256 experts routed':'Route unavailable'})
+    pick(p,[w,h*2,d*2],{l,title:layerName(l),desc:g.deep?deepLayerDesc(l):sparse?'Sparse attention reads selected groups of earlier keys and values.':'Gated DeltaNet updates a fixed-size state before expert routing.',dims:'Layer '+pad(l+1)+' / 40',metric:act.length?act.length+' of '+arch().En+' experts routed':'Route unavailable'})
   }
   opacity=1
   if(u>=1)return
@@ -5911,8 +5982,14 @@ function backbone(){
   const port=start-1.98,headX=end+1.89
   slab([port,0,0],.38,1.89,1.58,G,.86,22)
   slab([headX,0,0],.37,1.69,1.35,A,.92,21)
+  if(g.deep){
+    deepStructures(g,port,headX)
+    pick([port,0,0],[.4,3.8,3.16],{title:'Embedding',desc:'Token features enter four Hyper-Connection residual streams.',metric:'Hidden '+arch().Hn+' · 4 streams'})
+    pick([headX,0,0],[.4,3.4,2.7],{title:'LM head',desc:'The head scores vocabulary candidates. L38 to L40 also feed the DSpark draft.',metric:'Next · '+showText(selected().probs?.[0]?.text)})
+  }else{
   pick([port,0,0],[.4,3.8,3.16],{title:'Embedding & PLE',desc:'Token features enter four residual streams.',metric:'Bigram and trigram · PLE at L02'})
   pick([headX,0,0],[.4,3.4,2.7],{title:'Cert-LM',desc:'The target head scores vocabulary candidates.',metric:'Next · '+showText(selected().probs?.[0]?.text)})
+  }
   const left=[port-2.27,0,0],right=[headX+.96,0,0]
   for(let j=0;j<54;j++){
     const t=2*pi*j/54,r=sin(31*j)*.33+.67
@@ -5944,7 +6021,7 @@ function backbone(){
     // Twin streams: token A in green, token B in pink, ivory wherever both routed through the same expert.
     const a=selected(),b=compare.b
     for(const [r,c,base] of [[b,A,.72],[a,G,.9]]){
-      for(let j=0;j<8;j++){
+      for(let j=0;j<K;j++){
         const path=[]
         for(let l=0;l<39;l++){
           if(!r.routes[l]||!r.routes[l+1])continue
@@ -5959,7 +6036,7 @@ function backbone(){
       if(ra&&rb)for(const e of ra)if(rb.includes(e)){lens(cell(l,e),W,10,1);dot(cell(l,e),W,26,.16)}
     }
   }else if(switches.fibers){
-    for(let j=0;j<8;j++){
+    for(let j=0;j<K;j++){
       if(selected().routes[0])pulse(curve([port,((j%4)-1.5)*.64,0],cell(0,selected().routes[0][j]),G,.7),G,4,j/8,.67)
       if(selected().routes[39])pulse(curve(cell(39,selected().routes[39][j]),[headX,0,0],G,.77),G,4,j/8,.62)
     }
@@ -5967,7 +6044,7 @@ function backbone(){
     const hist=history(),stride=Math.max(1,Math.ceil(hist.length/(simulation()?30:9)))
     for(let h=0;h<hist.length;h+=stride){
       const r=hist[h],age=h?(selected().tUs-r.tUs)/1e6/trail:0,alpha=h?(id>=0||pose===1?.012:.093)*(1-age)**1.65:1
-      for(let j=0;j<8;j++){
+      for(let j=0;j<K;j++){
         const path=[]
         for(let l=0;l<39;l++){
           if(!r.routes[l]||!r.routes[l+1])continue
@@ -6000,23 +6077,34 @@ function backbone(){
     const mobile=stageSize.w<600
     tag(left,showText((writes()?readText():selected().text)??'#'+selected().token).slice(0,12),G,-.12,-1.31,'input')
     tag(right,showText(writes()?selected().text:selected().probs?.[0]?.text??rows[at+1]?.text).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
-    tag([plate(focus),lift(focus)+2.48,-2.44],layerName(focus,mobile),G,0,.86)
-    tag([port,1.85,-1.28],mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
-    tag([headX,1.67,-1.1],'Cert-LM',A,.27,.94)
+    tag([plate(focus),lift(focus)+g.h+.03,-g.d+.01],layerName(focus,mobile),G,0,.86)
+    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
+    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94)
     if(!mobile&&switches.tree&&activeTree().parents)tag([right[0]+2,0,0],simulation()?'M-007 v3':'Verify',G,.64,1.73)
   }
   opacity=1
 }
-const layerName=(l,short=false)=>'L'+pad(l+1)+' · '+(short?source.layers[l]:source.layers[l]==='QSA'?'Sparse attention':'Gated DeltaNet')
+const DEEP_NAMES={SWA:'Sliding window',ENG:'Engram memory',KVS:'KV source','KVS+ENG':'KV source + Engram',IDX:'Sparse indexer'}
+const layerName=(l,short=false)=>'L'+pad(l+1)+' · '+(short?source.layers[l]:ds()?DEEP_NAMES[source.layers[l]]??source.layers[l]:source.layers[l]==='QSA'?'Sparse attention':'Gated DeltaNet')
+function deepLayerDesc(l){
+  const k=source.layers[l],{kv,boundary}=arch(),from=kv.filter(s=>s<l).at(-1)
+  const shared=from===undefined?'its own window cache':'the KV cache written by L'+pad(from+1)
+  return {SWA:'Sliding-window attention over the last 128 tokens, reading '+shared+'.',
+    ENG:'Sliding-window attention plus an Engram lookup: hashed n-grams fetched from host RAM.',
+    KVS:'A KV source writes '+(l<boundary?'2× compressed':'full-width')+' keys and values that the following layers share. Its sparse indexer keeps 512 groups.',
+    'KVS+ENG':'A KV source and an Engram bank in one layer: shared 2× KV for downstream layers, plus a host-RAM n-gram lookup.',
+    IDX:'A sparse indexer scores '+shared+' and keeps the top 512 groups for attention.'}[k]??'Layer '+(l+1)}
 const slice=(r=selected(),l=layer)=>dense(r?.slices?.[l])
-const isSparse=()=>source.layers[layer]==='QSA'
+const isSparse=()=>attnLayer(layer)
 const noise=i=>Math.abs(sin(i*17.76+selected().seq*.34+layer*2.12))
 const percent=v=>finite(v)?(100*v).toFixed(2)+'%':'—'
 const gate=k=>(k==="sharedGate"||(slice().head??0)===head?slice()[k]:undefined)??(simulation()?.32+.65*noise(k==='alpha'?head+191:k==='beta'?head:474):undefined)
-const weightOf=i=>i===8?gate('sharedGate'):selected().weights?.[layer]?.[i]
-const expName=i=>i===8?'Shared expert':route()[i]===undefined?'Rank '+(i+1):'Expert E'+pad(route()[i],3)
-const block=i=>i===8?[5.04,-2.66,0]:[4.18+i%2*1.83,2.03-Math.floor(i/2)*1.12,(i%2)*.32-.16]
-const gatePin=id=>[1.22,(7.5-(id>>4))*.249,(id%16-7.5)*.18]
+// The shared expert sits after the routed ranks: rank 8 on Qwen4, rank 6 on DeepSeek, where it has no gate.
+const SH=()=>source.topK
+const weightOf=i=>i===SH()?ds()?1:gate('sharedGate'):selected().weights?.[layer]?.[i]
+const expName=i=>i===SH()?'Shared expert':route()[i]===undefined?'Rank '+(i+1):'Expert E'+pad(route()[i],3)
+const block=i=>i===SH()?[5.04,-2.66,0]:ds()?[4.18+i%2*1.83,1.74-Math.floor(i/2)*1.42,(i%2)*.32-.16]:[4.18+i%2*1.83,2.03-Math.floor(i/2)*1.12,(i%2)*.32-.16]
+const gatePin=id=>{const g=lattice();return [1.22,((g.rows-1)/2-Math.floor(id/g.cols))*.249,(id%g.cols-(g.cols-1)/2)*.18*16/g.cols]}
 const stateAnchor=[-4.14,0,0]
 const targetPoint=()=>micro==='expert'?block(rank):micro==='router'?[1.3,0,0]:stateAnchor
 function bundle(a,b,c,n=24,dy=1,dz=.5,bend=0,spread=1){
@@ -6028,32 +6116,100 @@ function bundle(a,b,c,n=24,dy=1,dz=.5,bend=0,spread=1){
   }
 }
 
+// DeepSeek-V4.1-Flash around the stack: Hyper-Connection rails, shared-KV buses, the compression boundary and two Engram banks.
+// Rails cross by each layer's recorded Sinkhorn mixer; conduits pulse by each Engram bank's recorded gate and norm.
+function deepStructures(g,port,headX){
+  const a=arch(),r=selected(),railY=-g.h-.5,rz=j=>(j-1.5)*.46,x0=plate(0)-.32,x1=plate(39)+.32,mobile=stageSize.w<600
+  for(let j=0;j<4;j++){
+    const s=curve([port,-1.3,rz(j)*.7],[x0,railY,rz(j)],W,.34,j/4,0,10)
+    const t=curve([x0,railY,rz(j)],[x1,railY,rz(j)],W,.46,j/4+.1,0,60)
+    const e=curve([x1,railY,rz(j)],[headX,-1.15,rz(j)*.7],W,.34,j/4+.2,0,10)
+    if(j%2===0)pulse(s.concat(t.slice(1),e.slice(1)),W,3.4,j/4,.11)
+  }
+  for(let l=0;l<40;l++){
+    const x=plate(l),m=dense(r.slices?.[l]).mixer
+    edge([x,railY+.06,0],[x,-g.h+.05,0],W,.1)
+    if(!m)continue
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+      const v=m[i*4+j]
+      if(i===j)dot([x,railY,rz(i)],W,2+4.5*v,.28+.55*v)
+      else if(v>.04)edge([x-.08,railY,rz(j)],[x+.08,railY,rz(i)],G,Math.min(.9,.08+1.5*v))
+    }
+  }
+  // Each KV source arches over the layers that reuse its cache until the next source takes over.
+  const src=a.kv.slice().sort((p,q)=>p-q),zb=-g.d*.42,top=g.h+.05
+  src.forEach((s,i)=>{
+    const last=(src[i+1]??source.layers.length)-1
+    if(last<=s)return
+    const xs=plate(s),xe=plate(last),bend=.42+.052*(last-s)
+    pulse(curve([xs,top,zb],[xe,top,zb],A,.6,i/4,bend,Math.max(16,(last-s)*3)),A,4.2,i/4,.24)
+    lens([xs,top,zb],A,6,.9)
+    for(let c=s+1;c<=last;c++){
+      const xc=plate(c),yc=top+bend*sin(pi*(xc-xs)/(xe-xs||1))
+      edge([xc,yc,zb],[xc,top,zb],A,.22);dot([xc,top,zb],A,3,.5)
+    }
+  })
+  if(a.boundary>=0){
+    const x=plate(a.boundary)
+    rect([x-.16,0,0],g.h+.3,g.d+.3,W,.5,0,0,.32);rect([x-.16,0,0],g.h+.44,g.d+.44,W,.15,0,0,.38)
+    if(!mobile)tag([x,-g.h-.3,g.d+.3],'KV 2× → 1×',W,.5,-1.1,'node')
+  }
+  // Engram banks stand on the floor beside their layers. Head bars and conduits follow the recorded lookup.
+  const banks=a.engram.map(l=>({l,e:r.slices?.[l]?.engram})),peak=Math.max(1e-6,...banks.map(b=>b.e?.norm??0))
+  for(const [n,{l,e}] of banks.entries()){
+    const x=plate(l),p=[x,-3.45+1.1,g.d+1.4],face=p[2]+.47
+    slab(p,1.1,1.1,.46,W,.78,8)
+    const hp=Math.max(1e-6,...(e?.heads??[1]))
+    for(let h=0;h<8;h++){
+      const y=-3.12+h*.25,v=e?e.heads[h]/hp:0
+      edge([x-.44,y,face],[x+.44,y,face],W,.14)
+      if(e)edge([x-.44,y,face],[x-.44+.88*v,y,face],G,.95),dot([x-.44+.88*v,y,face],G,3.6,.85)
+    }
+    const gate=e?.gate??0,pace=.22+.5*gate
+    for(let j=0;j<5;j++){
+      const from=[x+(j-2)*.19,-1.25,p[2]-.1],to=[x-.07,-1.9+j*.12,g.d*.72]
+      const path=curve(from,to,G,e?.16+.74*gate:.12,e?j/5:-1,.32,14)
+      if(e&&gate>.02)pulse(path,G,3+4*(e.norm/peak),j/5,pace)
+    }
+    pick(p,[1.2,2.3,1],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M hashed n-grams',desc:'A static table of 2-, 3- and 4-gram embeddings kept in host RAM. A gate decides how much of each lookup joins the residual.',metric:e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded'})
+    // Labels lean left of each bank, clear of the legend below and the KV boundary callout to the right.
+    // The first bank carries the capacity line for both: 188.8 GiB is the total; each bank hashes into 384M rows.
+    if(n===0&&!mobile)tag([x-.55,-1.4,p[2]+.46],'Engram L'+pad(l+1)+'\n188.8 GiB host RAM · 384M n-grams × 2',W,-.6,.95,'bank')
+    else tag([x+.55,-1.4,p[2]+.46],'Engram L'+pad(l+1),G,.9,.3,'node')
+  }
+}
+
 function gridScores(){
   const supplied=slice().logits
   if(supplied)return supplied
   if(!simulation()||!route().length||!selected().weights?.[layer])return
   const floor=Math.log(Math.max(1e-12,Math.min(...selected().weights[layer])))
-  return many(256,i=>{
+  return many(source.experts,i=>{
     const j=route().indexOf(i)
     return j<0?floor-.24-5*noise(i)**.68:Math.log(Math.max(1e-12,weightOf(j)))
   })
 }
+const NUM_WORDS=['zero','one','two','three','four','five','six','seven','eight','nine','ten']
+const numWord=(n,cap=false)=>{const w=NUM_WORDS[n]??String(n);return cap?w[0].toUpperCase()+w.slice(1):w}
+// The rectilinear switchboard: one pin per expert, 16 × 16 on Qwen4 and 16 rows × 24 columns on DeepSeek.
 function gateBoard(x,h,d,microView=false){
   const logits=gridScores(),max=logits&&Math.max(...logits),low=logits&&Math.min(...logits)
+  const g=lattice(),cz=16/g.cols,{En,Hn,scoring}=arch(),K=source.topK
   slab([x,0,0],.32,h,d,W,.92)
   const twin=compare?.b.routes[layer]
-  for(let i=0;i<256;i++){
+  const pin=i=>microView?[x-.18,((g.rows-1)/2-Math.floor(i/g.cols))*h*.113,(i%g.cols-(g.cols-1)/2)*d*.113*cz]:gatePin(i)
+  for(let i=0;i<source.experts;i++){
     const r=route().indexOf(i),sel=i===focusId(),inB=!!twin?.includes(i),both=inB&&r>=0
     const c=sel||both?W:r<0?inB?A:S:G
-    if(inB&&r<0&&!sel){const p=microView?[x-.18,(7.5-(i>>4))*h*.113,(i%16-7.5)*d*.113]:gatePin(i);rect(p,h*.045,d*.044,A,1,0,.5,.009);lens(p,A,8.5);continue}
-    const p=microView?[x-.18,(7.5-(i>>4))*h*.113,(i%16-7.5)*d*.113]:gatePin(i)
+    if(inB&&r<0&&!sel){const p=pin(i);rect(p,h*.045,d*.044*cz,A,1,0,.5,.009);lens(p,A,8.5);continue}
+    const p=pin(i)
     const val=logits?cap((logits[i]-low)/(max-low||1)):0
-    rect(p,h*.045,d*.044,c,r>=0||sel?1:.36,0,sel?.76:r>=0?.53:.02+.31*val,.009)
+    rect(p,h*.045,d*.044*cz,c,r>=0||sel?1:.36,0,sel?.76:r>=0?.53:.02+.31*val,.009)
     if(r>=0||sel)lens(p,c,sel?13:both?11:8.5)
-    else if(logits)dot(p,c,3.1,val*.92);else if(microView)dot(p,W,2.4,.34)
-    pick(p,[.08,h*.119,d*.121],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:'256 × 2,048 · gate '+(i+1),desc:'The gate scores each expert and forwards the eight winners.',metric:(logits?'Logit '+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top 8':'No route':percent(weightOf(r))+' share')})
+    else if(logits)dot(p,c,3.1*Math.sqrt(cz),val*.92);else if(microView)dot(p,W,2.4,.34)
+    pick(p,[.08,h*.119,d*.121*cz],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:En+' × '+Hn+' · gate '+(i+1),desc:'The gate scores each expert and forwards the '+numWord(K)+' winners.',metric:(logits?'Logit '+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top '+K:'No route':percent(weightOf(r))+' share')})
   }
-  pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:'256 × 2,048 · softmax',desc:'Each row scores one expert. Eight switches open for this token.',metric:route().length?expName(0)+' · '+percent(weightOf(0)):'No route'})
+  pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:En+' × '+Hn+' · '+scoring.toLowerCase(),desc:'Each row scores one expert. '+numWord(K,true)+' switches open for this token.',metric:route().length?expName(0)+' · '+percent(weightOf(0)):'No route'})
 }
 function planePoint(i,j,wide){
   const field=waveCache,g=field.grid32,u=(i-15.5)/16,v=(j-15.5)/16
@@ -6062,7 +6218,8 @@ function planePoint(i,j,wide){
   return [p,z]
 }
 function manifold(wide){
-  // Unified 32 × 32 sculpted topographic sheet across all steps (exact 4×4 block mean on 128×128 steps) so playback flows smoothly with zero density strobing; clicking any point on a 128×128 step opens the full unpooled 128×128 microscope.
+  // Unified 32 × 32 sculpted topographic sheet across all steps (exact 4 × 4 block mean on 128 × 128 steps) so playback
+  // flows with no density strobing; clicking any point on a 128 × 128 step still opens the full unpooled 128 × 128 microscope.
   const field=statePlane(),full128=field.n===128
   const pts=[],zs=[]
   for(let i=0;i<32;i++){
@@ -6104,11 +6261,11 @@ function sparsePages(wide){
   }
 }
 function pipeline(){
-  const q=isSparse(),c=q?A:G,m=stageSize.w<600,u=cap(depth),v=cap(depth-1),ids=route()
+  const q=isSparse(),deep=ds(),c=q?A:deep?W:G,m=stageSize.w<600,u=cap(depth),v=cap(depth-1),ids=route(),K=source.topK,{Hn,Mn,routed}=arch()
   opacity=easing(u*1.5)*(1-easing(v*1.6))
   matScale=.035+.965*u+.62*v;anchor=v?targetPoint():[originX(layer),0,0]
   const label=(p,s,color,dy,dx=0)=>{
-    if(m&&['4 streams','Proj.','Mix × 4','Merge'].includes(s))return
+    if(m&&['4 streams','Proj.','Mix × 4','Merge','HC write'].includes(s))return
     tag(p,s,color,dx,dy,'part')
   }
   const wire=(a,b,col,n,h,z,bend,spread)=>bundle(a,b,col,n,h,z,bend,spread)
@@ -6117,7 +6274,9 @@ function pipeline(){
     if(layer){tag([plate(layer-1),1.72,-1.65],layer===1?'01':'01–'+pad(layer),S,m?-1.36:-.75,.84,'node');wire([plate(layer-1),0,0],[-8.15,0,0],W,18,1,.43)}
     if(layer<39){tag([plate(layer+1),1.72,-1.65],layer===38?'40':pad(layer+2)+'–40',S,m?1.35:.91,.84,'node');wire([8.05,0,0],[plate(layer+1),0,0],G,20,1,.4)}
   }
-  const streamsX=only?-9.18:-8.06
+  const streamsX=only?-9.18:-8.06,mixP=[-.56,0,0]
+  if(deep)deepFront(streamsX,c,q,label,wire,item)
+  else{
   for(let j=0;j<4;j++){
     const p=[streamsX,1.5-j,0]
     slab(p,.34,.42,.99,W,.9,8)
@@ -6137,7 +6296,7 @@ function pipeline(){
   rect(stateAnchor,2.25,1.64,c,.67,0,.025)
   label([-4.12,-2.26,1.5],m?q?'Sparse KV':'State':q?'Sparse attention':'Recurrent state',c,-.98)
   item(stateAnchor,1.04,2.28,1.57,q?'Sparse attention':'Gated DeltaNet',q?'512 groups × 4 entries':'128 × 128 · 32 V heads',q?'The indexer selects context groups before attention reads their keys and values.':'Each head updates a fixed-size memory in place as tokens arrive.',q?simulation()||slice().pages?'512 scores · 2,048 entries':'512 slots · schematic':'α '+percent(gate('alpha'))+'   β '+percent(gate('beta')),'state')
-  const proj=[-2.15,0,0],mixP=[-.56,0,0]
+  const proj=[-2.15,0,0]
   wire(stateAnchor,proj,c,45,1.98,1,.06,.87)
   slab(proj,.29,1.94,1.18,W,.79,22)
   label([-2.15,1.97,-1],m?'Proj.':'Projection',W,1.05)
@@ -6149,14 +6308,15 @@ function pipeline(){
     item(p,.36,.37,.26,'Stream mixer','4 × 4 · Hyper-Connection','The mixer recombines the four streams before routing.','Mix '+((j>>2)+1)+' → '+((j%4)+1)+' · '+(simulation()||slice().mixer?val.toFixed(3):'—'),undefined,j)
   }
   label([-.56,-1.5,.96],'Mix × 4',G,-1.33)
+  }
   wire(mixP,[1.31,0,0],W,27,1.36,.69,0,1.39)
   gateBoard(1.39,2.22,1.61)
   label([1.32,2.25,-1.48],'Router',G,1)
   // Compare: token B's experts that A did not use run as a pink stream past the bank; shared experts turn ivory.
   const twin=compare?.b.routes[layer]
   if(twin)for(const [k,e] of twin.entries())if(!ids.includes(e))wire(gatePin(e),[8.04,(1.5-k*.43)*.68,0],A,6,.12,.5,(k%2?1:-1)*.32,.5)
-  for(let i=0;i<9;i++){
-    const shared=i===8,p=block(i),active=shared||ids[i]!==undefined,sel=!shared&&focusId()===ids[i],both=!shared&&twin?.includes(ids[i]),col=shared?A:sel||both?W:active?G:S
+  for(let i=0;i<=K;i++){
+    const shared=i===K,p=block(i),active=shared||ids[i]!==undefined,sel=!shared&&focusId()===ids[i],both=!shared&&twin?.includes(ids[i]),col=shared?A:sel||both?W:active?G:S
     const w=shared?1.49:.88,h=shared?.395:.416,d=shared?.85:.76
     if(active){
       const from=shared?mixP:gatePin(ids[i]),y=shared?-1.69:(i%2?1:-1)*.14
@@ -6168,21 +6328,22 @@ function pipeline(){
     for(let j=0;j<3;j++){const z=p[2]+d+.012,x=p[0]+(j-1)*w*.23;edge([x,p[1]-h*.78,z],[x,p[1]+h*.78,z],col,.63);dot([x,p[1]+h*.78,z],col,4.8,.82)}
     const id=shared?undefined:ids[i]
     if(!shared&&compare?.b.routes[layer]?.includes(ids[i]))for(const k of [1.12,1.3])rect([p[0]-w/2-.02,p[1],p[2]],h*k,d*k,W,k<1.2?.9:.4,0,0,.04)
-    pick(p,[w,2*h,2*d],{id,rank:i,kind:active?'expert':undefined,title:expName(i),dims:'3.15M weights · '+(shared?'BF16':'FP8')+' SwiGLU',desc:shared?'An independent gate adds this expert to every token.':'The expert transforms the token and returns a weighted update to the residual.',metric:(shared?'Shared gate ':'Route '+(i+1)+' · ')+percent(weightOf(i))})
+    const size=3*arch().H*arch().M/1e6
+    pick(p,[w,2*h,2*d],{id,rank:i,kind:active?'expert':undefined,title:expName(i),dims:(size<10?size.toFixed(2):size.toFixed(1))+'M weights · '+(shared?deep?'':'BF16 ':routed+' ')+'SwiGLU',desc:shared?deep?'The shared expert runs on every token, beside the routed six.':'An independent gate adds this expert to every token.':'The expert transforms the token and returns a weighted update to the residual.',metric:shared&&deep?'Always on':(shared?'Shared gate ':'Route '+(i+1)+' · ')+percent(weightOf(i))})
   }
-  label([5.02,2.46,-.62],'Experts × 8',G,1.14)
+  label([5.02,2.46,-.62],'Experts × '+K,G,1.14)
   label([5,-3.09,.59],'Shared + 1',A,-.86)
   const merge=[8.04,0,0]
   slab(merge,.35,2.13,1.27,W,.92,19)
-  item(merge,.42,2.16,1.32,'Residual merge','4 × 2,048','Weighted expert outputs and the shared path rejoin the residual.',ids.length+' routed + 1 shared')
+  item(merge,.42,2.16,1.32,'Residual merge','4 × '+Hn,'Weighted expert outputs and the shared path rejoin the residual.',ids.length+' routed + 1 shared')
   label([8.04,-2.13,1.21],'Merge',W,-1.03)
   matScale=opacity=1
 }
 
 
 function anatomy(){
-  const wide=stageSize.w>600,sim=simulation(),s=slice(),r=selected(),id=rank===8?'shared':route()[rank]
-  const col=rank===8?A:G
+  const wide=stageSize.w>600,sim=simulation(),s=slice(),r=selected(),id=rank===SH()?'shared':route()[rank],deep=ds()
+  const col=rank===SH()?A:G,{E,K,H,M,En,Hn,Mn,routed,scoring}=arch()
   const part=(x,y,h,d,t,c,title,dims,desc,metric,detail=18)=>{
     const p=[x,y,0]
     slab(p,t,h,d,c,.9,detail)
@@ -6197,67 +6358,69 @@ function anatomy(){
       const a=[x,y,0],b=[x+.06,y,(v||0)*.85]
       edge(a,b,v<0?A:c,.94);dot(b,v<0?A:c,4.6,finite(Math.abs(v))?.92:.23)
     }
-    pick([x,0,0],[.41,2*h,1.5],{title:'Input vector',dims:'2,048 channels',desc:'Each channel carries one coordinate of the token representation.',metric:'First 64 coordinates · '+(real?provenance(true):s.taps?.some(t=>t.matrix==='input')?'sparse sample':'unsampled')})
-    note(x,-h,wide?'x · 2,048':'x',W,-1.06)
+    pick([x,0,0],[.41,2*h,1.5],{title:'Input vector',dims:Hn+' channels',desc:'Each channel carries one coordinate of the token representation.',metric:'First 64 coordinates · '+(real?provenance(true):s.taps?.some(t=>t.matrix==='input')?'sparse sample':'unsampled')})
+    note(x,-h,wide?'x · '+Hn:'x',W,-1.06)
     return [x,0,0]
   }
   if(micro==='expert'){
     const x=vector(-10.2,2.08),weight=weightOf(rank),act=s.channels?.[id]
-    const precision=rank===8?'BF16':'FP8'
+    const precision=rank===SH()?deep?'':'BF16':routed,tail=precision?' · '+precision:''
     const values=channels().values
     const max=values?Math.max(...values.map(Math.abs),.00001):1
     for(let j=0;j<2;j++){
       const y=j?-1.59:1.59,c=j?A:G
-      const p=part(-6.56,y,1.12,1.77,.69,c,j?'Up projection':'Gate projection','512 × 2,048 · '+precision,j?'The up projection produces candidate features.':'SiLU turns the gate projection into a signed scale for each feature.', '1,048,576 weights',23)
-      note(p[0]+(j?1.04:0),y*1.53,(j?'W_up':'W_gate')+(wide?' · '+precision:''),c,j?-1.16:1.19,j?1.46:-1)
+      const p=part(-6.56,y,1.12,1.77,.69,c,j?'Up projection':'Gate projection',Mn+' × '+Hn+tail,j?'The up projection produces candidate features.':'SiLU turns the gate projection into a signed scale for each feature.',(M*H).toLocaleString('en-US')+' weights',23)
+      note(p[0]+(j?1.04:0),y*1.53,(j?'W_up':'W_gate')+(wide?tail:''),c,j?-1.16:1.19,j?1.46:-1)
       bundle(x,p,c,35,1.75,.43,0,.55);bundle(p,[-3.58,0,0],c,37,1.03,1.35,0,.33)
     }
     const centre=[-3.58,0,0]
     for(let j=0;j<5;j++)rect([centre[0]+j*.052,0,0],.72,.73,W,.74,0,.061)
     lens(centre,W,16)
-    pick(centre,[.45,1.52,1.52],{title:'SiLU(gate) ⊙ up',dims:'512 products',desc:'Each gate scales the corresponding up channel.',metric:'Elementwise multiplication'})
+    pick(centre,[.45,1.52,1.52],{title:'SiLU(gate) ⊙ up',dims:Mn+' products',desc:'Each gate scales the corresponding up channel.',metric:'Elementwise multiplication'})
     bundle(centre,[-2.66,0,0],W,24,.34,.35,0,.1)
-    const x0=-2.68,extent=5.75
-    for(let j=0;j<512;j++){
-      const x=x0+(j%128)*extent/127,z=((j>>7)-1.5)*.69
+    // 512 channels sit in 4 rows of 128; DeepSeek's 2,304 in 6 rows of 384.
+    const x0=-2.68,extent=5.75,nr=M>512?6:4,per=Math.ceil(M/nr),zs=nr===4?.69:.46,gc=M>512?48:32,gr=Math.ceil(M/gc),fine=M>512?.72:1
+    for(let j=0;j<M;j++){
+      const x=x0+(j%per)*extent/(per-1),z=(Math.floor(j/per)-(nr-1)/2)*zs
       const y=values?values[j]/max:0,c=y<0?A:G
       if(!values){
-        const p=[x0+(j%32)*extent/31,((j>>5)-7.5)*.246,0]
-        dot(p,W,5.3,.87)
-        if(j%32<31)edge(p,[p[0]+extent/31,p[1],0],G,.34)
-        if(j%32===0)curve(centre,p,G,.46,j/512)
-        if(j%32===31)curve(p,[4.91,0,0],G,.45,j/512)
+        const p=[x0+(j%gc)*extent/(gc-1),(Math.floor(j/gc)-(gr-1)/2)*.246*16/gr,0]
+        dot(p,W,5.3*fine,.87)
+        if(j%gc<gc-1)edge(p,[p[0]+extent/(gc-1),p[1],0],G,.34)
+        if(j%gc===0)curve(centre,p,G,.46,j/M)
+        if(j%gc===gc-1)curve(p,[4.91,0,0],G,.45,j/M)
         continue
       }
       const a=[x,0,z],b=[x,Math.sign(y)*Math.sqrt(Math.abs(y))*2.58,z]
-      edge(a,b,c,.68);dot(b,c,3.6,.46)
-      if(Math.abs(y)>.15){dot(b,c,7,.59);dot(b,c,18,.13)}
+      edge(a,b,c,.68*fine);dot(b,c,3.6*fine,.46)
+      if(Math.abs(y)>.15){dot(b,c,7*fine,.59);dot(b,c,18*fine,.13)}
       if(!film&&depth===2)fieldPoints.push({kind:'channels',i:j,p:b})
     }
-    if(values)for(let k=0;k<4;k++)edge([x0,0,(k-1.5)*.69],[x0+extent,0,(k-1.5)*.69],S,.51)
+    if(values)for(let k=0;k<nr;k++)edge([x0,0,(k-(nr-1)/2)*zs],[x0+extent,0,(k-(nr-1)/2)*zs],S,.51)
     note(.16,2.52,'SiLU(gate) ⊙ up',W,1.2,-.87)
-    note(.16,-2.36,values?'512 channels':'512 channel slots · unsampled',W,-1.08,.93)
-    const down=part(5.57,0,2.13,1.82,.66,col,'Down projection','2,048 × 512 · '+precision,'The projection returns the activated channels to residual width.','1,048,576 weights',29)
+    note(.16,-2.36,values?Mn+' channels':Mn+' channel slots · unsampled',W,-1.08,.93)
+    const down=part(5.57,0,2.13,1.82,.66,col,'Down projection',Hn+' × '+Mn+tail,'The projection returns the activated channels to residual width.',(M*H).toLocaleString('en-US')+' weights',29)
     note(5.57,2.15,'W_down',col,1.13,-1.31)
     bundle([3.18,0,0],down,col,38,.22,.95,.05,8)
     bundle(down,[8.31,0,0],col,38,1.87,1.22,0,.32)
-    const m=part(8.36,0,.66,.77,.28,col,rank===8?'Shared gate':'Router share','2,048 channels','The scalar weights this contribution before it joins the residual.',percent(weight),8)
-    bundle(m,[10.17,0,0],W,23,.49,.5,0,.21);lens([10.17,0,0],col,9);pick([10.17,0,0],[1,1,1],{title:'Residual merge',dims:'2,048 values',desc:'Weighted outputs rejoin the residual.'})
-    note(8.36,-.75,'× '+percent(weight),col,-1.41)
+    const m=part(8.36,0,.66,.77,.28,col,rank===SH()?deep?'Shared path':'Shared gate':'Router share',Hn+' channels',rank===SH()&&deep?'The shared expert joins the residual without a gate.':'The scalar weights this contribution before it joins the residual.',rank===SH()&&deep?'Always on':percent(weight),8)
+    bundle(m,[10.17,0,0],W,23,.49,.5,0,.21);lens([10.17,0,0],col,9);pick([10.17,0,0],[1,1,1],{title:'Residual merge',dims:Hn+' values',desc:'Weighted outputs rejoin the residual.'})
+    note(8.36,-.75,rank===SH()&&deep?'× 1':'× '+percent(weight),col,-1.41)
     note(10.17,1.17,'Residual',W,.98)
     return
   }
   if(micro==='router'){
     const x=vector(-9.85,2.24,W),scores=gridScores(),ids=route()
     const cut=slice().logits?cutoff():null
-    const sorted=cut?cut.order:scores?many(256,i=>i).sort((a,b)=>scores[b]-scores[a]||a-b):ids.slice().sort((a,b)=>weightOf(ids.indexOf(b))-weightOf(ids.indexOf(a)))
+    const sorted=cut?cut.order:scores?many(E,i=>i).sort((a,b)=>scores[b]-scores[a]||a-b):ids.slice().sort((a,b)=>weightOf(ids.indexOf(b))-weightOf(ids.indexOf(a)))
     bundle(x,[-7.01,0,0],G,48,2.03,.62,0,1.16)
     gateBoard(-7.02,2.79,2.05,true)
-    note(-7.02,2.83,wide?'W_router · 256 × 2,048':'W_router',W,.91,-1.45)
-    const min=scores?scores[sorted[255]]:0,max=scores?scores[sorted[0]]:1
-    const probs=scores&&scores.map(x=>Math.exp(x-max)),sum=probs?.reduce((a,b)=>a+b)
+    note(-7.02,2.83,wide?'W_router · '+En+' × '+Hn:'W_router',W,.91,-1.45)
+    const min=scores?scores[sorted[E-1]]:0,max=scores?scores[sorted[0]]:1
+    // Relative router belief per expert: softmax on Qwen4, sqrtsoftplus affinity on DeepSeek. Peak is 1.
+    const probs=scores&&relBelief(scores),sum=probs?.reduce((a,b)=>a+b)
     const start=-4.42,finish=5.55
-    const loc=i=>start+(scores?Math.sqrt(i/255):i<=8?.30*Math.sqrt(i/8):.30+.70*(i-8)/247)*(finish-start)
+    const loc=i=>start+(scores?Math.sqrt(i/(E-1)):i<=K?.30*Math.sqrt(i/K):.30+.70*(i-K)/(E-1-K))*(finish-start)
     let prev
     const height=i=>scores?5.12*(scores[sorted[i]]-min)/(max-min||1):4.89*(weightOf(ids.indexOf(sorted[i]))||0)/Math.max(.000001,...ids.map((_,j)=>weightOf(j)||0))
     for(let j=0;j<6;j++)edge([start,-2.47+j,0],[finish,-2.47+j,0],S,.14)
@@ -6275,31 +6438,31 @@ function anatomy(){
         if(i<10)lens(point,A,5)
         prev=point
       }
-      pick([x,-2.47+height(i)/2,0],[.035,height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?'Softmax probability '+percent(probs[k]/sum)+' before top-eight normalization.':'Full logits unavailable.',metric:(scores?'Logit '+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
+      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'sqrtsoftplus affinity ':'Softmax probability ')+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.':'Full logits unavailable.',metric:(scores?'Logit '+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
     }
     if(scores&&ids.length){
-      const cutoff=loc(7.5)
+      const cutoff=loc(K-.5)
       for(let i=0;i<24;i++)edge([cutoff,-2.61+i*.243,0],[cutoff,-2.48+i*.243,0],G,.93)
-      const margin=scores[sorted[7]]-scores[sorted[8]]
-      note(cutoff,3.12,'Top 8',G,.53)
-      note(cutoff+.06,-2.47,cut?.tied?'#8 and #9 tie at Q8':'#9 missed by '+margin.toFixed(3),G,-1.42)
-      note(2.32,2.12,'248 excluded',W,1.38)
-      note(-2.42,-2.47,'Softmax',A,-1.04);if(wide)note(3.28,-2.47,'Rank · √ scale',W,-1.04)
-    }else if(ids.length===8){
-      const cutoff=loc(7.65)
+      const margin=scores[sorted[K-1]]-scores[sorted[K]]
+      note(cutoff,3.12,'Top '+K,G,.53)
+      note(cutoff+.06,-2.47,cut?.tied?'#'+K+' and #'+(K+1)+' tie at Q8':'#'+(K+1)+' missed by '+margin.toFixed(3),G,-1.42)
+      note(2.32,2.12,(E-K)+' excluded',W,1.38)
+      note(-2.42,-2.47,scoring,A,-1.04);if(wide)note(3.28,-2.47,'Rank · √ scale',W,-1.04)
+    }else if(ids.length===K){
+      const cutoff=loc(K-.35)
       for(let i=0;i<24;i++)edge([cutoff,-2.61+i*.243,0],[cutoff,-2.48+i*.243,0],G,.93)
-      note(cutoff,3.12,'Top 8',G,.53)
-      note(2.24,2.05,'248 excluded · schematic',W,1.38)
+      note(cutoff,3.12,'Top '+K,G,.53)
+      note(2.24,2.05,(E-K)+' excluded · schematic',W,1.38)
       note(-2.69,-2.47,'Relative weight',G,-1.04)
       note(2.4,-2.47,'Logits not recorded',W,-1.04)
-      for(let i=0;i<8;i++){
+      for(let i=0;i<K;i++){
         const point=[loc(i),-2.47+height(i),.12]
         if(prev)curve(prev,point,A,.9,-1,0,12)
         prev=point
       }
       // No rank, identity, probability or tooltip is assigned to an unobserved gate.
-      for(let i=8;i<256;i++){
-        const u=(i-8)/247,h=.13+3.05*(1-u)**1.75
+      for(let i=K;i<E;i++){
+        const u=(i-K)/(E-1-K),h=.13+3.05*(1-u)**1.75
         edge([loc(i),-2.47,0],[loc(i),-2.47+h,0],W,.29)
       }
     }
@@ -6316,6 +6479,7 @@ function anatomy(){
     note(8.34,2.88,'Route share',G,.82)
     return
   }
+  if(deep){deepAttention(part,note,wide);return}
   if(isSparse()){
     const ix=part(-7.16,0,2.48,1.98,.64,A,'Lightning Indexer','4 × 128','The indexer scores compressed groups of four context entries before the sparse read.','Budget · 2,048 entries',30)
     note(-7.16,2.48,'Lightning Indexer',A,1.06,-1.56)
@@ -6430,6 +6594,7 @@ function branchTree(small,start=-7){
   }
 }
 function memory(){
+  if(ds())return memoryDeep()
   const s=selected().stats??{},snapshot=stateOf(selected())?.tiers
   const modes=tiers?['NVMe','Host RAM','GPU VRAM']:['Cold prefill','KV + GDN state','Warm append']
   const cols=tiers?[W,A,G]:[A,W,G]
@@ -6485,6 +6650,178 @@ function memory(){
 
 
 
+// ---------- DeepSeek-V4.1-Flash · X-Ray front half, attention anatomy and the memory budget ----------
+// Hyper-Connection streams, the recorded Sinkhorn mixer, attention by layer kind, then the Engram dock or the HC write.
+function deepFront(streamsX,c,q,label,wire,item){
+  const s=slice(),{Hn,kv,engram}=arch(),kind=source.layers[layer],kvs=kind.startsWith('KVS'),pre=s.hcPre,post=s.hcPost,mx=s.mixer
+  for(let j=0;j<4;j++){
+    const p=[streamsX,1.5-j,0]
+    slab(p,.34,.42,.99,W,.9,8)
+    item(p,.44,.48,1,'HC stream '+(j+1),'4 × '+Hn,'A Hyper-Connection stream carries its own copy of the residual. The Sinkhorn mixer blends all four at every layer.','Pre-read weight '+(pre?pre[j].toFixed(3):'—'),undefined,j)
+    wire(p,[-6.48,(1.5-j)*.62,(j-1.5)*.08],W,12,.26,.5,.1,.8)
+  }
+  label([streamsX,-1.95,.58],'4 streams',W,-.94)
+  for(let j=0;j<16;j++){
+    const p=[-6.48,(1.5-(j>>2))*.62,(j%4-1.5)*.5],v=mx?.[j]
+    slab(p,.24,.27,.22,G,.73,3);if(finite(v))dot(p,G,5+v*13,.3+.7*v)
+    item(p,.36,.3,.24,'Stream mixer','4 × 4 · Sinkhorn-20','A Sinkhorn-20 mixer blends the four streams: every column sums to 1 and the rows land close.','Mix '+((j>>2)+1)+' → '+((j%4)+1)+' · '+(finite(v)?v.toFixed(3):'—'),undefined,j)
+  }
+  label([-6.48,1.3,-1.1],'Sinkhorn 4 × 4',G,.98)
+  wire([-6.48,0,0],[-4.2,0,0],c,30,1.25,1.05,.06,1.32)
+  if(q)sparsePages(false);else slidingWindow(false)
+  rect(stateAnchor,2.25,1.64,c,.67,0,.025)
+  const src=kv.filter(x=>x<=layer).at(-1)
+  label([-4.12,-2.26,1.5],q?kvs?'KV source · 512':'Indexer · 512':'Window · 128',c,-.98)
+  item(stateAnchor,1.04,2.28,1.57,q?kvs?'KV source':'Sparse indexer':'Sliding window',q?'512 groups · shared KV':'128 tokens · shared KV',
+    q?kvs?'This layer writes the shared KV cache, and its indexer keeps the 512 best groups for attention.':'The indexer scores the shared KV cache and keeps the 512 best groups for attention.':'Attention reads only the last 128 tokens, from the shared KV cache.',
+    q?s.pages?'512 scores · '+provenance(true,'groups'):'512 slots · schematic':src===undefined?'Own window cache':'Shared KV from L'+pad(src+1),'state')
+  // KV sharing: sources send their cache downstream; readers take it from the latest source above them.
+  const floorKV=(a,b,t)=>{for(let j=0;j<5;j++){const path=curve([a[0],a[1],a[2]+(j-2)*.09],[b[0],b[1],b[2]+(j-2)*.09],A,.5,j/5,-.55,22);pulse(path,A,4.2,j/5,.34)};label([(a[0]+b[0])/2,-2.75,-1.25],t,A,-.55)}
+  if(kvs)floorKV([-4.14,-1.72,-1.1],[10.8,-1.9,-1.1],'KV to L'+pad(layer+2)+'+')
+  else if(src!==undefined)floorKV([-11.2,-1.9,-1.1],[-4.14,-1.72,-1.1],'Shared KV · L'+pad(src+1))
+  const proj=[-2.15,0,0]
+  wire(stateAnchor,proj,c,45,1.98,1,.06,.87)
+  slab(proj,.29,1.94,1.18,W,.79,22)
+  // Lean the tag right of its plate so the leader never runs up through the heading's provenance line.
+  label([-2.15,1.97,-1],stageSize.w<600?'Proj.':'Projection',W,.8,stageSize.w<600?0:.75)
+  item(proj,.48,1.96,1.2,'Output projection','→ '+Hn+' channels','The projection returns the attention output to residual width.',q?'512 selected groups':'128-token window')
+  wire(proj,[-.56,0,0],W,22,1.4,.7,-.1,.9)
+  if(engram.includes(layer))engramDock(label,item)
+  else{
+    for(let j=0;j<4;j++){
+      const v=post?.[j],p=[-.56,(1.5-j)*.72,0]
+      slab(p,.22,.2,.55,G,.7,3)
+      if(finite(v)){const a=[-.69,p[1]+.24,-.5],b=[-.69,p[1]+.24,-.5+.5*v];edge(a,b,G,.95);dot(b,G,4,.85)}
+      item(p,.36,.24,.56,'HC write','Stream '+(j+1)+' · post weight','The layer output is written back into each stream with its own weight.',finite(v)?'Post '+v.toFixed(3):'—',undefined,j)
+    }
+    label([-.56,-1.5,.96],'HC write',G,-1.33)
+  }
+}
+// Engram on L02 and L15: eight head bars on the dock's face and one fetch line per looked-up n-gram.
+function engramDock(label,item){
+  const e=slice().engram,x=-.56,hp=Math.max(1e-6,...(e?.heads??[1]))
+  slab([x,0,0],.5,1.6,.9,W,.82,10)
+  for(let h=0;h<8;h++){
+    const y=1.26-h*.36,v=e?e.heads[h]/hp:0
+    rect([x-.27,y,0],.11,.72,W,.16,0,0,.02)
+    if(e&&v>0)rect([x-.27,y,-.72+.72*v],.11,.72*v,G,.92,0,.34,.02)
+  }
+  // Host RAM sits below the floor, as the Engram banks do under the Backbone; the fetch lines rise into the head bars.
+  const host=[x-.3,-3.05,-1.9]
+  lens(host,W,9,.8)
+  for(const [k,g] of (e?.ngrams??[]).entries()){
+    const path=curve([host[0]+(k-1)*.36,host[1],host[2]],[x-.26,1.3-k*.48,-.75],G,.25+.55*Math.min(1,(g.norm??.6)/2),k/3,.32,16)
+    pulse(path,G,3.5+g.n*.6,k/3,.28+.45*e.gate)
+  }
+  lens([x+.32,0,0],G,6+14*(e?.gate??0),.9)
+  item([x,0,0],.56,1.6,.9,'Engram lookup','8 heads · n = 2, 3, 4','Hashed 2-, 3- and 4-grams of the latest tokens fetch static embeddings from host RAM. A gate decides how much joins the residual.',e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded')
+  // Below the dock the attention stage's own label already sits, so the dock is named above it and Host RAM leans right.
+  label([x,1.62,0],'Engram · 8 heads',G,.45,.9)
+  label(host,'Host RAM',W,-.75,1.85)
+}
+// Sliding-window attention is architecture here: the trace records no window weights, so nothing is lit by value.
+function slidingWindow(wide){
+  for(let i=0;i<128;i++){
+    const a=.16+.62*(i/127)**2
+    if(wide){
+      const u=i%16-7.5,v=(i>>4)-3.5,p=[u*.52,-.84,v*.47]
+      rect(p,.2,.18,W,.3+.6*a,1,a*.22,.014)
+      if(i>=120){edge(p,[p[0],-.84+.9,p[2]],W,.5);dot([p[0],.06,p[2]],W,4,.7)}
+    }
+    else rect([-4.14,(i%32-15.5)*.132,((i>>5)-1.5)*.62],.052,.24,W,a,0,a*.25,.01)
+  }
+}
+function deepAttention(part,note,wide){
+  const s=slice(),{kv}=arch(),kind=source.layers[layer],q=isSparse(),kvs=kind.startsWith('KVS'),src=kv.filter(x=>x<=layer).at(-1)
+  const from=kvs?'Written here · L'+pad(layer+1):src===undefined?'Own window cache':'Shared KV · L'+pad(src+1)
+  if(q){
+    for(let i=0;i<96;i++){
+      const p=[-10.1+Math.floor(i/32)*.3,(i%32-15.5)*.15,0]
+      dot(p,A,3.4,.62)
+    }
+    pick([-9.8,0,0],[1.1,5,.4],{title:'Shared KV',dims:kvs?'Written by this layer':'Read from L'+pad((src??layer)+1),desc:'Only four layers write keys and values. Every other layer reads that shared cache.'})
+    note(-9.8,-2.5,from,A,-.86)
+    const ix=part(-7.16,0,2.3,1.9,.6,A,'Sparse indexer','index_topk 512','The indexer scores compressed blocks of the shared KV cache and keeps the top 512 for attention.',s.pages?'512 scores · '+provenance(true,'groups'):'512 slots · schematic',28)
+    for(let i=0;i<96;i+=4)curve([-10.1+Math.floor(i/32)*.3,(i%32-15.5)*.15,0],ix,A,.28,i/96)
+    note(-7.16,2.32,'Sparse indexer',A,1.06,-1.5)
+    bundle(ix,[-4.15,-.84,0],A,48,2.17,1.5,0,.15)
+    sparsePages(true)
+    note(0,1.04,wide?'512 selected groups':'512',A,1.43,-3.42)
+    pick([0,.06,0],[8.2,1.98,7.42],{title:'Selected KV groups',dims:'512 groups',desc:'Pink marks the selected group scores, ordered by slot in the budget.',metric:s.pages?'512 slots · '+provenance(true,'groups'):'512 slots · schematic'})
+    const read=part(6.9,0,2.1,1.5,.5,A,'Attention read','512 groups','Attention weighs the selected keys and sums their values.',s.attn?'Top '+s.attn.length+' targets on the token tape':'Weights not recorded',18)
+    for(let i=0;i<16;i++)pulse(curve([4.17,-.62,(i-7.5)*.45],read,A,.6,i/16),A,4.6,i/16)
+    bundle(read,[9.65,0,0],W,20,1.2,.9,0,.1)
+    lens([9.65,0,0],G,12);pick([9.65,0,0],[1,1,1],{title:'Value sum',dims:'Attention output',desc:'The weighted sum of selected values returns to the residual.'})
+    note(6.9,2.12,s.attn?'Beams on the token tape':'Attention read',W,1.04)
+    note(9.35,-.45,'Value sum',G,-1.44)
+    return
+  }
+  // A window of 128 tokens slides with every step; older context is reachable only through the indexer layers.
+  // Older context lies outside the window: faint, unread.
+  for(let i=0;i<96;i++)dot([-9.6+(i%24)*.2,-.84,((i/24|0)-1.5)*.47],W,2.4,.12)
+  note(-7.3,-.84,'Outside the window',W,-1.05)
+  slidingWindow(true)
+  note(0,1.2,wide?'Sliding window · 128 tokens':'128 tokens',W,1.05,-1.9)
+  note(3.64,.25,'Newest 8',W,.9,1.9)
+  pick([0,-.6,0],[8.6,1.2,4],{title:'Sliding window',dims:'128 most recent tokens',desc:'Attention here sees only the last 128 positions. Far context arrives through the four KV sources and their indexers.',metric:'Architecture · window weights not recorded'})
+  if(src!==undefined){
+    for(let j=0;j<5;j++){const path=curve([-10.4,-2.3,-1.9+j*.12],[-4.2,-.9,-1.6+j*.12],A,.5,j/5,-.4,20);pulse(path,A,4,j/5,.32)}
+    note(-10.4,-2.3,from,A,-.7,-1.6)
+  }
+  for(let i=0;i<16;i++){const u=i%16-7.5;curve([u*.52,-.84,1.65],[6.9,0,0],W,.32,i/16,.25)}
+  lens([6.9,0,0],G,12);pick([6.9,0,0],[1,1,1],{title:'Window read',dims:'128 positions',desc:'The query reads keys and values inside the window only.'})
+  bundle([6.9,0,0],[9.65,0,0],W,20,1.2,.9,0,.1)
+  lens([9.65,0,0],G,10);pick([9.65,0,0],[1,1,1],{title:'Value sum',dims:'Attention output',desc:'The weighted sum of window values returns to the residual.'})
+  note(6.9,-.7,'Window read',W,-1.2)
+}
+// View 3 for DeepSeek: where 475.24 GiB lives. Host-RAM Engram, the GPU-resident neural model, and four shared KV sources.
+function memoryDeep(){
+  const r=selected(),l=indexLayer(),ids=r.routes[l]??[],{engram,kv}=arch(),xs=[-7.7,0,7.7]
+  // Host RAM: the two Engram banks, their gates from this token's lookups.
+  for(const [k,el] of engram.entries()){
+    const p=[xs[0]+(k-.5)*1.9,-.2,0],e=r.slices?.[el]?.engram
+    slab(p,1.1,1.55,.9,W,.82,12)
+    if(e)lens([p[0],1.62,0],G,5+12*e.gate,.9)
+    tag([p[0],-1.75,.9],'L'+pad(el+1),G,0,-.7,'node')
+  }
+  tag([xs[0],1.5,-2],'Host RAM',W,0,.89)
+  tag([xs[0],-1.4,2],'188.8 GiB Engram',W,0,-1.04,'node')
+  pick([xs[0],0,0],[4.4,3.4,2.2],{tier:0,title:'Host RAM · Engram',dims:'188.8 GiB · 2 n-gram tables',desc:'Static n-gram knowledge lives in host RAM, so the GPU’s memory stays free for the experts that reason.',metric:engram.map(el=>{const e=r.slices?.[el]?.engram;return 'L'+pad(el+1)+' gate '+(e?e.gate.toFixed(2):'—')}).join(' · ')})
+  // GPU: the neural model. The top plate lights this token's experts at the selected layer.
+  for(let z=0;z<5;z++){
+    const y=z*.39-.78,top=z===4
+    rect([xs[1],y,0],2.6,1.8,G,.64,1,.029,.2)
+    for(let i=0;i<384;i++){
+      const p=[xs[1]+(Math.floor(i/24)-7.5)*.21,y+.055,(i%24-11.5)*.21]
+      if(top&&ids.includes(i))lens(p,G,5.6,.95)
+      else if(top)dot(p,G,2.2,.42)
+      else if(i%3===0)dot(p,G,1.8,.22)
+    }
+  }
+  tag([xs[1],1.5,-2],'GPU',G,0,.89)
+  tag([xs[1],-1.4,2],'286.4 GiB neural model',G,0,-1.04,'node')
+  pick([xs[1],0,0],[3.8,2.4,5.4],{tier:1,title:'GPU · neural model',dims:'286.4 GiB · 384 MXFP4 experts per layer',desc:'Attention, routers and every routed expert stay resident on the GPU.',metric:ids.length+' of 384 routed at L'+pad(l+1)})
+  // Shared KV: four source layers serve every other layer across a million tokens.
+  for(const [k,s] of kv.entries()){
+    const y=-.9+k*.6
+    ring([xs[2],y,0],2.15-k*.12,A,.62,1,120);ring([xs[2],y,0],1.95-k*.12,A,.18,1,120)
+    tag([xs[2]+2.2-k*.12,y,0],'L'+pad(s+1),A,.4,0,'share')
+  }
+  for(let j=0;j<72;j++){const a=j*pi/36;dot([xs[2]+2.6*cos(a),-1.2,2.6*sin(a)],A,2.6,.42)}
+  tag([xs[2],1.5,-2],'Shared KV',A,0,.89)
+  tag([xs[2],-1.4,2],'4 sources · 1M context',A,0,-1.04,'node')
+  pick([xs[2],0,0],[5,2.6,5],{tier:2,title:'Shared KV cache',dims:'4 KV sources · 1M context',desc:'Only four layers write keys and values, 2× compressed before L21. Every other layer reads them through a sliding window or the sparse indexer.',metric:'Sources '+kv.map(s=>'L'+pad(s+1)).join(' · ')})
+  // Engram fetches flow into the GPU; the GPU writes and reads the shared cache.
+  const gate=Math.max(0,...engram.map(el=>r.slices?.[el]?.engram?.gate??0))
+  for(let j=0;j<24;j++){
+    const z=(j%6-2.5)*.42,y=((j/6|0)-1.5)*.4
+    const a=curve([xs[0]+1.15,y,z],[xs[1]-1.9,.6*y,.66*z],G,.18+.5*gate,j/24,.2*sin(j*.5),24)
+    if(j%4===0&&gate>.02)pulse(a,G,4.6,j/24,.3+.4*gate)
+    const b=curve([xs[1]+1.9,y,z],[xs[2]-2.2,.6*y,.66*z],A,.32,j/24,.2*sin(j*.5),24)
+    if(j%4===2)pulse(b,A,4.6,j/24,.36)
+  }
+}
+
 function heading(){
   const l=indexLayer(),k=source.layers[l],r=activeTree(),s=selected().stats
   const title=[source.model.replace('-35B-A3B-FP8',''),k==='QSA'?'Sparse attention':'Gated DeltaNet','Speculative decoding',tiers?'Expert residency':'511K state reuse'][view]
@@ -6493,20 +6830,21 @@ function heading(){
     'L'+pad(l+1)+'  /  '+(k==='QSA'?'QSA · 512 groups':'GDN · recurrent state')+'  /  '+(!simulation()&&!(selected().slices?.[l]?.[k==='QSA'?'pages':'surface']||k!=='QSA'&&selected().slices?.[l]?.surface32)?'state unavailable':route().length?'8 of 256 experts':'route unavailable'),
     (qwen()&&simulation()?'M-007 v3 · 0 B draft KV  /  ':'')+(r.parents?(simulation()?'Best-first · N = ':'Reported tree · N = ')+r.parents.length:'Tree unavailable'),
     tiers?'L'+pad(l+1)+' residency   /   Run totals   /   Swap '+(s?.swapBytes===undefined?'—':s.swapBytes+' B'):'M23 · RTX PRO 6000   /   Cold and warm TTFT on different turns'][view]
-  txt('h1',title);html('#subtitle',ruled(sub))
+  const deep=ds()?deepHeading(l,cmp,sharp):null
+  txt('h1',deep?.t??title);html('#subtitle',ruled(deep?.s??sub))
   const accepted=r.verdicts?.filter(s=>s==='accepted').length,pruned=r.verdicts?.filter(s=>s==='pruned').length
-  const items=[compare?[[G,'Token A'],[A,'Token B'],[W,'Shared expert']]:[[W,'GDN'],[A,'QSA'],[G,'Active routes']],[[W,'Residual'],[G,'Routed'],[A,k==='QSA'?'Sparse KV':'Negative state']],[[G,(accepted??'—')+' accepted'],[R,(pruned??'—')+' pruned']],tiers?[[W,'NVMe'],[A,'Host'],[G,'GPU']]:[[W,'Measured receipt · 1,337× TTFT ratio · 67.48 GiB peak']]][view]
+  const items=ds()?deepLegend(k):[compare?[[G,'Token A'],[A,'Token B'],[W,'Shared expert']]:[[W,'GDN'],[A,'QSA'],[G,'Active routes']],[[W,'Residual'],[G,'Routed'],[A,k==='QSA'?'Sparse KV':'Negative state']],[[G,(accepted??'—')+' accepted'],[R,(pruned??'—')+' pruned']],tiers?[[W,'NVMe'],[A,'Host'],[G,'GPU']]:[[W,'Measured receipt · 1,337× TTFT ratio · 67.48 GiB peak']]][view]
   html('#legend',items.map(([c,t])=>'<span><i style="color:'+cssColor(c)+'"></i>'+t+'</span>').join(''))
   if(film)filmTitle();else zoomHeading()
 }
 
 let crumbKey=''
-const microName=()=>micro==='expert'?expName(rank)+' · SwiGLU':micro==='router'?'Router · top 8':isSparse()?'Lightning Indexer':'Delta rule'
+const microName=()=>micro==='expert'?expName(rank)+' · SwiGLU':micro==='router'?'Router · top '+source.topK:ds()?isSparse()?'Indexer · 512 groups':'Window · 128 tokens':isSparse()?'Lightning Indexer':'Delta rule'
 function zoomHeading(){
-  const q=isSparse(),id=rank===8?'shared':route()[rank],n=stageSize.w<600
+  const q=isSparse(),id=rank===SH()?'shared':route()[rank],n=stageSize.w<600
   stage.dataset.level=view===1?(micro?'3':'2'):'1'
   stage.dataset.micro=micro||''
-  const path=view===1?'<button data-view="0">Qwen4</button>'+glyph('right')+(micro?'<button data-view="1">'+esc(layerName(layer,n))+'</button>'+glyph('right')+'<span>'+esc(microName())+'</span>':'<span>Layer '+pad(layer+1)+' / 40</span>'):''
+  const path=view===1?'<button data-view="0">'+arch().short+'</button>'+glyph('right')+(micro?'<button data-view="1">'+esc(layerName(layer,n))+'</button>'+glyph('right')+'<span>'+esc(microName())+'</span>':'<span>Layer '+pad(layer+1)+' / 40</span>'):''
   if(crumbKey!==path){
       if(path&&micro==='expert'&&$('#crumb [data-view="1"]')&&$('#crumb span')){txt('#crumb span',microName());txt('#crumb [data-view="1"]',layerName(layer,n))}
       else html('#crumb',path)
@@ -6514,7 +6852,8 @@ function zoomHeading(){
     }
   if(view>1)return
   if(view!==1)return
-  const s=slice(),plane=!q&&(micro==='state'||!micro)?statePlane():null
+  const s=slice(),plane=!ds()&&!q&&(micro==='state'||!micro)?statePlane():null
+  if(ds())return deepZoom(q,s,id)
   const sub=!micro?(q?'QSA · 16 Q / 2 KV · 512 groups':'GDN · 128 × 128 state · 4 streams')+'  /  '+(route().length?'8 routed + 1 shared':'Route unavailable'):
     micro==='expert'?(rank===8?'BF16':'FP8')+'  /  2,048 → 512 → 2,048':
     micro==='router'?s.logits?'256 logits   →   Softmax   →   Top 8   →   Normalize':gridScores()?'256 scores   →   Top 8':'Top 8 by recorded share   /   248 excluded · schematic, no logits':
@@ -6536,9 +6875,9 @@ function drillChoices(){
   const btn=(kind,label)=>'<button data-micro="'+kind+'" '+(micro===kind?'aria-pressed="true"':'')+'>'+label+'</button>'
   const layerButtons='<button data-jump="-1" aria-label="Previous layer" title="Previous layer">'+icon('left')+'</button><button data-jump="1" aria-label="Next layer" title="Next layer">'+icon('right')+'</button>'
   const field=(id,n,fn,current)=>'<select id="'+id+'" aria-label="'+(id==='head'?'Value head':'Expert rank')+'">'+many(n,i=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+fn(i)+'</option>').join('')+'</select>'
-  const focus=micro==='expert'?field('rank',9,expName,rank):micro==='state'&&!isSparse()?field('head',32,i=>'V '+pad(i+1)+' / 32 · 16 QK',head):''
+  const focus=micro==='expert'?field('rank',SH()+1,expName,rank):micro==='state'&&!isSparse()&&!ds()?field('head',32,i=>'V '+pad(i+1)+' / 32 · 16 QK',head):''
   html('#choices',(!micro?layerButtons+'<button data-only="1" aria-pressed="'+only+'">Only this layer</button><button data-matrix="0" aria-pressed="'+!matrix+'">Matrix flow</button><button data-matrix="1" aria-pressed="'+matrix+'">Matrices</button>':focus))
-  html('#microbar',btn('state',isSparse()?'Sparse KV':'State')+btn('router','Router')+btn('expert','Expert'))
+  html('#microbar',btn('state',ds()?isSparse()?'Indexer':'Window':isSparse()?'Sparse KV':'State')+btn('router','Router')+btn('expert','Expert'))
 }
 let chapter=0
 function filmTitle(){
@@ -6556,10 +6895,10 @@ function options(){
     '<button data-jump="-1" aria-label="Previous layer">'+icon('left')+'</button><span class="mono">L'+pad(layer+1)+' · '+source.layers[layer]+'</span><button data-jump="1" aria-label="Next layer">'+icon('right')+'</button>',
     (sourceKind==='demo'?'<label class="mono"> N <select aria-label="Tree nodes" id="count">'+many(13,i=>'<option '+(nodes===i+4?'selected':'')+'>'+(i+4)+'</option>').join('')+'</select></label>':'')+
       '<span class="mono"> '+(!n?'No tree reported':!simulation()?'Reported topology · N = '+n:n>8?'DFS · N > 8 illustrative':'Heavy-child-last DFS · ≤ 2 snapshots')+' </span>',
-    ['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join('')
+    ds()?'<span class="mono">Architecture budget · 475.24 GiB</span>':['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join('')
   ]
   html('#choices',set[view]);if(view===1)drillChoices();else html('#microbar','')
-  all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===view);b.disabled=!qwen()&&i<2})
+  all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===view);b.disabled=!rich3d()&&i<2})
   all('[data-filter]').forEach(b=>{
     b.setAttribute('aria-pressed',switches[b.dataset.filter])
     b.hidden=b.dataset.filter!=='labels'&&view!==0
@@ -6572,8 +6911,13 @@ function frameTargets(snap){
   const desk=!film&&innerWidth>940,cine=document.body.classList.contains('cinema'),gap=12
   const dock=desk?$('footer').offsetHeight+gap:0
   insetTo.r=desk&&!cine?$('aside').offsetWidth+gap*2:0
-  // Attention beams lift the stage controls only inside an open QSA Layer X-Ray; Backbone never jumps on hover/select.
-  const beaming=view===1&&!micro&&document.body.classList.contains('beaming'),beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:0
+  // Attention beams lift the stage controls; in an open Layer X-Ray the frame lifts with them so the layer never slides
+  // under its own controls. Backbone framing never moves for beams: the camera stays put however the cursor sweeps the stack.
+  const beaming=view===1&&!micro&&document.body.classList.contains('beaming')
+  // DeepSeek's Engram banks stand in front of its stack, so its Backbone always keeps the 130 px beam band clear. The band is
+  // a constant: no hover and no layer choice ever moves the Backbone frame.
+  const band=view===0&&!film&&ds()&&rich3d()
+  const beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:band?130:0
   insetTo.b=desk?(cine?gap:dock+gap+beamH):0
   // On a short screen the lifted beams leave no room beside the heading, so the layer is framed below it instead.
   const head=$('#heading'),below=desk&&!cine&&beaming&&innerHeight<860&&head?.offsetWidth?head.getBoundingClientRect().bottom+6:0
@@ -6635,7 +6979,7 @@ function drawText(){
   if(switches.labels){
     for(const {p,s,c,dx,dy,role} of labels){
       const [x,y]=project(p),color=cssColor(c),u=film?w*.0125:w<600?9:role==="part"?13:12
-      const half=s.length*u*.308+(role?u:2),hh=u*(role==="share"?.63:role==="part"?.67:role?1.05:.78)
+      const half=Math.max(...s.split('\n').map(t=>t.length))*u*.308+(role?u:2),hh=u*(role==="share"?.63:role==="part"?.67:role==="bank"?1.8:role?1.05:.78)
       const margin=['input','output'].includes(role)?Math.max(52,half+14):half+10
       const a=cap(x+dx*scale,margin,x1-margin),raw=y-dy*scale-(w<600&&dy?Math.sign(dy)*10:0)
       const b=film?cap(raw,h*.28,h*.86):cap(raw,y0,y1-(w<600?94:125))
@@ -6697,8 +7041,39 @@ function clearTip(){
   redraw=true
 }
 
+// DeepSeek-V4.1-Flash headings. Every count comes from the loaded topology; legends name the semantic colours.
+function deepHeading(l,cmp,sharp){
+  const {En,kv,engram,K,routed}=arch(),k=source.layers[l],K6=K
+  const t=['DeepSeek-V4.1-Flash',DEEP_NAMES[k]??k,'Speculative decoding','Memory budget'][view]
+  const unit=k.startsWith('KVS')?'KV source · indexer 512':k==='IDX'?'Indexer 512 · shared KV':k==='ENG'?'Engram · window 128':'Window 128 · shared KV'
+  const s=[cmp?'A “'+tokenLabel(selected())+'”   /   B “'+tokenLabel(compare.b)+'”   /   '+(sharp?'Sharpest divergence L'+pad(sharp.l+1)+' · '+sharp.shared.length+' of '+K6+' shared':'No overlapping layers'):
+      (source.model.match(/(\d{4})$/)?.[1]??'Flash')+'   /   '+source.layers.length+' layers   /   '+En+' '+routed+' experts   /   '+kv.length+' KV sources   /   '+engram.length+' Engram banks',
+    'L'+pad(l+1)+'  /  '+unit+'  /  '+(route().length?K6+' of '+En+' experts':'route unavailable'),
+    selected().parents?'Reported tree · N = '+selected().parents.length:'Tree unavailable',
+    '286.4 GiB GPU   /   188.8 GiB host RAM   /   '+kv.length+' KV sources · 1M context'][view]
+  return {t,s}
+}
+function deepLegend(k){
+  return [compare?[[G,'Token A'],[A,'Token B'],[W,'Shared expert']]:[[W,'Window layer'],[A,'KV source · indexer'],[G,'Routes · Engram']],
+    [[W,'Residual'],[G,'Routed'],[A,attnLayer(indexLayer())?'Shared KV':'KV link']],[[G,'Accepted'],[R,'Pruned']],[[W,'Host RAM'],[G,'GPU'],[A,'Shared KV']]][view]
+}
+function deepZoom(q,s,id){
+  const {Hn,Mn,En,K,routed}=arch(),k=source.layers[layer],kvs=k.startsWith('KVS'),eng=arch().engram.includes(layer)
+  const sub=!micro?(kvs?'KV source · indexer 512 · '+(layer<arch().boundary?'2×':'1×')+' KV':k==='IDX'?'Sparse indexer · 512 of shared KV':eng?'Engram · window 128 · 4 streams':'Window 128 · 4 HC streams')+'  /  '+(route().length?K+' routed + 1 shared':'Route unavailable'):
+    micro==='expert'?(rank===SH()?'Shared':routed)+'  /  '+Hn+' → '+Mn+' → '+Hn:
+    micro==='router'?s.logits?En+' logits   →   sqrtsoftplus   →   Top '+K+'   →   Normalize × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
+    q?(s.attn?realGPU()?'Real attention beams':'Attention beams':'Indexer budget')+'   /   512 groups   /   shared KV':'128-token window   /   shared KV   /   schematic'
+  const prov=!micro?q?provenance(!!s.pages,'groups'):'Architecture':micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'logits'):q?provenance(!!s.pages,'groups'):'Architecture'
+  if(view!==1)return
+  txt('h1',micro?micro==='expert'?'SwiGLU expert':micro==='router'?'Expert selection':q?'Sparse indexer':'Sliding window':DEEP_NAMES[k]??k)
+  html('#subtitle',ruled(sub)+'<i class="sep"><span class="sr"> / </span></i>'+provBadge(micro==='router'&&!s.logits?'Schematic profile':prov))
+  const lg=micro==='expert'?['Positive','Negative']:micro==='router'?['Recorded weights','Top '+K+' profile']:!micro?['Routed',q?'KV + shared':'Shared']:q?['Readout','Selected KV']:['Window','Shared KV']
+  html('#legend',compare&&!micro?'<span><i class="green"></i>Token A</span><span><i class="pink"></i>Token B</span><span><i></i>Shared expert</span>':'<span><i class="green"></i>'+lg[0]+'</span><span><i class="pink"></i>'+lg[1]+'</span>')
+  if(micro==='expert'&&$('#rank')&&!$('#rank').matches(':focus'))Array.from($('#rank').options).forEach((el,i)=>{el.textContent=expName(i)})
+}
+
 function rebuild(){
-  if(scopeState){inspector();drawScope();changed=false;return}
+  if(scopeState){inspector();drawScope();specEmpty();changed=false;return}
   fieldPoints=[]
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1
@@ -6714,7 +7089,11 @@ function rebuild(){
     const match=picks.find(m=>hoverHit.node!==undefined?m.userData.node===hoverHit.node:m.userData.rank!==undefined?m.userData.rank===hoverHit.rank:m.userData.title===hoverHit.title)
     if(match){hoverHit={...match.userData,p:hoverHit.p};if(hoverHit.rank!==undefined)hoverExpert=hoverHit.id??-1}
   }
-  heading();inspector();const se=$('#specEmpty');if(se){const show=view===2&&!activeTree().parents&&!scopeState&&!film;se.hidden=!show;if(show)se.style.left=Math.round((stageSize.w-inset.r)/2)+'px'};changed=false;redraw=true
+  heading();inspector();specEmpty()
+  // The frame insets depend on view, microscope and model; reframe only when one of them changes, never on hover.
+  const fk=view+'|'+!!micro+'|'+ds()
+  if(fk!==frameKey){frameKey=fk;frameTargets()}
+  changed=false;redraw=true
 }
 function paint(t){
   if(changed)rebuild()
@@ -6756,7 +7135,7 @@ function grow(target){
   aim();options();dirty()
 }
 function changeView(i){
-  if(!qwen()&&i<2)return
+  if(!rich3d()&&i<2)return
   dismissScope();const old=view
   view=i;pose=0;if(i!==1||micro)chosen=-1
   if(i>=2||old>=2){micro=null;depth=i===1?1:0}
@@ -6769,7 +7148,7 @@ function setLayer(l,open=false){
   if(open)changeView(1)
 }
 function dive(kind,i=0){
-  if(!qwen())return
+  if(!rich3d())return
   dismissScope();clearTip();view=1;micro=kind;rank=i
   if(kind==='expert')chosen=route()[i]??-1
   else chosen=-1
@@ -6795,15 +7174,16 @@ function cueFor(h){
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
   if(h.node!==undefined)return view===0?'Click to open the spec tree':'Click to inspect this branch'
   if(view===1&&!micro){
-    if(h.kind==='expert')return 'Click to inspect 512 SwiGLU neurons'
-    if(h.kind==='router')return 'Click to see all 256 router scores'
-    if(h.kind==='state')return isSparse()?'Click to open sparse attention':'Click to open the recurrent state'
+    if(h.kind==='expert')return 'Click to inspect '+arch().Mn+' SwiGLU neurons'
+    if(h.kind==='router')return 'Click to see all '+arch().En+' router scores'
+    if(h.kind==='state')return ds()?isSparse()?'Click to open the sparse indexer':'Click to open the sliding window':isSparse()?'Click to open sparse attention':'Click to open the recurrent state'
   }
+  if(h.engram!==undefined||t==='Engram lookup')return 'Click to open the Engram microscope'
   if(micro&&h.id!==undefined)return 'Click to inspect E'+pad(h.id,3)
-  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===8?'shared':route()[rank];return tileFor(m,o)?'Click to open the real FP8 weight tile':'Click to open the weight matrix'}
-  if(t==='Input vector')return 'Click to read the 2,048 inputs'
-  if(t==='SiLU(gate) ⊙ up')return 'Click to read 512 channels'
-  if(t==='Stream mixer')return 'Click to read the mixer'
+  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'Click to open the weight matrix'}
+  if(t==='Input vector')return 'Click to read the '+arch().Hn+' inputs'
+  if(t==='SiLU(gate) ⊙ up')return 'Click to read '+arch().Mn+' channels'
+  if(t==='Stream mixer'||t==='HC write'||/^HC stream/.test(t))return ds()?'Click to read the Sinkhorn mixer':'Click to read the mixer'
   if(/Cert-LM|Output token/.test(t))return 'Click to read the residual'
   if(/Recurrent state|Decay|Write gate|Readout/.test(t))return 'Click to open the state microscope'
   if(/Indexer|Selected KV|Context groups/.test(t))return 'Click to read the selected groups'
@@ -6897,11 +7277,12 @@ function inputs(){
     if(now<lockUntil||transition){wheel=0;return}
     const dy=e.deltaY*(e.deltaMode?22:1)
     if(!dy)return
+    // Pinch stays pure continuous magnification.
     if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
     const h=rayHit(e)
     const canEnter=dy<0&&h&&(view===0||view===1)
     const canExit=dy>0&&view===1
-    // Always zoom closer/farther physically first before crossing a granularity boundary.
+    // Always zoom closer or farther first; only an extra push past the zoom limit crosses a granularity boundary.
     if(canEnter&&destZoom>=1.58){
       magnifyAround(Math.exp(-dy*.0012),e.clientX,e.clientY)
       wheel=dt>180||wheel>0?dy:wheel+dy
@@ -6934,11 +7315,11 @@ function inputs(){
     if(d.track!==undefined)setLayer(+d.track)
     if(d.seq!==undefined){
       const i=rows.findIndex(r=>r.seq===+d.seq)
-      if(i>=0){if(e.shiftKey&&qwen())compareWith(rows[i]);else{seek(i);if(compare&&scopeState?.type==='compare')renderSample()}}
+      if(i>=0){if(e.shiftKey&&rich3d())compareWith(rows[i]);else{seek(i);if(compare&&scopeState?.type==='compare')renderSample()}}
     }
     if(d.id!==undefined){
       const j=route().indexOf(+d.id);chosen=+d.id;dirty()
-      if(qwen()&&b.classList.contains('weight')&&j>=0)dive('expert',j)
+      if(rich3d()&&b.classList.contains('weight')&&j>=0)dive('expert',j)
       else inspectPoint('routes',+d.id)
     }
     if(d.pose!==undefined){clearTip();pose=+d.pose;aim();options();dirty()}
@@ -6955,11 +7336,17 @@ function inputs(){
   click('lensOpen',()=>inspectPoint('lens',indexLayer()))
   click('bioOpen',()=>{const e=focusId();openBio(indexLayer(),e>=0?e:route()[0])})
   beamControls();tourControls()
+  // One click from the empty Spec Tree into a recording with real trees, staying on Spec Tree so the tree blooms at once.
   all('[data-spec-preset]').forEach(b=>b.onclick=async()=>{await window.__loadPreset(b.dataset.specPreset,true);changeView(2)})
   click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));clearTip();frameTargets(false)});click('reset',reset)
   click('toggle',()=>all('.metric').forEach(el=>el.hidden=!el.hidden))
-  click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));$('#connection').showModal();$('#connection').focus()})
-  click('receipts',()=>{txt('#provenance',[source.model,source.rev,source.hardware,source.scope].filter(Boolean).join(' · '));$('#ledger').showModal();$('#ledger').focus()})
+  click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));window.syncModels?.();$('#connection').showModal();$('#connection').focus()})
+  click('receipts',()=>{
+    txt('#provenance',[source.model,source.rev,source.hardware,source.scope].filter(Boolean).join(' · '))
+    // The DeepSeek capture's receipt leads whenever DeepSeek is loaded; it is never filed under the Qwen4 engine.
+    const dr=$('#dsReceipt'),first=$('#ledger section');if(ds()&&dr&&first!==dr)first.before(dr);else if(!ds()&&dr&&first===dr)dr.nextElementSibling.after(dr)
+    $('#ledger').showModal();$('#ledger').focus()
+  })
   click('help',()=>{$('#keys').showModal();$('#keys').focus()})
   $('#connection').onclose=()=>$('#source').focus()
   $('#connect').onsubmit=e=>{e.preventDefault();$('#connection').close();try{connect($('#address').value)}catch{toast('Enter an HTTP server origin')}}
@@ -6969,7 +7356,9 @@ function inputs(){
     batch100:{url:'./traces/batch100.json',label:'Batch 100 · 6,465 tok/s',start:50,view:0},
     pelican:{url:'./traces/pelican.json',label:'Pelican SVG · 308 tok/s',start:12,view:0},
     append511k:{url:'./traces/append511k.json',label:'511K Warm Append · 284 ms',start:10,view:0},
-    nvme:{sim:true,label:'3-Tier NVMe · Simulated',view:3,tiers:true}
+    nvme:{sim:true,label:'3-Tier NVMe · Simulated',view:3,tiers:true},
+    // Model #2 · DeepSeek-V4.1-Flash-1214 (Prism v1.2). It opens on a spotlight step so tiles and every channel are present.
+    deepseek:{url:'./traces/deepseek_v41.json',label:'DeepSeek-V4.1-Flash · 1214',view:0,spot:true}
   }
   const traceCache=new Map()
   let loadGen=0
@@ -7004,7 +7393,7 @@ function inputs(){
       }
       if(gen!==loadGen)return
       activePreset=key;presetLabel=p.label+(data.originTruth==='SIMULATED LIVE'&&!/Simulated/.test(p.label)?' · Simulated':'');syncPresets()
-      loadTrace._start=p.start;loadTrace._view=p.view;loadTrace._quiet=quiet
+      loadTrace._start=p.spot?data.spotlightSteps?.find(k=>Object.values(data.steps[k]?.slices??{}).some(s=>s.tiles))??data.spotlightSteps?.[0]??0:p.start;loadTrace._view=p.view;loadTrace._quiet=quiet
       loadTrace(data)
     }catch(e){
       if(gen!==loadGen)return
@@ -7014,6 +7403,21 @@ function inputs(){
     }
   }
   for(const b of all('#presets .preset'))b.hidden=!PRESETS[b.dataset.preset]?.sim&&!traceSlots.includes(b.dataset.preset)
+  // Model switch: one click from the source pill loads that model's full microscope; the list below shows that model's recordings.
+  $('#models').hidden=!traceSlots.includes('deepseek')
+  $('#dsReceipt').hidden=!traceSlots.includes('deepseek')
+  window.syncModels=()=>{
+    const deep=ds()&&traceSlots.includes('deepseek')
+    all('#models .model').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.model==='deepseek')===deep))
+    for(const g of all('#presets [data-group]'))g.hidden=(g.dataset.group==='deepseek')!==deep
+  }
+  window.syncModels()
+  $('#models').onclick=e=>{
+    const b=e.target.closest('[data-model]');if(!b)return
+    $('#connection').close()
+    const want=b.dataset.model==='deepseek'
+    if(want!==ds())loadPreset(want?'deepseek':traceSlots.includes('microscope')?'microscope':'pelican')
+  }
   window.__loadPreset=loadPreset
   for(const b of all('#presets .preset'))b.onclick=()=>{$('#connection').close();loadPreset(b.dataset.preset)}
   $('#scrub').oninput=e=>{
@@ -7040,10 +7444,10 @@ function inputs(){
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()
     if('1234'.includes(k)&&k.length===1)changeView(+k-1)
-    else if(k==='t'&&qwen())traceToken()
-    else if(k==='c'&&qwen()&&!film)toggleCompare()
+    else if(k==='t'&&rich3d())traceToken()
+    else if(k==='c'&&rich3d()&&!film)toggleCompare()
     else if(k==='g'&&!film)tour?endTour():startTour()
-    else if(k==='l'&&qwen()&&selected()?.logitLens)scopeState?.type==='lens'?dismissScope():inspectPoint('lens',indexLayer())
+    else if(k==='l'&&rich3d()&&selected()?.logitLens)scopeState?.type==='lens'?dismissScope():inspectPoint('lens',indexLayer())
     else if(k===' ')play()
     else if(k==='arrowleft'||k==='arrowright'){if(tour&&!scopeState){k==='arrowright'?$('#tourNext').click():tour.i>0&&goStop(tour.i-1)}else moveBy(k==='arrowleft'?-1:1)}
     else if(k==='r')reset()
@@ -7056,6 +7460,25 @@ function inputs(){
   }
 }
 
+
+// Spec Tree with no reported tree (greedy K=1, or a model whose drafter exported none): say so plainly and offer the
+// recordings that carry real trees, instead of an empty stage.
+var specCopy='',frameKey=''
+function specEmpty(){
+  const se=$('#specEmpty');if(!se)return
+  const show=view===2&&!activeTree().parents&&!scopeState&&!film
+  se.hidden=!show;if(!show)return
+  se.style.left=Math.round((stageSize.w-inset.r)/2)+'px'
+  const deep=ds(),key=deep+'|'+traceSlots.join()
+  if(key===specCopy)return
+  specCopy=key
+  txt('#specKicker',deep?'No draft tree in this recording':'No draft model in this run')
+  txt('#specTitle',deep?'One token per round':'This capture ran greedy (K=1)')
+  txt('#specBody',deep?'This DeepSeek-V4.1-Flash recording reports no speculative tree, so every round commits one token. The Qwen4 M-007 Blackwell runs carry real 12-node speculative trees with 0 B draft KV.':'Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.')
+  let any=false
+  for(const b of all('#specEmpty [data-spec-preset]')){b.hidden=!traceSlots.includes(b.dataset.specPreset);any||=!b.hidden}
+  se.querySelector('.spec-acts').hidden=!any
+}
 
 // Stream time and the explanatory pass through a single row are independent.
 // Keep the pinned record (and its residency snapshot) even after live ring eviction.
@@ -7070,11 +7493,11 @@ function traceToken(){
   if(flight){leaveFlight();pause();return}
   const r=selected()
   flight={r,snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
-  if(view>1&&qwen())changeView(0)
+  if(view>1&&rich3d())changeView(0)
   document.body.classList.add('travel')
   $('#flight').hidden=false
   html('#pinToken',rich(showText(r.text??'#'+r.token)))
-  html('#tracks',source.layers.map((k,i)=>'<button data-track="'+i+'" aria-label="Layer '+(i+1)+'" title="'+esc(layerName(i,true))+'" style="--hue:'+(r.routes[i]?k==='QSA'?'var(--pink)':'var(--green)':'#544f49')+'"></button>').join(''))
+  html('#tracks',source.layers.map((k,i)=>'<button data-track="'+i+'" aria-label="Layer '+(i+1)+'" title="'+esc(layerName(i,true))+'" style="--hue:'+(r.routes[i]?attnLayer(i)?'var(--pink)':'var(--green)':'#544f49')+'"></button>').join(''))
   markLayer(Math.floor(flight.progress))
   pause(reduced);dirty()
 }
@@ -7098,7 +7521,7 @@ function routeTime(dt){
 }
 function travelHUD(){
   const n=source.layers.length,slider=$('#scrub')
-  $('#follow').hidden=!qwen()
+  $('#follow').hidden=!rich3d()
   txt('#follow',flight?'Exit trace':'Trace token')
   $('#follow').setAttribute('aria-pressed',!!flight)
   txt('#tokenMode',flight?'Tracing token':'Selected token')
@@ -7237,7 +7660,7 @@ function dense(s){
   let d=denseCache.get(s)
   if(d)return d
   d={...s}
-  for(const k of ['logits','surface','surface32','pages','inputVec','mixer'])if(s[k]!==undefined)d[k]=decodeQ8(s[k])
+  for(const k of ['logits','surface','surface32','pages','inputVec','mixer','hcPre','hcPost'])if(s[k]!==undefined)d[k]=decodeQ8(s[k])
   if(s.channels)d.channels=Object.fromEntries(Object.entries(s.channels).map(([k,v])=>[k,decodeQ8(v)]))
   if(s.tiles)d.tiles=s.tiles.map(t=>({...t,data:decodeQ8(t.data)}))
   denseCache.set(s,d)
@@ -7271,6 +7694,7 @@ function statePlane(){
     Object.assign(a,{key,prior,decay,beta,error,values})
   }
   if(observed){let m=1e-6;for(const v of observed)m=Math.max(m,Math.abs(v));a.scale=1.8/m}else a.scale=1
+  // One 32 × 32 sheet for every step: the exact 4 × 4 block mean of a 128 × 128 state, so playback never strobes in density.
   if(a.n===32){a.grid32=a.values;a.scale32=a.scale}
   else{
     const g=new Float32Array(1024);let m=1e-6
@@ -7321,7 +7745,7 @@ function nearestPoint(x,y){
 
 // The microscope preserves source coordinates. Unknown samples stay empty.
 let scopeState=null,scopeStack=[],field=null,heatBounds,draggingMap=false
-const oneBased=t=>['journey','compare','lens','bio'].includes(t)
+const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||t==='mixer'&&ds()
 const axis=(label,n,id)=>{
   const start=oneBased(scopeState.type)?1:0
   return '<label>'+label+'<input type="number" min="'+start+'" max="'+(n-1+start)+'" id="'+id+'"></label>'
@@ -7337,7 +7761,7 @@ function scopeBack(){
 }
 function alignScope(){
   if(['lens','compare'].includes(scopeState.type)){if(scopeState.type==='compare'&&scopeState.i!==layer)ribbonGlide={from:scopeState.i,t:performance.now()};scopeState.i=layer;return}
-  if(['surface','pages'].includes(scopeState.type)){
+  if(['surface','pages'].includes(scopeState.type)&&!ds()){
     const type=isSparse()?'pages':'surface'
     if(type!==scopeState.type){scopeState.type=type;scopeState.i=0;scopeState.mag=1}
   }
@@ -7359,12 +7783,16 @@ function openHit(h){
   const t=h.title
   const matrix={'Gate projection':'gate','Up projection':'up','Down projection':'down','Input vector':'input'}
   if(matrix[t])return inspectPoint(matrix[t],-1)
+  if(h.engram!==undefined)return openEngram(h.engram)
+  if(t==='Engram lookup')return openEngram(layer)
   if(t==='Stream mixer')return inspectPoint('mixer',h.slot??0)
+  if(t==='HC write'||/^HC stream/.test(t))return inspectPoint('mixer',(h.slot??0)*5)
+  if(view===3&&ds())return inspectPoint('part',0,h)
   if(view===3)return inspectPoint(tiers?'residency':'receipt',tiers?Math.max(0,focusId()):h.tier??0,h)
   if(t==='Router'||t==='Router share')return inspectPoint('routes',Math.max(0,route()[rank]??0))
   if(t==='Recurrent state'||/Decay|Write gate|Readout/.test(t)){const n=statePlane().n;return inspectPoint('surface',n/2*n+n/2,h)}
   if(t==='SiLU(gate) ⊙ up')return inspectPoint('channels',0)
-  if(/Indexer|Selected KV|Context groups/.test(t))return inspectPoint('pages',0,h)
+  if(/Indexer|Selected KV|Context groups|^Sparse indexer$|^KV source$/.test(t))return inspectPoint('pages',0,h)
   if(/Draft model/.test(t)&&activeTree().parents)return inspectPoint('tree',0)
   if(/Cert-LM|Output token/.test(t))return inspectPoint('residual',0,h)
   inspectPoint('part',0,h)
@@ -7383,6 +7811,8 @@ function dataField(){
   if(type==='compare')return compareField()
   if(type==='bio')return bioField()
   if(type==='lens')return lensField()
+  if(type==='engram')return engramField()
+  if(type==='mixer'&&ds())return mixerField()
   if(type==='routes'&&s.logits)return {...logitField(),current}
   if(type==='journey'){
     const N=source.layers.length
@@ -7399,15 +7829,16 @@ function dataField(){
   }
   if(type==='channels'){
     const a=channels()
-    return {...result('SwiGLU channels','The gate controls how much of the up projection reaches the output. Each signed product feeds one column of the down projection.',32,16,i=>a.values[i],a.measured?status:'Worked example',['Channel']),...a}
+    const {M}=arch(),cw=M===512?32:48
+    return {...result('SwiGLU channels','The gate controls how much of the up projection reaches the output. Each signed product feeds one column of the down projection.',cw,Math.ceil(M/cw),i=>a.values[i],a.measured?status:'Worked example',['Channel']),...a,count:M}
   }
   if(type==='residual')return result(activePreset&&sourceKind==='file'?'Final residual':'Residual samples','Each bar is one reported sample of the token representation. These 64 values cannot reconstruct the intermediate layers.',8,8,i=>r.vector?.[i],r.vector?status:'Unreported',['Bin'])
   if(type==='pages')return result('Sparse attention','The indexer selects groups before the attention read. Slot numbers refer to the selection budget. Recovering the original context positions requires group IDs.',32,16,i=>s.pages?.[i],s.pages?status:'Budget only',['Slot'])
   if(type==='mixer')return result('Stream mixer','One coefficient tells the mixer how strongly an input stream contributes to an output stream.',4,4,i=>s.mixer?.[i],s.mixer?status:'Shape only',['From','To'])
   if(type==='residency'||type==='routes'){
     const ids=route(),w=r.weights?.[layer],tier=stateOf(r)?.tiers
-    const side=Math.ceil(Math.sqrt(source.experts))
-    return {...result(type==='routes'?'Routing map':'Expert residency',type==='routes'?'The router chooses experts for this token. Each share scales an expert’s output before the outputs merge.':'The same expert can live on disk, in host memory or on the GPU. A snapshot tells you where its weights were stored.',side,side,i=>{
+    const {cols:side,rows:tall}=arch()
+    return {...result(type==='routes'?'Routing map':'Expert residency',type==='routes'?'The router chooses experts for this token. Each share scales an expert’s output before the outputs merge.':'The same expert can live on disk, in host memory or on the GPU. A snapshot tells you where its weights were stored.',side,tall,i=>{
       if(i>=source.experts)return
       const j=ids.indexOf(i)
       return type==='routes'?j>=0?w?.[j]??1:ids.length?0:undefined:({N:.15,R:-.72,G:1})[tier?.[layer*source.experts+i]]
@@ -7418,22 +7849,23 @@ function dataField(){
     return {...result('Verification tree','The target checks a proposed continuation. A child can survive only if its parent survives. Each branch here follows a reported parent link.',t.parents?.length??1,1,i=>({root:.3,accepted:1,pruned:-1})[t.verdicts?.[i]],t.parents?status:'Unreported',['Node']),tree:t}
   }
   if(type==='receipt')return result('GPU state reuse','The GPU builds the initial prompt state once. A later turn reuses that state and processes only its new tokens. The times come from two different turns.',3,1,i=>[128.614,undefined,.09620][i],'M23 · Separate receipt',['Stage'])
-  if(type==='input'&&s.inputVec)return result('Router input','The real pre-MoE hidden vector x that enters this layer’s router and experts. Every gate, up and router row takes a dot product with these 2,048 values.',64,32,i=>s.inputVec[i],status,['Channel'])
-  const dims={gate:[512,2048],up:[512,2048],down:[2048,512],input:[1,2048],router:[source.experts,2048]}[type]
+  const {H,M,E,Hn}=arch()
+  if(type==='input'&&s.inputVec)return result('Router input','The real pre-MoE hidden vector x that enters this layer’s router and experts. Every gate, up and router row takes a dot product with these '+Hn+' values.',H===2048?64:80,H===2048?32:Math.ceil(H/80),i=>s.inputVec[i],status,['Channel'])
+  const dims={gate:[M,H],up:[M,H],down:[H,M],input:[1,H],router:[E,H]}[type]
   if(dims){
-    const owner=rank===8?'shared':route()[rank],ffn=['gate','up','down'].includes(type)
+    const owner=rank===SH()?'shared':route()[rank],ffn=['gate','up','down'].includes(type)
     const tile=type!=='input'&&tileFor(type,type==='router'?undefined:owner,s)
     if(tile)return tileField(type,tile)
     const found=new Map()
     for(const t of s.taps??[])if(t.matrix===type&&(!ffn||t.expert===owner))found.set(t.row*dims[1]+t.col,t.value)
-    const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all 2,048 input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
+    const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all '+Hn+' input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
     return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),found.size?status+' · Sparse':'Shape only'),found,ffn}
   }
   // Structural views avoid borrowing an unrelated activation when the tensor is absent.
   const t=meta.title??'Layer',q=isSparse()
   const n=/Query/.test(t)?16:/Key|Value projection/.test(t)&&q?2:/Value projection|Gates/.test(t)?32:/Key/.test(t)?16:/stream|merge/i.test(t)?4:1
-  const size=/Embedding|token|Residual|Output projection|merge/i.test(t)?2048:n>1?q?256:128:1
-  return result(t,meta.desc??'',size===2048?64:size,size===2048?32*n:n,()=>undefined,'Architecture',['Row','Col'])
+  const size=/Embedding|token|Residual|Output projection|merge/i.test(t)?H:n>1?q?256:128:1
+  return result(t,meta.desc??'',size===H?64:size,size===H?Math.ceil(H/64)*n:n,()=>undefined,'Architecture',['Row','Col'])
 }
 function canvas2d(el){
   const w=el.clientWidth,h=el.clientHeight,s=stageSize.ratio
@@ -7475,7 +7907,7 @@ function renderSample(){
   const offset=oneBased(kind)?1:0
   setIndex('#sample',i+offset);setIndex('#rowIndex',row+(f.tile?0:offset));setIndex('#columnIndex',col+(f.tile?0:offset))
   if($('#magnify'))txt('#magnify',ss.mag+'×')
-  const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?'256 experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · FP8 tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
+  const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
   txt('#context',(kind==='receipt'?'TTFT':kind==='tree'||kind==='residual'?stepTitle():f.current)+'  /  '+detail)
   txt('#quantity',f.name)
   let value=signed(v),lines=[],links=[]
@@ -7508,13 +7940,33 @@ function renderSample(){
     if(selected().layerNorms)lines.push('Residual norm  '+fmt(selected().layerNorms[i],1)+'  after L'+pad(i+1))
     if(k>=0)lines.push('Final answer '+showText(f.final)+' locks in at L'+pad(k+1))
     add('open3d','Open L'+pad(i+1)+' in 3D')
+  }else if(kind==='engram'){
+    const e=f.e,gm=e?.ngrams?.[i],hi=e?e.heads.indexOf(Math.max(...e.heads)):-1
+    txt('#context',f.current+'  /  '+(gm?gm.n+'-gram':'No lookup'))
+    value=e?'Gate '+e.gate.toFixed(3):'Unreported'
+    if(e){
+      lines=['Norm '+e.norm.toFixed(3)+'  ·  '+e.ngrams.length+' n-grams  ·  8 heads']
+      if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+' of 384M  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
+      lines.push('Strongest head H'+(hi+1)+'  '+e.heads[hi].toFixed(3))
+    }else lines=['This layer has no Engram bank.']
+    for(const l of arch().engram)if(l!==layer)add('engram'+l,'Engram L'+pad(l+1))
+    add('layer3d','L'+pad(layer+1)+' in 3D')
+  }else if(kind==='mixer'&&f.custom){
+    const r0=Math.floor(i/4),c0=i%4,m=f.m
+    txt('#context',f.current+'  /  Stream '+(r0+1)+' into '+(c0+1))
+    value=m?'H['+(r0+1)+', '+(c0+1)+']  '+m[i].toFixed(4):'Unreported'
+    if(m)lines=['Row '+(r0+1)+' sum  '+f.rowSum(r0).toFixed(4)+'  ·  column '+(c0+1)+' sum  '+f.colSum(c0).toFixed(4),
+      'Pre-read S'+(r0+1)+'  '+(f.pre?f.pre[r0].toFixed(3):'—')+'  ·  post-write S'+(c0+1)+'  '+(f.post?f.post[c0].toFixed(3):'—'),
+      'Largest |column − 1|  '+f.colWorst.toExponential(1)+'  ·  |row − 1|  '+f.rowWorst.toFixed(3)]
+    add('layer3d','L'+pad(layer+1)+' in 3D')
   }else if(kind==='routes'&&f.v){
-    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order
+    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch()
     value='E'+pad(i,3)+' · logit '+f.v[i].toFixed(3)
-    lines=['Rank '+(k+1)+' / 256  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
-      'Softmax of all 256  '+percent(f.soft(i))+'  ·  top 8 hold '+percent(f.mass[7]),
-      'Cutoff  #8 '+f.v[o[7]].toFixed(3)+'  #9 '+f.v[o[8]].toFixed(3)+'  gap '+gapText(f.cut)]
-    if(j<0)lines.push(f.v[o[7]]-f.v[i]<f.cut.step/2?'Tied #8 at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[7]]-f.v[i]).toFixed(3))
+    lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
+      deep?'Affinity √softplus '+f.aff(i).toFixed(3)+'  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+'  ·  top '+K+' hold '+percent(f.mass[K-1]),
+      'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut)]
+    if(j<0)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
+    else if(deep)lines.push('Share = affinity ÷ top-'+K+' sum × 1.5')
     add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert')
     if(tileFor('router',undefined))add('router','W_router tile')
   }else if(f.tile){
@@ -7526,7 +7978,7 @@ function renderSample(){
     lines=[L((f.type==='down'?'channel h[':'input x[')+C+']',finite(Math.abs(x))?x.toFixed(6):'unreported'),
       L('× W['+R+', '+C+']',v.toFixed(6)),
       L('= contribution',finite(Math.abs(term))?term.toFixed(6):'—'),
-      'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum.toFixed(5)+'  ·  '+t.cols+' of '+(f.type==='down'?'512':'2,048')]
+      'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum.toFixed(5)+'  ·  '+t.cols+' of '+(f.type==='down'?arch().Mn:arch().Hn)]
     $('#why').textContent=f.desc+' '+(finite(Math.abs(term))?term>0?'Here the product is positive, so this term pushes '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' up.':'Here the product is negative, so this term pulls '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' down.':'')
     if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes','Router logits')}
     else add('channel','Channel '+(f.type==='down'?C:R))
@@ -7542,8 +7994,8 @@ function renderSample(){
     const prev=rows[at]===r&&at?rows[at-1]:null,prior=prev?.routes[col]
     lines=['Token '+stepTitle()+'  ·  '+r.routes.filter(Boolean).length+' layers reported']
     if(prior&&r.routes[col])lines.push(prior.filter(e=>r.routes[col].includes(e)).length+' of '+source.topK+' also routed on prior step')
-    if(qwen()&&id!=null){add('layer','Layer '+pad(col+1));add('winner','Expert '+pad(id,3));add('follow-id','Follow E'+pad(id,3))}
-    if(!flight&&qwen())add('follow','Trace token')
+    if(rich3d()&&id!=null){add('layer','Layer '+pad(col+1));add('winner','Expert '+pad(id,3));add('follow-id','Follow E'+pad(id,3))}
+    if(!flight&&rich3d())add('follow','Trace token')
   }else if(kind==='surface'){
     lines=['S['+row+', '+col+'] · '+(f.measured?'Sample':'Example')]
     if(f.block)lines[0]='S̄['+row+', '+col+'] = mean of S['+4*row+'–'+(4*row+3)+', '+4*col+'–'+(4*col+3)+']'
@@ -7559,14 +8011,14 @@ function renderSample(){
   }else if(kind==='channels'){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
     if(!f.measured)lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
-    lines.push((rank===8?'Shared gate ':'Route share ')+percent(weightOf(rank)))
+    lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':'Route share ')+percent(weightOf(rank)))
     add('gate','W_gate');add('up','W_up');add('down','W_down')
   }else if(kind==='routes'||kind==='residency'){
     const tier=({G:'GPU',R:'Host RAM',N:'NVMe'})[stateOf(r)?.tiers[layer*source.experts+i]]
     const share=r.weights?.[layer]?.[j]
     value='E'+pad(i,3)+' · '+(kind==='residency'?tier??'Unknown':j<0?route().length?'Inactive':'Unknown':share===undefined?'Selected':percent(share))
     lines=[j<0?route().length?'Outside top '+source.topK:'No route':'Slot '+(j+1)+' of '+route().length+'  ·  '+signed(share), 'Logit  '+signed(slice().logits?.[i])+'    Tier  '+(tier??'—')]
-    if(qwen()){add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert');add('router','Router weights')}
+    if(rich3d()){add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert');add('router','Router weights')}
   }else if(kind==='tree'){
     const t=f.tree,chain=[]
     if(t.parents)for(let n=i;n>=0;n=t.parents[n])chain.unshift(n)
@@ -7585,9 +8037,9 @@ function renderSample(){
   }else if(kind==='part'){
     value=ss.meta.dims??'Architecture'
     lines=[ss.meta.metric??'', 'Index '+i+' · schematic']
-    if(qwen())add('route','Token route')
-  }else if(kind==='pages')lines=['Slot '+i+' of 0–511','4 entries per group']
-  else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(qwen())add('route','Token route')}
+    if(rich3d())add('route','Token route')
+  }else if(kind==='pages')lines=['Slot '+i+' of 0–511',ds()?'Index top-k 512 of the shared KV':'4 entries per group']
+  else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(rich3d())add('route','Token route')}
   else lines=['Stream '+(row+1)+' → '+(col+1)]
   txt('#value',value)
   $('#value').style.color=f.custom?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
@@ -7630,7 +8082,7 @@ function renderGrid(){
   const dw=Math.max(1,xs*stepX-Math.min(4,xs*.2)),dh=Math.max(1,ys*stepY-Math.min(4,ys*.2))
   const mark=(x,y,v)=>{
     const a=Math.abs(v)/scale
-    g.fillStyle=v===undefined?white:v<0||journey&&source.layers[x]==='QSA'?pink:green
+    g.fillStyle=v===undefined?white:v<0||journey&&attnLayer(x)?pink:green
     g.globalAlpha=v===undefined?(x===cx||y===cy?.29:.105):.09+.91*Math.sqrt(a)
     g.fillRect(X(x)-dw/2,Y(y)-dh/2,dw,dh)
     if(found&&v!==undefined&&xs>38&&ys>23){g.globalAlpha=1;g.font='11px "IBM Plex Mono",monospace';g.fillStyle='#0a0a0a';g.textAlign='center';fitText(g,signed(v),X(x),Y(y)+3,xs-4)}
@@ -7675,7 +8127,7 @@ function renderGrid(){
   const room=width-Math.min(width*.5,g.measureText(coord).width)-18
   g.textAlign='right';g.fillStyle='#d6d1c7'
   const legend=field.tile?(g.measureText('1 cell = 1 weight · −  /  +').width*.8<=room?'1 cell = 1 weight · −  /  +':'1 cell = 1 weight'):null
-  fitText(g,journey?'GDN  /  QSA':legend?legend:found?(found.size?'Sparse samples':'Shape only'):tree?'Parent to child':max?'−  /  +':'Structure',left+width,top+height+26,room)
+  fitText(g,journey?ds()?'Window  /  KV · indexer':'GDN  /  QSA':legend?legend:found?(found.size?'Sparse samples':'Shape only'):tree?'Parent to child':max?'−  /  +':'Structure',left+width,top+height+26,room)
   // Show a signed cross-section of the selected row (all slots for vectors).
   if(field.profile){field.profile(p,pw,ph);return}
   const length=field.labels.length===1?cols*rows:cols,start=length===cols?cy*cols:0
@@ -7751,6 +8203,8 @@ function scopeControls(){
     const {type,i}=scopeState
     if(action==='sharpest'){const l=field.sharp.l;ribbonGlide={from:i,t:performance.now()};scopeState.i=l;setLayer(l)}
     else if(action==='open3d'){const l=i;dismissScope();setLayer(l,true)}
+    else if(action==='layer3d'){const l=layer;dismissScope();setLayer(l,true)}
+    else if(action.startsWith('engram'))openEngram(+action.slice(6))
     else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare.b=a;seek(k)}}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
@@ -7774,16 +8228,17 @@ function scopeControls(){
     else if(action==='expert'){const id=type==='bio'?scopeState.meta.e:i,n=route().indexOf(id);if(n>=0)dive('expert',n)}
     else if(action==='route')inspectPoint('routes',route()[0]??0,{},true)
     else if(action==='channel'){
-      const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%512:Math.floor(i/2048)
+      const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%arch().M:Math.floor(i/arch().H)
       if(scopeStack.at(-1)?.type==='channels'){scopeBack();scopeState.i=j}
       else inspectPoint('channels',j,{},true)
-    }else if(action==='router'&&type==='routes'){const t=tileFor('router',undefined);inspectPoint('router',t&&!(i>=t.row0&&i<t.row0+t.rows)?-1:i*2048+(t?t.col0:0),{},true)}
-    else inspectPoint(action,action==='down'?i:i*2048,{},true)
+    }else if(action==='router'&&type==='routes'){const t=tileFor('router',undefined);inspectPoint('router',t&&!(i>=t.row0&&i<t.row0+t.rows)?-1:i*arch().H+(t?t.col0:0),{},true)}
+    else inspectPoint(action,action==='down'?i:i*arch().H,{},true)
   }
 }
 
 // Prism v5 · insight lenses: provenance, token compare, expert biography, QSA attention beams, logit lens,
-// all-256 router logits and real FP8 weight tiles. Every number is read from the trace; absent tensors stay absent.
+// all-E router logits and real FP8/MXFP4 weight tiles. v1.2 adds DeepSeek's Engram microscope and the Sinkhorn mixer.
+// Every number is read from the trace; absent tensors stay absent.
 let compare=null,promptOn=true,bioCache=null,bioPlay=null,beamKey='',ribbonGlide=null
 const INK='#0a0a0a',IVORY='#f3f0ea',BODY='#e4e0d8',SOFT='#d6d1c7',GREEN='#9fd27a',PINK='#f2a6c8'
 
@@ -7812,7 +8267,7 @@ function cutoff(r=selected(),l=layer){
   const v=dense(r?.slices?.[l]).logits;if(!v)return null
   const raw=r.slices[l].logits,step=isQ8(raw)?Math.abs(raw.scale):0,inR=new Set(r.routes?.[l]??[])
   const order=many(v.length,i=>i).sort((a,b)=>v[b]-v[a]||(inR.has(b)-inR.has(a))||a-b)
-  const gap=v[order[7]]-v[order[8]]
+  const K=source.topK,gap=v[order[K-1]]-v[order[K]]
   return {v,order,gap,step,tied:step>0&&gap<step/2}
 }
 const gapText=c=>c.tied?'tie at Q8 (step '+c.step.toFixed(3)+')':c.gap.toFixed(3)
@@ -7838,7 +8293,7 @@ function sharpest(d){
   return best
 }
 function compareWith(row){
-  if(!row||!qwen()||!rows.length)return
+  if(!row||!rich3d()||!rows.length)return
   if(flight)leaveFlight()
   if(row===selected()){const i=rows.indexOf(row);row=rows[i>0?i-1:i+1];if(!row)return}
   compare={b:row}
@@ -7858,7 +8313,7 @@ function endCompare(){
 }
 function syncCompare(){
   const b=$('#compare')
-  if(b){b.setAttribute('aria-pressed',!!compare);b.hidden=!qwen()}
+  if(b){b.setAttribute('aria-pressed',!!compare);b.hidden=!rich3d()}
 }
 
 // ---------- Expert biography · every token one expert handled ----------
@@ -7904,8 +8359,9 @@ function bioStep(){
 // ---------- QSA attention beams over the token tape ----------
 function beamLayer(){
   if(flight||view>1||scopeState||!rows.length||film)return -1
+  // Beams follow the selected layer only: a hover sweep across the stack never pops the beam bar or moves the tape.
   const l=layer
-  return source.layers[l]==='QSA'&&selected()?.slices?.[l]?.attn?.length?l:-1
+  return attnLayer(l)&&selected()?.slices?.[l]?.attn?.length?l:-1
 }
 function tapeItems(){
   const l=beamLayer()
@@ -7929,6 +8385,7 @@ const beamWeight=(t,p)=>t?.attn.find(a=>a.pos===p)?.w
 function drawBeams(){
   const svg=$('#beams'),bar=$('#beamBar'),t=beamTargets()
   if(document.body.classList.contains('beaming')!==!!t){document.body.classList.toggle('beaming',!!t);frameTargets()}
+  // Clear unconditionally: a tape scroll can wipe beamKey just before the layer leaves QSA/IDX, which used to orphan the arches.
   if(!t){if(svg.innerHTML)svg.innerHTML='';beamKey='';bar.hidden=true;hideBeamTip();return}
   const tape=$('.tape'),foot=$('footer').getBoundingClientRect(),tb=tape.getBoundingClientRect(),narrow=innerWidth<941
   const H=narrow?66:96,base=tb.top-foot.top+2
@@ -7959,7 +8416,9 @@ function drawBeams(){
   const key=out+offN
   if(key!==beamKey){svg.innerHTML=out;beamKey=key}
   bar.hidden=false
-  html('#beamLabel','L'+pad(t.l+1)+' · Attention<span class="long"> lookback (QSA)</span>')
+  // Plain words first: what the pink arches are, then the layer kind that draws them.
+  const kind=ds()?source.layers[t.l].startsWith('KVS')?'KVS':'IDX':'QSA'
+  html('#beamLabel','L'+pad(t.l+1)+' · <span class="long">Attention </span>lookback ('+kind+')')
   // Name the strongest reads so a prompt word far off the tape (often the biggest one) is never just a dashed line.
   const top=t.attn.slice().sort((a,b)=>b.w-a.w).slice(0,3).map(a=>'<b>'+rich(showText(t.label(a.pos)??'#'+a.pos))+'</b> '+(a.w*100).toFixed(1)+'%')
   // Phones keep the strongest target and the count; the runners-up and off-tape share join on wider screens.
@@ -7973,7 +8432,7 @@ function beamTip(k,anchor){
   if(!a)return hideBeamTip()
   const tip=$('#beamTip'),foot=$('footer').getBoundingClientRect(),r=anchor.getBoundingClientRect()
   tip.innerHTML=('<strong>'+(a.w*100).toFixed(1)+'% attention '+glyph('arrow')+' '+rich(showText(t.label(a.pos)??'#'+a.pos))+'</strong><small>'+esc('L'+pad(t.l+1)+' · '+t.where(a.pos)+(a.pos===t.read?(writes()?' · the token it read':' · itself'):''))+'</small>'+
-    '<p>Sparse attention reads this exact earlier token. Gated DeltaNet layers keep only a compressed running memory, so these beams are how the model recalls something precisely.</p>')
+    '<p>'+(ds()?'The sparse indexer picked this earlier token out of the shared KV cache. Sliding-window layers see only the last 128 tokens, so these beams are how the model reaches far context.':'Sparse attention reads this exact earlier token. Gated DeltaNet layers keep only a compressed running memory, so these beams are how the model recalls something precisely.')+'</p>')
   tip.hidden=false
   // Float above the beam label so the tip never hides the arcs it explains or the Prompt toggle.
   const bar=$('#beamBar').getBoundingClientRect(),x=cap(r.left+r.width/2-foot.left,140,foot.width-140),y=Math.min(r.top,bar.top)-foot.top
@@ -8053,27 +8512,27 @@ const hitAt=(hits,x,y)=>hits?.find(h=>x>=h[0]&&x<=h[2]&&y>=h[1]&&y<=h[3])?.[4]
 // ---------- Custom fields (scope protocol: draw, hits, profile, activate) ----------
 function compareField(){
   const a=selected(),b=compare?.b??a,d=divergence(a,b),sharp=sharpest(d)
-  return {custom:true,name:'Twin-stream divergence',desc:'Each column is a layer. Green is token A’s eight experts, pink is token B’s, ivory is an expert both used. The band narrows where the routes split.',
+  return {custom:true,name:'Twin-stream divergence',desc:'Each column is a layer. Green is token A’s '+numWord(source.topK)+' experts, pink is token B’s, ivory is an expert both used. The band narrows where the routes split.',
     width:source.layers.length,height:1,count:source.layers.length,labels:['Layer'],origin:provenance(true,'routes'),current:'',a,b,d,sharp,
     get:i=>d[i]?.jaccard,draw:drawRibbon,profile:(p,w,h)=>bars(p,w,h,d.map(x=>x?.jaccard),scopeState.i,IVORY),activate:i=>{if(i!==layer)setLayer(i)}}
 }
 function drawRibbon(g,w,h,f){
   const {a,b,d,sharp}=f,n=d.length,x0=30,x1=w-6,cw=(x1-x0)/n
-  const top=58,ch=Math.max(6,Math.min(17,(h-200)/18.5)),gap=Math.max(26,ch*2.4)
-  const yA=top,yMid=top+8*ch+gap/2,yB=top+8*ch+gap,yEnd=yB+8*ch
+  const K=source.topK,top=58,ch=Math.max(6,Math.min(17*8/K,(h-200)/(2*K+2.5))),gap=Math.max(26,ch*2.4)
+  const yA=top,yMid=top+K*ch+gap/2,yB=top+K*ch+gap,yEnd=yB+K*ch
   const hits=f.hits=[]
   tokenInk(g,'A  '+tokenLabel(a),0,16,{color:GREEN,size:13,weight:500})
   const wa=g.measureText('A  '+tokenLabel(a)).width
   ink(g,'vs',wa+16,16,{color:SOFT,size:11})
   tokenInk(g,'B  '+tokenLabel(b),wa+42,16,{color:PINK,size:13,weight:500})
   const wb=g.measureText('B  '+tokenLabel(b)).width
-  if(wa+42+wb+190<w)ink(g,'40 layers  ·  8 + 8 experts',w,16,{align:'right',color:SOFT,size:11})
+  if(wa+42+wb+190<w)ink(g,n+' layers  ·  '+K+' + '+K+' experts',w,16,{align:'right',color:SOFT,size:11})
   const wmax=Math.max(1e-9,...[a,b].flatMap(r=>(r.weights??[]).flat().filter(finite)))
   for(let l=0;l<n;l++){
     const x=x0+l*cw,row=d[l]
     for(const [r,y0,c] of [[a,yA,GREEN],[b,yB,PINK]]){
       const ids=r.routes[l],other=(r===a?b:a).routes[l]
-      for(let j=0;j<8;j++){
+      for(let j=0;j<K;j++){
         const e=ids?.[j],w2=r.weights?.[l]?.[j],sh=e!==undefined&&other?.includes(e)
         g.fillStyle=e===undefined?IVORY:sh?IVORY:c
         g.globalAlpha=e===undefined?.05:sh?.94:.16+.74*Math.sqrt((w2??.5*wmax)/wmax)
@@ -8089,7 +8548,7 @@ function drawRibbon(g,w,h,f){
   for(let l=0;l<n;l++){const x=x0+(l+.5)*cw;l?g.lineTo(x,yMid-half(l)):g.moveTo(x,yMid-half(l))}
   for(let l=n-1;l>=0;l--)g.lineTo(x0+(l+.5)*cw,yMid+half(l))
   g.closePath();g.fillStyle=IVORY;g.globalAlpha=.78;g.fill();g.globalAlpha=1
-  ink(g,'A',x0-10,yA+4*ch+4,{color:GREEN,align:'right',weight:500});ink(g,'B',x0-10,yB+4*ch+4,{color:PINK,align:'right',weight:500})
+  ink(g,'A',x0-10,yA+K/2*ch+4,{color:GREEN,align:'right',weight:500});ink(g,'B',x0-10,yB+K/2*ch+4,{color:PINK,align:'right',weight:500})
   ink(g,'BOTH',x0-8,yMid+3.5,{color:IVORY,align:'right',size:8.5})
   // Routing weight delta under the streams.
   const yD=yEnd+30,hD=Math.max(24,Math.min(46,h-yD-40))
@@ -8100,7 +8559,7 @@ function drawRibbon(g,w,h,f){
   ink(g,'WEIGHT DELTA',x0,yD-6,{color:SOFT,size:10})
   for(let l=0;l<n;l+=4){
     const x=x0+(l+3.5)*cw
-    ink(g,'L'+pad(l+4),x,yD+hD+18,{align:'center',size:10,color:source.layers[l+3]==='QSA'?PINK:SOFT})
+    ink(g,'L'+pad(l+4),x,yD+hD+18,{align:'center',size:10,color:attnLayer(l+3)?PINK:SOFT})
   }
   if(sharp){
     const x=x0+(sharp.l+.5)*cw
@@ -8196,7 +8655,7 @@ function drawLens(g,w,h,f){
   for(let l=0;l<n;l++){
     const y=top+l*rh,yb=y+rh*.72,row=L?.[l],sel=l===scopeState.i,size=Math.min(12,rh*.8)
     if(sel){g.fillStyle='rgba(238,235,229,.09)';roundRect(g,-6,y,w+12,rh,6)}
-    ink(g,'L'+pad(l+1),0,yb,{size:Math.min(10.5,size),color:source.layers[l]==='QSA'?PINK:SOFT})
+    ink(g,'L'+pad(l+1),0,yb,{size:Math.min(10.5,size),color:attnLayer(l)?PINK:SOFT})
     if(row?.length){
       const [a,b2,c]=row
       tokenInk(g,a.text,c1,yb,{size,color:a.text===final?GREEN:IVORY,max:c2-c1-10,alpha:.55+.45*Math.min(1,a.p*2.5)})
@@ -8210,32 +8669,44 @@ function drawLens(g,w,h,f){
     hits.push([-6,y,w+6,y+rh,l])
   }
 }
+// Relative router belief per expert, peak 1: softmax on Qwen4; sqrtsoftplus affinity on DeepSeek, which
+// selects by affinity and never normalizes over all 384 experts.
+const softplus=x=>x>20?x:Math.log1p(Math.exp(x))
+function relBelief(v){
+  if(ds()){const a=Array.from(v,x=>Math.sqrt(softplus(x))),m=Math.max(1e-12,...a);return a.map(x=>x/m)}
+  const m=Math.max(...v);return Array.from(v,x=>Math.exp(x-m))
+}
 function logitField(){
-  const s=slice(),c=cutoff(),v=c.v,ids=route(),order=c.order,rankOf=new Map(order.map((e,k)=>[e,k]))
-  const max=v[order[0]],z=v.reduce((t,x)=>t+Math.exp(x-max),0)
-  // The profile is the cumulative softmax mass by rank: how much of the router's belief the top 8 actually hold.
-  let run=0;const mass=order.map(e=>run+=Math.exp(v[e]-max)/z)
-  return {custom:true,name:'Router logits',mass,cut:c,desc:'The router scores all 256 experts for this token. Only the eight highest scores open a switch, so the gap between #8 and #9 decides who joins.',
-    width:16,height:16,count:256,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>Math.exp(v[e]-max)/z,
-    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,8);ink(p,'CUMULATIVE SOFTMAX BY RANK',8*w/256+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
+  const s=slice(),c=cutoff(),v=c.v,ids=route(),order=c.order,rankOf=new Map(order.map((e,k)=>[e,k])),{E,K,cols,rows:gr,deep,En}=arch()
+  const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)
+  // The profile is the cumulative belief by rank: how much of the router's belief the top K actually hold.
+  let run=0;const mass=order.map(e=>run+=b[e]/z)
+  return {custom:true,name:'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts for this token. sqrtsoftplus turns each score into an affinity; only the '+numWord(K)+' highest open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.':'The router scores all 256 experts for this token. Only the eight highest scores open a switch, so the gap between #8 and #9 decides who joins.',
+    width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
+    aff:e=>Math.sqrt(softplus(v[e])),topSum:order.slice(0,K).reduce((t,e)=>t+Math.sqrt(softplus(v[e])),0),
+    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE AFFINITY BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/E+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
 }
 function drawLogits(g,w,h,f){
   const {v,order,rankOf,ids}=f,hits=f.hits=[],lo=v[order.at(-1)],hi=v[order[0]],norm=x=>(x-lo)/Math.max(1e-9,hi-lo)
-  ink(g,'L'+pad(layer+1)+' · 256 router logits',0,16,{size:13,weight:500})
-  ink(g,'Top 8 open',w,16,{align:'right',color:GREEN,size:11})
-  const S=Math.min(h-176,w*.46),cs=S/16,top=36
-  for(let e=0;e<256;e++){
-    const x=(e%16)*cs,y=top+(e>>4)*cs,sel=ids.includes(e),t=norm(v[e])
+  const {E,K,cols,rows:gr,En}=arch(),R=2*K
+  ink(g,'L'+pad(layer+1)+' · '+En+' router logits',0,16,{size:13,weight:500})
+  ink(g,'Top '+K+' open',w,16,{align:'right',color:GREEN,size:11})
+  // The grid keeps the 3D switchboard's shape: 16 × 16 on Qwen4, 16 rows × 24 columns on DeepSeek.
+  const S=Math.min(h-176,w*.46),cs=Math.min(S/gr,(w*.5)/cols),GW=cs*cols,top=36
+  for(let e=0;e<E;e++){
+    const x=(e%cols)*cs,y=top+Math.floor(e/cols)*cs,sel=ids.includes(e),t=norm(v[e])
     g.fillStyle=sel?GREEN:IVORY;g.globalAlpha=sel?.55+.45*t:.04+.5*t*t
     roundRect(g,x+1,y+1,cs-2,cs-2,2)
     if(e===scopeState.i){g.globalAlpha=1;g.strokeStyle=IVORY;g.lineWidth=1.6;g.strokeRect(x+.5,y+.5,cs-1,cs-1);g.lineWidth=1}
     hits.push([x,y,x+cs,y+cs,e])
   }
   g.globalAlpha=1
-  // Ranks 1–16 with the cutoff between #8 and #9.
-  const rx=S+28,rw=w-rx,rh=(S-18)/16,label=Math.min(64,rw*.28)
-  for(let k=0;k<16;k++){
-    const e=order[k],y=top+k*rh+(k>=8?18:0),win=k<8,t=norm(v[e])
+  // Ranks 1–2K with the cutoff between #K and #K+1.
+  // DeepSeek's rank list keeps at least 13 px a row: on a phone it runs below the small grid and the sorted curve moves down.
+  const LH=Math.max(S,gr*cs,E>256?(K+1)*13+18:0),RR=E>256?cap(Math.floor((LH-18)/13),K+1,R):R
+  const rx=GW+28,rw=w-rx,rh=((E>256?LH:S)-18)/RR,label=Math.min(64,rw*.28)
+  for(let k=0;k<RR;k++){
+    const e=order[k],y=top+k*rh+(k>=K?18:0),win=k<K,t=norm(v[e])
     ink(g,'E'+pad(e,3),rx,y+rh*.7,{size:11,color:e===scopeState.i?IVORY:win?GREEN:BODY,weight:e===scopeState.i?500:400})
     g.fillStyle=win?GREEN:IVORY;g.globalAlpha=win?.85:.34
     roundRect(g,rx+label,y+rh*.32,Math.max(2,(rw-label-58)*t),Math.max(3,rh*.36),2)
@@ -8243,31 +8714,32 @@ function drawLogits(g,w,h,f){
     ink(g,v[e].toFixed(3),w,y+rh*.7,{align:'right',size:11,color:BODY})
     hits.push([rx,y,w,y+rh,e])
   }
-  const cy=top+8*rh+9,cut=f.cut.tied?'CUTOFF · #8 AND #9 TIE AT Q8':'CUTOFF · #9 MISSED BY '+f.cut.gap.toFixed(3)
+  const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
   g.font='400 9.5px "IBM Plex Mono",monospace'
   const lw=g.measureText(cut).width
   g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
   ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
-  // All 256, sorted, square-root rank axis like the 3D view.
-  const sy=top+S+40,sh=Math.max(40,h-sy-26),X=k=>Math.sqrt(k/255)*(w-2)+1
+  // All E, sorted, square-root rank axis like the 3D view.
+  const sy=top+(E>256?LH:Math.max(S,gr*cs))+40,sh=Math.max(40,h-sy-26),X=k=>Math.sqrt(k/(E-1))*(w-2)+1,bw=E>256?1:1.2
   g.strokeStyle='rgba(243,240,234,.14)';g.beginPath();g.moveTo(0,sy+sh+.5);g.lineTo(w,sy+sh+.5);g.stroke()
-  for(let k=0;k<256;k++){
+  for(let k=0;k<E;k++){
     const e=order[k],t=norm(v[e]),x=X(k)
-    g.fillStyle=k<8?GREEN:IVORY;g.globalAlpha=e===scopeState.i?1:k<8?.9:.38
-    g.fillRect(x-.6,sy+sh*(1-t),1.2,sh*t)
+    g.fillStyle=k<K?GREEN:IVORY;g.globalAlpha=e===scopeState.i?1:k<K?.9:.38
+    g.fillRect(x-bw/2,sy+sh*(1-t),bw,sh*t)
     hits.push([x-2,sy,x+2,sy+sh,e])
   }
   g.globalAlpha=1
-  const cx=(X(7)+X(8))/2
+  const cx=(X(K-1)+X(K))/2
   g.strokeStyle=GREEN;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,sy-8);g.lineTo(cx,sy+sh+6);g.stroke();g.setLineDash([])
-  ink(g,'ALL 256 · SORTED',0,sy-10,{color:SOFT,size:10});ink(g,'RANK · √ SCALE',w,sy+sh+18,{align:'right',color:SOFT,size:10})
+  ink(g,'ALL '+En+' · SORTED',0,sy-10,{color:SOFT,size:10});ink(g,'RANK · √ SCALE',w,sy+sh+18,{align:'right',color:SOFT,size:10})
   const sel=X(rankOf.get(scopeState.i))
   g.strokeStyle=IVORY;g.beginPath();g.moveTo(sel,sy-4);g.lineTo(sel,sy+sh+4);g.stroke()
 }
 function tileField(type,t){
   const owner=type==='router'?undefined:t.expert,s=slice(),x=s.inputVec,h=type==='down'?s.channels?.[owner]:null
   const term=k=>{const r=Math.floor(k/t.cols),c=k%t.cols,col=t.col0+c,input=type==='down'?h?.[col]:x?.[col];return finite(Math.abs(input))?input*t.data[k]:undefined}
-  return {name:'W_'+type,desc:{gate:'This weight multiplies one input feature. The 2,048 products in its row add up to one gate value, which SiLU turns into a soft on/off switch.',up:'This weight multiplies one input feature. The 2,048 products in its row add up to one candidate feature that the gate then scales.',down:'This weight carries one SwiGLU channel into one coordinate of the residual update. Each output row sums 512 such terms.',router:'This weight lets one input feature vote for one expert. The 2,048 votes in a row add up to that expert’s router logit.'}[type],
+  const {Hn,Mn}=arch()
+  return {name:'W_'+type,desc:{gate:'This weight multiplies one input feature. The '+Hn+' products in its row add up to one gate value, which SiLU turns into a soft on/off switch.',up:'This weight multiplies one input feature. The '+Hn+' products in its row add up to one candidate feature that the gate then scales.',down:'This weight carries one SwiGLU channel into one coordinate of the residual update. Each output row sums '+Mn+' such terms.',router:'This weight lets one input feature vote for one expert. The '+Hn+' votes in a row add up to that expert’s router logit.'}[type],
     width:t.cols,height:t.rows,get:k=>t.data[k],origin:provenance(true,'tensor'),labels:['Row','Col'],tile:t,type,term,owner,
     current:'L'+pad(layer+1)+' · '+source.layers[layer],
     title:'W_'+type+(owner===undefined?'':' · '+(owner==='shared'?'shared':'E'+pad(owner,3)))+'  /  rows '+t.row0+'–'+(t.row0+t.rows-1)+' · cols '+t.col0+'–'+(t.col0+t.cols-1),
@@ -8277,7 +8749,7 @@ function tileField(type,t){
 }
 function tileStart(f,abs){
   // Enter at the requested cell when the tile holds it, otherwise at its strongest live term.
-  const t=f.tile,dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[source.experts,2048]}[f.type]
+  const t=f.tile,dims=dimsOf(source)[f.type]
   if(abs>=0){
     const r=Math.floor(abs/dims[1]),c=abs%dims[1]
     if(f.type==='down'){if(c>=t.col0&&c<t.col0+t.cols)return Math.floor(t.rows/2)*t.cols+c-t.col0}
@@ -8303,6 +8775,132 @@ function bars(p,w,h,vals,mark,color,cut){
   p.globalAlpha=1
   if(cut){p.fillStyle=GREEN;p.fillRect(cut*w/n-.5,0,1,h)}
   if(mark>=0){p.fillStyle=IVORY;p.fillRect((mark+.5)*w/n,0,1,h)}
+}
+
+// ---------- DeepSeek-V4.1 · Engram microscope ----------
+// Hashed 2-, 3- and 4-grams of the latest tokens fetch static rows from a 384M-row table in host RAM.
+// Eight heads read the fetched rows; one gate decides how much joins the residual. All values come from the trace.
+const ENGRAM_LINE='Static n-gram knowledge lives in host RAM so the GPU’s experts stay free for reasoning!'
+function openEngram(l){
+  if(!ds())return
+  const banks=arch().engram
+  if(!banks.includes(l))l=banks[0]
+  if(l!==layer)markLayer(l)
+  inspectPoint('engram',0,{l},!!scopeState&&scopeState.type!=='engram')
+}
+function engramField(){
+  const l=layer,e=slice().engram,n=Math.max(1,e?.ngrams?.length??0)
+  const run=rows.map(r=>r.slices?.[l]?.engram?.gate)
+  return {custom:true,name:'Engram lookup',desc:ENGRAM_LINE+' Each n-gram hashes to one row of a 384M-row table; eight heads read it and a gate decides how much joins the residual.',
+    width:n,height:1,count:n,labels:['N-gram'],origin:provenance(!!e,'engram'),current:'L'+pad(l+1)+' · '+source.layers[l],e,run,
+    get:k=>e?.ngrams?.[k]?.norm,draw:drawEngram,
+    profile:(p,w,h)=>{ink(p,'GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
+}
+function drawEngram(g,w,h,f){
+  const {e,run}=f,hits=f.hits=[],l=layer,narrow=w<440
+  ink(g,'L'+pad(l+1)+' · Engram lookup',0,16,{size:13,weight:500})
+  ink(g,e?'Gate '+e.gate.toFixed(3):'No lookup recorded',w,16,{align:'right',color:GREEN,size:11})
+  // The sentence that explains why Engram exists, set as the view's thesis.
+  g.font='400 12.5px "Instrument Sans","Helvetica Neue",Helvetica,Arial,sans-serif'
+  const words=ENGRAM_LINE.split(' '),lines=[''];for(const wd of words){const t=(lines.at(-1)+' '+wd).trim();if(g.measureText(t).width>w&&lines.at(-1))lines.push(wd);else lines[lines.length-1]=t}
+  g.fillStyle=BODY;g.textAlign='left';lines.forEach((t,k)=>g.fillText(t,0,42+k*17))
+  if(!e)return
+  // N-gram rows: order, text, hash row in the 384M table, fetched-row norm.
+  const ty=42+lines.length*17+22,rh=Math.min(30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
+  ink(g,'N',0,ty-8,{size:9.5,color:SOFT});ink(g,'TOKENS',28,ty-8,{size:9.5,color:SOFT})
+  ink(g,'TABLE ROW',w*(narrow?.62:.56),ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
+  e.ngrams.forEach((x,k)=>{
+    const y=ty+k*rh,sel=k===scopeState.i
+    if(sel){g.fillStyle='rgba(238,235,229,.08)';roundRect(g,-6,y-2,w+12,rh-2,8)}
+    ink(g,x.n+'g',0,y+rh*.58,{size:11,color:GREEN})
+    tokenInk(g,x.text,28,y+rh*.58,{size:12,color:sel?IVORY:BODY,max:w*(narrow?.62:.56)-40})
+    ink(g,Number.isSafeInteger(x.hash)?'#'+(narrow?(x.hash/1e6).toFixed(1)+'M':x.hash.toLocaleString('en-US')):'—',w*(narrow?.62:.56),y+rh*.58,{size:10.5,color:SOFT,max:w*(narrow?.2:.26)})
+    const v=(x.norm??0)/peak,bw=Math.min(54,w*.1)
+    g.fillStyle='rgba(238,235,229,.09)';roundRect(g,w-bw,y+rh*.78,bw,2,1)
+    g.fillStyle=GREEN;roundRect(g,w-bw,y+rh*.78,Math.max(2,bw*v),2,1)
+    ink(g,finite(x.norm)?x.norm.toFixed(2):'—',w-bw-8,y+rh*.58,{size:10.5,align:'right',color:BODY})
+    hits.push([-6,y-2,w+6,y+rh-2,k])
+  })
+  // The 384M-row table as one rail; each lookup lands at its hash row.
+  const ry=ty+e.ngrams.length*rh+30
+  ink(g,'HOST RAM TABLE · 384M ROWS',0,ry-9,{size:9.5,color:SOFT})
+  g.fillStyle='rgba(238,235,229,.12)';g.fillRect(0,ry+6,w,2)
+  e.ngrams.forEach((x,k)=>{
+    if(!Number.isSafeInteger(x.hash))return
+    const xx=1+(x.hash/384e6)*(w-2),sel=k===scopeState.i
+    g.fillStyle=sel?IVORY:GREEN;g.globalAlpha=sel?1:.75
+    g.fillRect(xx-.75,ry-2+(x.n-2)*1.5,1.5,14-(x.n-2)*1.5)
+  })
+  g.globalAlpha=1
+  // Eight heads and the gate.
+  const hy=ry+44,hh=cap(h-hy-24,28,150),hw=Math.min(w*.55,300),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
+  ink(g,'8 HEADS',0,hy-8,{size:9.5,color:SOFT})
+  e.heads.forEach((v,k)=>{
+    const a=Math.abs(v)/hp,x=k*bw
+    g.fillStyle=v<0?PINK:GREEN;g.globalAlpha=.35+.65*a
+    roundRect(g,x+3,hy+hh*(1-a),bw-6,Math.max(2,hh*a),3)
+    g.globalAlpha=1;ink(g,'H'+(k+1),x+bw/2,hy+hh+14,{size:9.5,color:SOFT,align:'center'})
+  })
+  const gx=hw+28,gw=w-gx
+  if(gw>90){
+    ink(g,'GATE',gx,hy-8,{size:9.5,color:SOFT})
+    g.fillStyle='rgba(238,235,229,.09)';roundRect(g,gx,hy+hh/2-3,gw,6,3)
+    g.fillStyle=GREEN;roundRect(g,gx,hy+hh/2-3,Math.max(4,gw*e.gate),6,3)
+    ink(g,(e.gate*100).toFixed(1)+'% joins the residual',gx,hy+hh/2+22,{size:10.5,color:BODY,max:gw})
+    ink(g,'Norm '+e.norm.toFixed(2),gx,hy+hh/2-12,{size:10.5,color:SOFT,max:gw})
+  }
+}
+
+// ---------- DeepSeek-V4.1 · Sinkhorn stream mixer ----------
+// H_res is the 4 × 4 Sinkhorn-20 matrix that blends the four Hyper-Connection streams at this layer. Twenty finite
+// iterations end on a column normalisation: columns sum to 1 exactly, rows land close (about 5% on the real capture).
+
+function mixerField(){
+  const s=slice(),m=s.mixer,pre=s.hcPre,post=s.hcPost
+  const rowSum=r=>m?m[r*4]+m[r*4+1]+m[r*4+2]+m[r*4+3]:NaN,colSum=c=>m?m[c]+m[4+c]+m[8+c]+m[12+c]:NaN
+  let colWorst=0,rowWorst=0;if(m)for(let k=0;k<4;k++){colWorst=Math.max(colWorst,Math.abs(colSum(k)-1));rowWorst=Math.max(rowWorst,Math.abs(rowSum(k)-1))}
+  const diag=rows.length?source.layers.map((_,l)=>{const x=selected().slices?.[l]?.mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
+  return {custom:true,name:'Sinkhorn stream mixer',desc:'Twenty Sinkhorn iterations alternate row and column normalisation and finish on the columns, so every column of H_res sums to 1 and the rows land close. The four Hyper-Connection streams trade signal without growing or shrinking. hcPre weights how each stream is read; hcPost weights how the output is written back.',
+    width:4,height:4,count:16,labels:['From','To'],origin:provenance(!!m,'mixer'),current:'L'+pad(layer+1)+' · '+source.layers[layer],m,pre,post,rowSum,colSum,colWorst,rowWorst,diag,
+    get:k=>m?.[k],draw:drawMixer,
+    profile:(p,w,h)=>{ink(p,'SELF-MIX BY LAYER · DIAGONAL MEAN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,diag,layer,IVORY);p.restore()},activate:()=>{}}
+}
+function drawMixer(g,w,h,f){
+  const {m,pre,post,rowSum,colSum}=f,hits=f.hits=[],sel=scopeState.i
+  ink(g,'L'+pad(layer+1)+' · H_res · 4 × 4',0,16,{size:13,weight:500})
+  ink(g,m?'Columns ± '+f.colWorst.toExponential(1)+'  ·  rows ± '+f.rowWorst.toFixed(3):'Mixer not recorded',w,16,{align:'right',color:GREEN,size:11})
+  if(!m)return
+  const S=Math.min(w-150,h-150),cs=S/4,x0=Math.max(64,(w-S)/2-20),y0=Math.max(70,(h-S)/2+10)
+  // hcPost over the columns: how strongly the layer writes into each stream.
+  const pp=Math.max(1e-9,...(post??[1]).map(Math.abs)),pr=Math.max(1e-9,...(pre??[1]).map(Math.abs))
+  ink(g,'POST',x0-10,y0-36,{size:9.5,color:SOFT,align:'right'})
+  for(let c=0;c<4;c++){
+    const v=post?.[c],a=finite(v)?Math.abs(v)/pp:0,x=x0+c*cs
+    g.fillStyle=GREEN;g.globalAlpha=.3+.6*a;roundRect(g,x+cs*.2,y0-30,(cs*.6)*a,4,2);g.globalAlpha=1
+    ink(g,'S'+(c+1)+(finite(v)?'  '+v.toFixed(2):''),x+cs/2,y0-10,{size:10,align:'center',color:SOFT})
+  }
+  // hcPre down the rows: how strongly each stream is read into the layer.
+  ink(g,'PRE',x0-10,y0+S+20,{size:9.5,color:SOFT,align:'right'})
+  for(let r=0;r<4;r++){
+    const v=pre?.[r],a=finite(v)?Math.abs(v)/pr:0,y=y0+r*cs
+    g.fillStyle=GREEN;g.globalAlpha=.3+.6*a;roundRect(g,x0-14-40*a,y+cs/2-2,40*a,4,2);g.globalAlpha=1
+    ink(g,'S'+(r+1),x0-14,y+cs/2+16,{size:10,align:'right',color:SOFT})
+  }
+  for(let k=0;k<16;k++){
+    const r=k>>2,c=k&3,x=x0+c*cs,y=y0+r*cs,v=m[k]
+    g.fillStyle=r===c?IVORY:GREEN;g.globalAlpha=.06+.9*Math.sqrt(cap(v))
+    roundRect(g,x+2,y+2,cs-4,cs-4,6)
+    g.globalAlpha=1
+    ink(g,v.toFixed(3),x+cs/2,y+cs/2+4,{size:Math.min(12.5,cs*.2),align:'center',color:v>.45?INK:IVORY})
+    if(k===sel){g.strokeStyle=IVORY;g.lineWidth=1.6;g.strokeRect(x+1.5,y+1.5,cs-3,cs-3);g.lineWidth=1}
+    hits.push([x,y,x+cs,y+cs,k])
+  }
+  // Row sums at the right, column sums below: both stay at 1.00.
+  for(let k=0;k<4;k++){
+    ink(g,'Σ '+rowSum(k).toFixed(3),x0+S+12,y0+k*cs+cs/2+4,{size:10.5,color:BODY})
+    ink(g,'Σ '+colSum(k).toFixed(3),x0+k*cs+cs/2,y0+S+20,{size:10.5,color:BODY,align:'center'})
+  }
+  ink(g,'ROWS',x0+S+12,y0-10,{size:9.5,color:SOFT});ink(g,'COLUMNS',x0+S+12,y0+S+20,{size:9.5,color:SOFT})
 }
 
 // Prism v5 · six-stop guided discovery over the live scene. Camera glides come from the scene's own easing.
@@ -8382,19 +8980,83 @@ const tourStops=[
       return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. Their routes split hardest at L'+pad(s.l+1)+'. Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
     }}
 ]
+// DeepSeek-V4.1-Flash · six stops: backbone, Engram, shared KV + indexer, 384/6 router, MXFP4 tile, compare.
+const deepTourStops=[
+  {title:'DeepSeek-V4.1-Flash, end to end',go(){setLayer(14);changeView(0);destYaw+=.1;destTilt+=.03},
+    body(){const r=selected(),{kv,engram}=arch();return 'Every token flows through 40 layers while four Hyper-Connection streams run underneath, blended at each layer by a Sinkhorn mixer. Only four layers write keys and values, the pink plates at '+kv.map(l=>'L'+pad(l+1)).join(', ')+'. Every other layer reads that shared cache through a 128-token window or the sparse indexer rings. Two Engram banks wait in host RAM below '+engram.map(l=>'L'+pad(l+1)).join(' and ')+'. The green fibers are the six experts each layer '+(writes()?'used to write '+quote(r.text)+'.':'chose for '+quote(r.text)+'.')}},
+  {title:'Engram: knowledge in host RAM',go(){
+      // Land on the spotlight step and bank where the Engram gate opens widest, so the rest of the guide keeps full tensors.
+      let top=null
+      const spots=(source.spotlightSteps??[]).filter(k=>rows[k]),pool=spots.length?spots:rows.map((_,k)=>k)
+      for(const k of pool)for(const l of arch().engram){const g=rows[k].slices?.[l]?.engram?.gate;if(finite(g)&&(!top||g>top.g))top={k,l,g}}
+      if(top&&top.k!==at)seek(top.k)
+      const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
+      setLayer(l);changeView(1);openEngram(l)
+    },
+    body(){
+      const e=slice().engram
+      if(!e)return 'Engram hashes the latest 2-, 3- and 4-grams into a 384M-row table in host RAM. This step recorded no lookup.'
+      const g=e.ngrams.slice().sort((a,b)=>(b.norm??0)-(a.norm??0))[0]
+      // Compare with the fully recorded step where this bank's gate is narrowest, typically a punctuation boundary.
+      let lo=null
+      for(const k of source.spotlightSteps??[]){const v=rows[k]?.slices?.[layer]?.engram?.gate;if(finite(v)&&(!lo||v<lo.g))lo={k,g:v}}
+      const bi=lo&&rows[lo.k].slices[layer].engram.ngrams?.find(n=>n.n===2)?.text
+      const spike=lo&&bi&&lo.k!==at&&lo.g>0&&e.gate/lo.g>=2?' That is '+(e.gate/lo.g).toFixed(1)+'× its gate on the 2-gram '+quote(bi)+' at step '+(lo.k+1)+'.':''
+      return 'At L'+pad(layer+1)+' the tokens before '+quote(selected().text)+' hash into '+e.ngrams.length+' n-grams. '+(g?quote(g.text)+' lands on row '+(Number.isSafeInteger(g.hash)?g.hash.toLocaleString('en-US'):'—')+' of 384M. ':'')+'Eight heads read the fetched rows and the gate lets '+(e.gate*100).toFixed(1)+'% join the residual.'+spike+' '+ENGRAM_LINE
+    }},
+  {title:'Four KV sources, sparse reads',go(){
+      dismissScope()
+      const l=arch().indexLayers.filter(i=>!source.layers[i].startsWith('KVS')).find(i=>selected().slices?.[i]?.attn)??arch().indexLayers.find(i=>selected().slices?.[i]?.attn)??24
+      setLayer(l);changeView(1);destYaw+=.08
+    },
+    body(){
+      const t=beamTargets(layer),src=arch().kv.filter(x=>x<=layer).at(-1)
+      if(!t)return 'Only four layers write keys and values; the rest read that shared cache. This trace has no recorded attention here, so no beams are drawn.'
+      const a=t.attn[0]
+      return 'Only four layers write keys and values. L'+pad(layer+1)+' reads the cache written at L'+pad((src??layer)+1)+' through its sparse indexer, which keeps the best 512 groups out of up to a million tokens. The pink beams over the token strip are this token’s real reads: '+(a.w*100).toFixed(1)+'% goes to '+quote(t.label(a.pos))+'. Hover any beam for its weight.'
+    }},
+  {title:'384 experts, 6 chosen',go(){setLayer(14);dive('router')},
+    body(){
+      const s=slice(),v=s.logits
+      if(!v)return 'At every layer a router scores all 384 experts and only the top 6 open. This step records only the winning shares, so the excluded scores are drawn as a schematic profile.'
+      const c=cutoff(),o=c.order
+      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+'. sqrtsoftplus turns each score into an affinity and only the top 6 open; their shares are rescaled to sum to 1.5, and a shared expert always runs beside them. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
+    }},
+  {title:'One channel to an MXFP4 weight',go(){
+      const l=tourTile()
+      if(l<0){dive('expert',0);return}
+      setLayer(l);dive('expert',0)
+      clearTimeout(tourTimer)
+      tourTimer=setTimeout(()=>{
+        if(tour?.i!==4)return
+        const t=tileFor('gate',route()[0])
+        const f=tileField('gate',t),k=best(f)
+        inspectPoint('gate',(t.row0+Math.floor(k/t.cols))*arch().H+t.col0+k%t.cols)
+        renderTourCard()
+      },reduced?0:900)
+    },
+    body(){
+      const t=tileFor('gate',route()[0])
+      if(!t)return 'An expert turns 5,120 inputs into 2,304 SwiGLU channels. Each gate channel is a dot product of the input with one MXFP4 weight row. This step carries no weight tile, so the matrix view stays a labelled example.'
+      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=slice().inputVec?.[C]
+      return 'E'+pad(t.expert,3)+' turns 5,120 inputs into 2,304 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one MXFP4 weight row, four bits per weight with a shared scale per 32. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Hover any cell to see its own product.'
+    }},
+  tourStops[5]
+]
+const stops=()=>ds()?deepTourStops:tourStops
 async function startTour(){
-  if(tour||!qwen()&&!traceSlots.includes('microscope'))return
+  if(tour||!rich3d()&&!traceSlots.includes('microscope'))return
   if(scopeState)dismissScope()
   if(flight)leaveFlight()
   if(!tourHas()&&traceSlots.includes('microscope')&&activePreset!=='microscope')await window.__loadPreset('microscope',true)
-  if(!qwen())return
+  if(!rich3d())return
   const k=tourStep()
   if(k!==at)seek(k)
   tour={i:-1}
   document.body.classList.add('touring')
   const card=$('#tour')
   card.hidden=false
-  html('#tourDots',tourStops.map((_,i)=>'<i data-i="'+i+'"></i>').join(''))
+  html('#tourDots',stops().map((_,i)=>'<i data-i="'+i+'"></i>').join(''))
   goStop(0)
   $('#tourNext').focus({preventScroll:true})
 }
@@ -8402,18 +9064,18 @@ function goStop(i){
   if(!tour)return
   tour.i=i
   pause()
-  tourStops[i].go()
+  stops()[i].go()
   frameTargets(false)
   renderTourCard(true)
 }
 function renderTourCard(fresh){
   if(!tour)return
-  const i=tour.i,s=tourStops[i],card=$('#tour')
-  txt('#tourStep','Guide · '+(i+1)+' / '+tourStops.length)
+  const i=tour.i,all_=stops(),s=all_[i],card=$('#tour')
+  txt('#tourStep','Guide · '+(i+1)+' / '+all_.length)
   txt('#tourTitle',s.title)
   // Bodies read live state, so they are evaluated after the stop has moved the scene.
   html('#tourBody',rich(s.body()))
-  txt('#tourNext',i===tourStops.length-1?'Done':'Next')
+  txt('#tourNext',i===all_.length-1?'Done':'Next')
   all('#tourDots i').forEach((d,k)=>d.setAttribute('aria-current',k===i))
   card.dataset.stop=i
   if(fresh&&!reduced){card.classList.remove('swap');void card.offsetWidth;card.classList.add('swap')}
@@ -8428,7 +9090,7 @@ function endTour(){
   frameTargets(false)
 }
 function tourControls(){
-  $('#tourNext').onclick=()=>{if(!tour)return;tour.i<tourStops.length-1?goStop(tour.i+1):endTour()}
+  $('#tourNext').onclick=()=>{if(!tour)return;tour.i<stops().length-1?goStop(tour.i+1):endTour()}
   $('#tourSkip').onclick=endTour
   $('#tourDots').onclick=e=>{const d=e.target.closest('[data-i]');if(d&&tour)goStop(+d.dataset.i)}
 }
@@ -8461,7 +9123,9 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
   paint(0);requestAnimationFrame(frame)
   if(query.has('live')){try{connect(query.get('live'))}catch{toast('Invalid live source')}}
   else{
-    const req=(query.get('trace')||'microscope').toLowerCase()
+    // ?trace=<preset> picks a recording; ?model=deepseek|qwen picks that model's full microscope.
+    const model=(query.get('model')||'').toLowerCase()
+    const req=(query.get('trace')||(model.startsWith('deepseek')?'deepseek':'microscope')).toLowerCase()
     await window.__loadPreset(req,true)
     const reqView=query.get('view')
     if(reqView!==null&&'0123'.includes(reqView)&&reqView.length===1)changeView(+reqView)
@@ -8472,9 +9136,10 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     if(query.get('map')==='1')inspectPoint('journey',layer)
     // v5 deep links: compare=<step>, expert=<id> (biography at the current layer), lens=1, tour=1.
     const cmp=query.get('compare'),ex=query.get('expert')
-    if(qwen()&&cmp&&/^\d+$/.test(cmp)&&rows[+cmp-1])compareWith(rows[+cmp-1])
-    if(qwen()&&ex&&/^\d+$/.test(ex)&&+ex<source.experts)openBio(layer,+ex)
-    if(qwen()&&query.get('lens')==='1'&&selected()?.logitLens)inspectPoint('lens',layer)
+    if(rich3d()&&cmp&&/^\d+$/.test(cmp)&&rows[+cmp-1])compareWith(rows[+cmp-1])
+    if(rich3d()&&ex&&/^\d+$/.test(ex)&&+ex<source.experts)openBio(layer,+ex)
+    if(rich3d()&&query.get('lens')==='1'&&selected()?.logitLens)inspectPoint('lens',layer)
+    if(ds()&&query.get('engram')&&/^\d+$/.test(query.get('engram')))openEngram(+query.get('engram')-1)
     if(query.get('tour')==='1')startTour()
   }
 })()

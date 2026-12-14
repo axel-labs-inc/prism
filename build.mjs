@@ -32,9 +32,14 @@ const code = [
   .map(read)
   .join('\n')
 
-const traces = ['microscope', 'pelican', 'batch100', 'append511k'].filter((k) =>
-  fs.existsSync(`traces/${k}.json`)
-)
+const files = {
+  microscope: 'microscope',
+  pelican: 'pelican',
+  batch100: 'batch100',
+  append511k: 'append511k',
+  deepseek: 'deepseek_v41',
+}
+const traces = Object.keys(files).filter((k) => fs.existsSync(`traces/${files[k]}.json`))
 
 const fonts =
   '<link rel="preconnect" href="https://fonts.googleapis.com">' +
@@ -64,10 +69,10 @@ console.log(`Built index.html (${(webHtml.length / 1024).toFixed(1)} KB)`)
 if (offline) {
   const pack = {}
   for (const k of traces) {
-    const p = `traces/${k}.json`
+    const p = `traces/${files[k]}.json`
     const trace = fs.readFileSync(p)
     validateAtlas(JSON.parse(trace))
-    pack[k] = gzipSync(trace).toString('base64')
+    pack[files[k]] = gzipSync(trace).toString('base64')
   }
   fs.mkdirSync('dist', { recursive: true })
   const offlineHtml =

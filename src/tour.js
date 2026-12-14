@@ -75,19 +75,83 @@ const tourStops=[
       return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. Their routes split hardest at L'+pad(s.l+1)+'. Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
     }}
 ]
+// DeepSeek-V4.1-Flash · six stops: backbone, Engram, shared KV + indexer, 384/6 router, MXFP4 tile, compare.
+const deepTourStops=[
+  {title:'DeepSeek-V4.1-Flash, end to end',go(){setLayer(14);changeView(0);destYaw+=.1;destTilt+=.03},
+    body(){const r=selected(),{kv,engram}=arch();return 'Every token flows through 40 layers while four Hyper-Connection streams run underneath, blended at each layer by a Sinkhorn mixer. Only four layers write keys and values, the pink plates at '+kv.map(l=>'L'+pad(l+1)).join(', ')+'. Every other layer reads that shared cache through a 128-token window or the sparse indexer rings. Two Engram banks wait in host RAM below '+engram.map(l=>'L'+pad(l+1)).join(' and ')+'. The green fibers are the six experts each layer '+(writes()?'used to write '+quote(r.text)+'.':'chose for '+quote(r.text)+'.')}},
+  {title:'Engram: knowledge in host RAM',go(){
+      // Land on the spotlight step and bank where the Engram gate opens widest, so the rest of the guide keeps full tensors.
+      let top=null
+      const spots=(source.spotlightSteps??[]).filter(k=>rows[k]),pool=spots.length?spots:rows.map((_,k)=>k)
+      for(const k of pool)for(const l of arch().engram){const g=rows[k].slices?.[l]?.engram?.gate;if(finite(g)&&(!top||g>top.g))top={k,l,g}}
+      if(top&&top.k!==at)seek(top.k)
+      const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
+      setLayer(l);changeView(1);openEngram(l)
+    },
+    body(){
+      const e=slice().engram
+      if(!e)return 'Engram hashes the latest 2-, 3- and 4-grams into a 384M-row table in host RAM. This step recorded no lookup.'
+      const g=e.ngrams.slice().sort((a,b)=>(b.norm??0)-(a.norm??0))[0]
+      // Compare with the fully recorded step where this bank's gate is narrowest, typically a punctuation boundary.
+      let lo=null
+      for(const k of source.spotlightSteps??[]){const v=rows[k]?.slices?.[layer]?.engram?.gate;if(finite(v)&&(!lo||v<lo.g))lo={k,g:v}}
+      const bi=lo&&rows[lo.k].slices[layer].engram.ngrams?.find(n=>n.n===2)?.text
+      const spike=lo&&bi&&lo.k!==at&&lo.g>0&&e.gate/lo.g>=2?' That is '+(e.gate/lo.g).toFixed(1)+'× its gate on the 2-gram '+quote(bi)+' at step '+(lo.k+1)+'.':''
+      return 'At L'+pad(layer+1)+' the tokens before '+quote(selected().text)+' hash into '+e.ngrams.length+' n-grams. '+(g?quote(g.text)+' lands on row '+(Number.isSafeInteger(g.hash)?g.hash.toLocaleString('en-US'):'—')+' of 384M. ':'')+'Eight heads read the fetched rows and the gate lets '+(e.gate*100).toFixed(1)+'% join the residual.'+spike+' '+ENGRAM_LINE
+    }},
+  {title:'Four KV sources, sparse reads',go(){
+      dismissScope()
+      const l=arch().indexLayers.filter(i=>!source.layers[i].startsWith('KVS')).find(i=>selected().slices?.[i]?.attn)??arch().indexLayers.find(i=>selected().slices?.[i]?.attn)??24
+      setLayer(l);changeView(1);destYaw+=.08
+    },
+    body(){
+      const t=beamTargets(layer),src=arch().kv.filter(x=>x<=layer).at(-1)
+      if(!t)return 'Only four layers write keys and values; the rest read that shared cache. This trace has no recorded attention here, so no beams are drawn.'
+      const a=t.attn[0]
+      return 'Only four layers write keys and values. L'+pad(layer+1)+' reads the cache written at L'+pad((src??layer)+1)+' through its sparse indexer, which keeps the best 512 groups out of up to a million tokens. The pink beams over the token strip are this token’s real reads: '+(a.w*100).toFixed(1)+'% goes to '+quote(t.label(a.pos))+'. Hover any beam for its weight.'
+    }},
+  {title:'384 experts, 6 chosen',go(){setLayer(14);dive('router')},
+    body(){
+      const s=slice(),v=s.logits
+      if(!v)return 'At every layer a router scores all 384 experts and only the top 6 open. This step records only the winning shares, so the excluded scores are drawn as a schematic profile.'
+      const c=cutoff(),o=c.order
+      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+'. sqrtsoftplus turns each score into an affinity and only the top 6 open; their shares are rescaled to sum to 1.5, and a shared expert always runs beside them. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
+    }},
+  {title:'One channel to an MXFP4 weight',go(){
+      const l=tourTile()
+      if(l<0){dive('expert',0);return}
+      setLayer(l);dive('expert',0)
+      clearTimeout(tourTimer)
+      tourTimer=setTimeout(()=>{
+        if(tour?.i!==4)return
+        const t=tileFor('gate',route()[0])
+        const f=tileField('gate',t),k=best(f)
+        inspectPoint('gate',(t.row0+Math.floor(k/t.cols))*arch().H+t.col0+k%t.cols)
+        renderTourCard()
+      },reduced?0:900)
+    },
+    body(){
+      const t=tileFor('gate',route()[0])
+      if(!t)return 'An expert turns 5,120 inputs into 2,304 SwiGLU channels. Each gate channel is a dot product of the input with one MXFP4 weight row. This step carries no weight tile, so the matrix view stays a labelled example.'
+      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=slice().inputVec?.[C]
+      return 'E'+pad(t.expert,3)+' turns 5,120 inputs into 2,304 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one MXFP4 weight row, four bits per weight with a shared scale per 32. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Hover any cell to see its own product.'
+    }},
+  tourStops[5]
+]
+const stops=()=>ds()?deepTourStops:tourStops
 async function startTour(){
-  if(tour||!qwen()&&!traceSlots.includes('microscope'))return
+  if(tour||!rich3d()&&!traceSlots.includes('microscope'))return
   if(scopeState)dismissScope()
   if(flight)leaveFlight()
   if(!tourHas()&&traceSlots.includes('microscope')&&activePreset!=='microscope')await window.__loadPreset('microscope',true)
-  if(!qwen())return
+  if(!rich3d())return
   const k=tourStep()
   if(k!==at)seek(k)
   tour={i:-1}
   document.body.classList.add('touring')
   const card=$('#tour')
   card.hidden=false
-  html('#tourDots',tourStops.map((_,i)=>'<i data-i="'+i+'"></i>').join(''))
+  html('#tourDots',stops().map((_,i)=>'<i data-i="'+i+'"></i>').join(''))
   goStop(0)
   $('#tourNext').focus({preventScroll:true})
 }
@@ -95,18 +159,18 @@ function goStop(i){
   if(!tour)return
   tour.i=i
   pause()
-  tourStops[i].go()
+  stops()[i].go()
   frameTargets(false)
   renderTourCard(true)
 }
 function renderTourCard(fresh){
   if(!tour)return
-  const i=tour.i,s=tourStops[i],card=$('#tour')
-  txt('#tourStep','Guide · '+(i+1)+' / '+tourStops.length)
+  const i=tour.i,all_=stops(),s=all_[i],card=$('#tour')
+  txt('#tourStep','Guide · '+(i+1)+' / '+all_.length)
   txt('#tourTitle',s.title)
   // Bodies read live state, so they are evaluated after the stop has moved the scene.
   html('#tourBody',rich(s.body()))
-  txt('#tourNext',i===tourStops.length-1?'Done':'Next')
+  txt('#tourNext',i===all_.length-1?'Done':'Next')
   all('#tourDots i').forEach((d,k)=>d.setAttribute('aria-current',k===i))
   card.dataset.stop=i
   if(fresh&&!reduced){card.classList.remove('swap');void card.offsetWidth;card.classList.add('swap')}
@@ -121,7 +185,7 @@ function endTour(){
   frameTargets(false)
 }
 function tourControls(){
-  $('#tourNext').onclick=()=>{if(!tour)return;tour.i<tourStops.length-1?goStop(tour.i+1):endTour()}
+  $('#tourNext').onclick=()=>{if(!tour)return;tour.i<stops().length-1?goStop(tour.i+1):endTour()}
   $('#tourSkip').onclick=endTour
   $('#tourDots').onclick=e=>{const d=e.target.closest('[data-i]');if(d&&tour)goStop(+d.dataset.i)}
 }

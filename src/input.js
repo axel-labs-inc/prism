@@ -1,5 +1,5 @@
 function rebuild(){
-  if(scopeState){inspector();drawScope();changed=false;return}
+  if(scopeState){inspector();drawScope();specEmpty();changed=false;return}
   fieldPoints=[]
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1
@@ -15,7 +15,11 @@ function rebuild(){
     const match=picks.find(m=>hoverHit.node!==undefined?m.userData.node===hoverHit.node:m.userData.rank!==undefined?m.userData.rank===hoverHit.rank:m.userData.title===hoverHit.title)
     if(match){hoverHit={...match.userData,p:hoverHit.p};if(hoverHit.rank!==undefined)hoverExpert=hoverHit.id??-1}
   }
-  heading();inspector();const se=$('#specEmpty');if(se){const show=view===2&&!activeTree().parents&&!scopeState&&!film;se.hidden=!show;if(show)se.style.left=Math.round((stageSize.w-inset.r)/2)+'px'};changed=false;redraw=true
+  heading();inspector();specEmpty()
+  // The frame insets depend on view, microscope and model; reframe only when one of them changes, never on hover.
+  const fk=view+'|'+!!micro+'|'+ds()
+  if(fk!==frameKey){frameKey=fk;frameTargets()}
+  changed=false;redraw=true
 }
 function paint(t){
   if(changed)rebuild()
@@ -57,7 +61,7 @@ function grow(target){
   aim();options();dirty()
 }
 function changeView(i){
-  if(!qwen()&&i<2)return
+  if(!rich3d()&&i<2)return
   dismissScope();const old=view
   view=i;pose=0;if(i!==1||micro)chosen=-1
   if(i>=2||old>=2){micro=null;depth=i===1?1:0}
@@ -70,7 +74,7 @@ function setLayer(l,open=false){
   if(open)changeView(1)
 }
 function dive(kind,i=0){
-  if(!qwen())return
+  if(!rich3d())return
   dismissScope();clearTip();view=1;micro=kind;rank=i
   if(kind==='expert')chosen=route()[i]??-1
   else chosen=-1
@@ -96,15 +100,16 @@ function cueFor(h){
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
   if(h.node!==undefined)return view===0?'Click to open the spec tree':'Click to inspect this branch'
   if(view===1&&!micro){
-    if(h.kind==='expert')return 'Click to inspect 512 SwiGLU neurons'
-    if(h.kind==='router')return 'Click to see all 256 router scores'
-    if(h.kind==='state')return isSparse()?'Click to open sparse attention':'Click to open the recurrent state'
+    if(h.kind==='expert')return 'Click to inspect '+arch().Mn+' SwiGLU neurons'
+    if(h.kind==='router')return 'Click to see all '+arch().En+' router scores'
+    if(h.kind==='state')return ds()?isSparse()?'Click to open the sparse indexer':'Click to open the sliding window':isSparse()?'Click to open sparse attention':'Click to open the recurrent state'
   }
+  if(h.engram!==undefined||t==='Engram lookup')return 'Click to open the Engram microscope'
   if(micro&&h.id!==undefined)return 'Click to inspect E'+pad(h.id,3)
-  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===8?'shared':route()[rank];return tileFor(m,o)?'Click to open the real FP8 weight tile':'Click to open the weight matrix'}
-  if(t==='Input vector')return 'Click to read the 2,048 inputs'
-  if(t==='SiLU(gate) ⊙ up')return 'Click to read 512 channels'
-  if(t==='Stream mixer')return 'Click to read the mixer'
+  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'Click to open the weight matrix'}
+  if(t==='Input vector')return 'Click to read the '+arch().Hn+' inputs'
+  if(t==='SiLU(gate) ⊙ up')return 'Click to read '+arch().Mn+' channels'
+  if(t==='Stream mixer'||t==='HC write'||/^HC stream/.test(t))return ds()?'Click to read the Sinkhorn mixer':'Click to read the mixer'
   if(/Cert-LM|Output token/.test(t))return 'Click to read the residual'
   if(/Recurrent state|Decay|Write gate|Readout/.test(t))return 'Click to open the state microscope'
   if(/Indexer|Selected KV|Context groups/.test(t))return 'Click to read the selected groups'
@@ -198,11 +203,12 @@ function inputs(){
     if(now<lockUntil||transition){wheel=0;return}
     const dy=e.deltaY*(e.deltaMode?22:1)
     if(!dy)return
+    // Pinch stays pure continuous magnification.
     if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
     const h=rayHit(e)
     const canEnter=dy<0&&h&&(view===0||view===1)
     const canExit=dy>0&&view===1
-    // Always zoom closer/farther physically first before crossing a granularity boundary.
+    // Always zoom closer or farther first; only an extra push past the zoom limit crosses a granularity boundary.
     if(canEnter&&destZoom>=1.58){
       magnifyAround(Math.exp(-dy*.0012),e.clientX,e.clientY)
       wheel=dt>180||wheel>0?dy:wheel+dy
@@ -235,11 +241,11 @@ function inputs(){
     if(d.track!==undefined)setLayer(+d.track)
     if(d.seq!==undefined){
       const i=rows.findIndex(r=>r.seq===+d.seq)
-      if(i>=0){if(e.shiftKey&&qwen())compareWith(rows[i]);else{seek(i);if(compare&&scopeState?.type==='compare')renderSample()}}
+      if(i>=0){if(e.shiftKey&&rich3d())compareWith(rows[i]);else{seek(i);if(compare&&scopeState?.type==='compare')renderSample()}}
     }
     if(d.id!==undefined){
       const j=route().indexOf(+d.id);chosen=+d.id;dirty()
-      if(qwen()&&b.classList.contains('weight')&&j>=0)dive('expert',j)
+      if(rich3d()&&b.classList.contains('weight')&&j>=0)dive('expert',j)
       else inspectPoint('routes',+d.id)
     }
     if(d.pose!==undefined){clearTip();pose=+d.pose;aim();options();dirty()}
@@ -256,11 +262,17 @@ function inputs(){
   click('lensOpen',()=>inspectPoint('lens',indexLayer()))
   click('bioOpen',()=>{const e=focusId();openBio(indexLayer(),e>=0?e:route()[0])})
   beamControls();tourControls()
+  // One click from the empty Spec Tree into a recording with real trees, staying on Spec Tree so the tree blooms at once.
   all('[data-spec-preset]').forEach(b=>b.onclick=async()=>{await window.__loadPreset(b.dataset.specPreset,true);changeView(2)})
   click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));clearTip();frameTargets(false)});click('reset',reset)
   click('toggle',()=>all('.metric').forEach(el=>el.hidden=!el.hidden))
-  click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));$('#connection').showModal();$('#connection').focus()})
-  click('receipts',()=>{txt('#provenance',[source.model,source.rev,source.hardware,source.scope].filter(Boolean).join(' · '));$('#ledger').showModal();$('#ledger').focus()})
+  click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));window.syncModels?.();$('#connection').showModal();$('#connection').focus()})
+  click('receipts',()=>{
+    txt('#provenance',[source.model,source.rev,source.hardware,source.scope].filter(Boolean).join(' · '))
+    // The DeepSeek capture's receipt leads whenever DeepSeek is loaded; it is never filed under the Qwen4 engine.
+    const dr=$('#dsReceipt'),first=$('#ledger section');if(ds()&&dr&&first!==dr)first.before(dr);else if(!ds()&&dr&&first===dr)dr.nextElementSibling.after(dr)
+    $('#ledger').showModal();$('#ledger').focus()
+  })
   click('help',()=>{$('#keys').showModal();$('#keys').focus()})
   $('#connection').onclose=()=>$('#source').focus()
   $('#connect').onsubmit=e=>{e.preventDefault();$('#connection').close();try{connect($('#address').value)}catch{toast('Enter an HTTP server origin')}}
@@ -270,7 +282,9 @@ function inputs(){
     batch100:{url:'./traces/batch100.json',label:'Batch 100 · 6,465 tok/s',start:50,view:0},
     pelican:{url:'./traces/pelican.json',label:'Pelican SVG · 308 tok/s',start:12,view:0},
     append511k:{url:'./traces/append511k.json',label:'511K Warm Append · 284 ms',start:10,view:0},
-    nvme:{sim:true,label:'3-Tier NVMe · Simulated',view:3,tiers:true}
+    nvme:{sim:true,label:'3-Tier NVMe · Simulated',view:3,tiers:true},
+    // Model #2 · DeepSeek-V4.1-Flash-1214 (Prism v1.2). It opens on a spotlight step so tiles and every channel are present.
+    deepseek:{url:'./traces/deepseek_v41.json',label:'DeepSeek-V4.1-Flash · 1214',view:0,spot:true}
   }
   const traceCache=new Map()
   let loadGen=0
@@ -305,7 +319,7 @@ function inputs(){
       }
       if(gen!==loadGen)return
       activePreset=key;presetLabel=p.label+(data.originTruth==='SIMULATED LIVE'&&!/Simulated/.test(p.label)?' · Simulated':'');syncPresets()
-      loadTrace._start=p.start;loadTrace._view=p.view;loadTrace._quiet=quiet
+      loadTrace._start=p.spot?data.spotlightSteps?.find(k=>Object.values(data.steps[k]?.slices??{}).some(s=>s.tiles))??data.spotlightSteps?.[0]??0:p.start;loadTrace._view=p.view;loadTrace._quiet=quiet
       loadTrace(data)
     }catch(e){
       if(gen!==loadGen)return
@@ -315,6 +329,21 @@ function inputs(){
     }
   }
   for(const b of all('#presets .preset'))b.hidden=!PRESETS[b.dataset.preset]?.sim&&!traceSlots.includes(b.dataset.preset)
+  // Model switch: one click from the source pill loads that model's full microscope; the list below shows that model's recordings.
+  $('#models').hidden=!traceSlots.includes('deepseek')
+  $('#dsReceipt').hidden=!traceSlots.includes('deepseek')
+  window.syncModels=()=>{
+    const deep=ds()&&traceSlots.includes('deepseek')
+    all('#models .model').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.model==='deepseek')===deep))
+    for(const g of all('#presets [data-group]'))g.hidden=(g.dataset.group==='deepseek')!==deep
+  }
+  window.syncModels()
+  $('#models').onclick=e=>{
+    const b=e.target.closest('[data-model]');if(!b)return
+    $('#connection').close()
+    const want=b.dataset.model==='deepseek'
+    if(want!==ds())loadPreset(want?'deepseek':traceSlots.includes('microscope')?'microscope':'pelican')
+  }
   window.__loadPreset=loadPreset
   for(const b of all('#presets .preset'))b.onclick=()=>{$('#connection').close();loadPreset(b.dataset.preset)}
   $('#scrub').oninput=e=>{
@@ -341,10 +370,10 @@ function inputs(){
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()
     if('1234'.includes(k)&&k.length===1)changeView(+k-1)
-    else if(k==='t'&&qwen())traceToken()
-    else if(k==='c'&&qwen()&&!film)toggleCompare()
+    else if(k==='t'&&rich3d())traceToken()
+    else if(k==='c'&&rich3d()&&!film)toggleCompare()
     else if(k==='g'&&!film)tour?endTour():startTour()
-    else if(k==='l'&&qwen()&&selected()?.logitLens)scopeState?.type==='lens'?dismissScope():inspectPoint('lens',indexLayer())
+    else if(k==='l'&&rich3d()&&selected()?.logitLens)scopeState?.type==='lens'?dismissScope():inspectPoint('lens',indexLayer())
     else if(k===' ')play()
     else if(k==='arrowleft'||k==='arrowright'){if(tour&&!scopeState){k==='arrowright'?$('#tourNext').click():tour.i>0&&goStop(tour.i-1)}else moveBy(k==='arrowleft'?-1:1)}
     else if(k==='r')reset()
@@ -357,3 +386,22 @@ function inputs(){
   }
 }
 
+
+// Spec Tree with no reported tree (greedy K=1, or a model whose drafter exported none): say so plainly and offer the
+// recordings that carry real trees, instead of an empty stage.
+var specCopy='',frameKey=''
+function specEmpty(){
+  const se=$('#specEmpty');if(!se)return
+  const show=view===2&&!activeTree().parents&&!scopeState&&!film
+  se.hidden=!show;if(!show)return
+  se.style.left=Math.round((stageSize.w-inset.r)/2)+'px'
+  const deep=ds(),key=deep+'|'+traceSlots.join()
+  if(key===specCopy)return
+  specCopy=key
+  txt('#specKicker',deep?'No draft tree in this recording':'No draft model in this run')
+  txt('#specTitle',deep?'One token per round':'This capture ran greedy (K=1)')
+  txt('#specBody',deep?'This DeepSeek-V4.1-Flash recording reports no speculative tree, so every round commits one token. The Qwen4 M-007 Blackwell runs carry real 12-node speculative trees with 0 B draft KV.':'Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.')
+  let any=false
+  for(const b of all('#specEmpty [data-spec-preset]')){b.hidden=!traceSlots.includes(b.dataset.specPreset);any||=!b.hidden}
+  se.querySelector('.spec-acts').hidden=!any
+}

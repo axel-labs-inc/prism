@@ -7,7 +7,7 @@ function dense(s){
   let d=denseCache.get(s)
   if(d)return d
   d={...s}
-  for(const k of ['logits','surface','surface32','pages','inputVec','mixer'])if(s[k]!==undefined)d[k]=decodeQ8(s[k])
+  for(const k of ['logits','surface','surface32','pages','inputVec','mixer','hcPre','hcPost'])if(s[k]!==undefined)d[k]=decodeQ8(s[k])
   if(s.channels)d.channels=Object.fromEntries(Object.entries(s.channels).map(([k,v])=>[k,decodeQ8(v)]))
   if(s.tiles)d.tiles=s.tiles.map(t=>({...t,data:decodeQ8(t.data)}))
   denseCache.set(s,d)
@@ -41,6 +41,7 @@ function statePlane(){
     Object.assign(a,{key,prior,decay,beta,error,values})
   }
   if(observed){let m=1e-6;for(const v of observed)m=Math.max(m,Math.abs(v));a.scale=1.8/m}else a.scale=1
+  // One 32 × 32 sheet for every step: the exact 4 × 4 block mean of a 128 × 128 state, so playback never strobes in density.
   if(a.n===32){a.grid32=a.values;a.scale32=a.scale}
   else{
     const g=new Float32Array(1024);let m=1e-6

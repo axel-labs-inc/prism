@@ -50,7 +50,21 @@ const switches={fibers:true,tree:true,labels:true}
 let source=simSource(),rows=[],events=[],states=new Map(),at=0,playing=!reduced,speed='step8',sourceKind='demo',transport='',fileData=null,stepAcc=0,activePreset='',presetLabel=''
 let pointerOnTape=false,changed=true,redraw=true,topologyKey='',lastTick=0,runClock=0,toastTimer,connection=null
 const selected=()=>flight?.r??rows[at],indexLayer=()=>flight||view===1||hoverLayer<0||scopeState?layer:hoverLayer,focusId=()=>hoverExpert>=0?hoverExpert:chosen
-const qwen=()=>isQwen(source),timeOrigin=()=>selected()?.tUs??0
+const qwen=()=>isQwen(source),rich3d=()=>isRich3D(source),ds=()=>isDeepSeek(source),timeOrigin=()=>selected()?.tUs??0
+// One architecture profile per loaded model. The scene, lenses and copy read shapes from here, never from literals.
+let archSource=null,archMemo=null
+function arch(){
+  if(archSource===source&&archMemo)return archMemo
+  const d=source,deep=isDeepSeek(d),D=deepseekShape,E=d.experts,K=d.topK,H=d.hiddenSize??(deep?D.hiddenSize:2048),M=d.moeIntermediate??(deep?D.moeIntermediate:512)
+  const cols=deep?24:Math.ceil(Math.sqrt(Math.min(1024,E))),gridRows=Math.ceil(Math.min(1024,E)/cols)
+  const attn=new Set(deep?d.indexLayers??D.indexLayers:d.layers.flatMap((k,i)=>k==='QSA'?[i]:[]))
+  const n=x=>x.toLocaleString('en-US')
+  archSource=d
+  return archMemo={deep,E,K,H,M,cols,rows:gridRows,attn,indexLayers:[...attn].sort((a,b)=>a-b),En:n(E),Hn:n(H),Mn:n(M),
+    kv:deep?d.kvSources??D.kvSources:[],engram:deep?d.engramLayers??D.engramLayers:[],boundary:deep?d.compressBoundary??D.compressBoundary:-1,
+    dspark:deep?d.dsparkLayers??D.dsparkLayers:[],short:deep?'DeepSeek':'Qwen4',routed:deep?'MXFP4':'FP8',scoring:deep?'sqrtsoftplus':'Softmax'}
+}
+const attnLayer=l=>arch().attn.has(l)
 const route=()=>selected()?.routes[indexLayer()]||[]
 const stateOf=r=>flight?.r===r&&r?flight.snapshot:states.get(r?.stateHash)
 const simulation=()=>source.truth==='SIMULATED LIVE'||source.originTruth==='SIMULATED LIVE'
@@ -131,11 +145,11 @@ function loadTrace(data,custom=false){
   layer=first;chosen=probe;stepAcc=0
   document.body.classList.toggle('observed',!rows.some(r=>r.probs))
   const startStep=typeof loadTrace._start==='number'?cap(loadTrace._start,0,rows.length-1):cursor
-  const startView=typeof loadTrace._view==='number'?loadTrace._view:(!qwen()||data.mode==='nvme-3tier'?3:0)
+  const startView=typeof loadTrace._view==='number'?loadTrace._view:(!rich3d()||data.mode==='nvme-3tier'?3:0)
   const quiet=!!loadTrace._quiet
   loadTrace._start=loadTrace._view=loadTrace._quiet=undefined
   paceHz=8;speed=$('#speed').value='step8'
-  seek(startStep,false);tiers=!qwen()||data.mode==='nvme-3tier';changeView(startView);pause(reduced)
+  seek(startStep,false);tiers=!rich3d()||data.mode==='nvme-3tier';changeView(startView);pause(reduced)
   if(!quiet)toast((presetLabel||'Recorded trace')+' · '+rows.length+' steps')
 }
 async function loadFile(f){
@@ -172,7 +186,7 @@ function ingest(raw,c,via){
     c.boot=d.boot_id;c.key=JSON.stringify([d.model,d.rev,d.hardware,d.mode,d.truth,d.layers,d.experts,d.topK])
     speed=$('#speed').value='live';pause(false)
     layer=Math.min(17,d.layers.length-1);chosen=-1
-    tiers=d.mode==='nvme-3tier'||!qwen()
+    tiers=d.mode==='nvme-3tier'||!rich3d()
   }
   if(snapshot){
     if(!add.length&&c.hash!==d.states_hash&&!rows.some(r=>r.stateHash===c.hash))states.delete(c.hash)
@@ -298,17 +312,19 @@ function layoutInspector(){
   const key=JSON.stringify([source.layers,source.experts,source.model])
   if(topologyKey===key)return
   topologyKey=key
-  const cols=Math.ceil(Math.sqrt(Math.min(1024,source.experts)))
+  const {cols,rows:gridRows,deep}=arch()
   $('#cells').style.gridTemplateColumns='repeat('+cols+',1fr)'
+  $('#cells').style.aspectRatio=deep?cols+' / '+gridRows:''
   html('#cells',many(Math.min(1024,source.experts),i=>'<button data-id="'+i+'" aria-label="Expert '+i+'"></button>').join(''))
   $('#layers').style.gridTemplateColumns='repeat('+source.layers.length+',1fr)'
-  html('#layers',source.layers.map((k,l)=>'<button style="color:'+(k==='QSA'?'#f2a6c8':'#e4e0d8')+'" data-layer="'+l+'" title="L'+pad(l+1)+' · '+esc(k)+'"><i></i></button>').join(''))
-  txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':source.layers.length+' layers')
+  html('#layers',source.layers.map((k,l)=>'<button style="color:'+(attnLayer(l)?'#f2a6c8':'#e4e0d8')+'" data-layer="'+l+'" title="L'+pad(l+1)+' · '+esc(k)+'"><i></i></button>').join(''))
+  const count=k=>source.layers.filter(x=>x===k||x.split('+').includes(k)).length
+  txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':ds()?count('KVS')+' KV  ·  '+count('IDX')+' IDX  ·  '+count('ENG')+' ENG':source.layers.length+' layers')
 }
 function highlight(){
   const l=indexLayer(),e=focusId()
   all('#layers button').forEach((b,i)=>b.setAttribute('aria-current',i===l))
-  html('#dive',esc('L'+pad(l+1)+' · '+source.layers[l])+(qwen()?glyph('out'):''))
+  html('#dive',esc('L'+pad(l+1)+' · '+source.layers[l])+(rich3d()?glyph('out'):''))
   const tier=stateOf(selected())?.tiers[l*source.experts+e]
   const location=({G:'GPU',R:'RAM',N:'NVMe'})[tier]
   txt('#expert',e<0?route().length+' / '+source.experts:'E'+pad(e,3)+(route().includes(e)?' · active':' · inactive')+(location?' · '+location:''))
@@ -321,8 +337,10 @@ function inspector(){
   if(!connection)txt('#sourceText',presetLabel||(sourceKind==='demo'?'Simulator':'Trace file'))
   txt('#truth',live&&transport==='Offline'?'OFFLINE · '+source.truth:source.truth+(source.originTruth==='SIMULATED LIVE'?' · SIMULATED':''))
   $('#truth').className='badge '+(live&&!sim&&transport!=='Offline'?'live':sim?'':'file')
+  // A full-microscope capture's speed is the instrumented tensor-dump rate, never the engine's decode speed: say so.
+  const inst=activePreset==='microscope'||activePreset==='deepseek'||/microscope/i.test(source.scope||''),rl=$('#rateLabel')
+  if(rl){rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?ds()?'Instrumented full-tensor dump rate across all 40 layers, not DeepSeek-V4.1-Flash decode speed':'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#rate',fmt(s.tokS,1));txt('#al',fmt(s.acceptedLen));txt('#round',fmt(s.roundMs,1))
-  const rl=$('#rateLabel');if(rl){const inst=activePreset==='microscope'||/microscope/i.test(source.scope||'');rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#kv',s.draftKV===undefined?'—':s.draftKV+' B')
   const sample=(flight&&rows[at]!==r?[r]:rows.slice(Math.max(0,at-31),at+1)).map(x=>x.stats?.tokS),valid=sample.filter(finite)
   const lo=Math.min(...valid),hi=Math.max(...valid)

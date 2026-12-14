@@ -1,5 +1,6 @@
 
-// Prism v1 + v1.1 · shared by browser modules and Node 22. Units are part of the keys.
+// Prism v1 + v1.1 + v1.2 · shared by browser modules and Node 22. Units are part of the keys.
+// v1.2 adds DeepSeek-V4.1-Flash topology metadata, Hyper-Connection weights and Engram lookups. Every addition is optional.
 export function validateAtlas(d){
   const bad=s=>{throw new TypeError('Prism v1 · '+s)}
   const has=(s,a)=>a.includes(s)
@@ -109,9 +110,31 @@ export const qwenShape = {model:'Qwen4-35B-A3B-FP8',layers:atlasLayers,experts:2
 export function isQwen(d){
   return d.model===qwenShape.model && d.experts===256 && d.topK===8 && list(d.layers,40,(k,i)=>k===atlasLayers[i])
 }
+// Prism v1.2 · DeepSeek-V4.1-Flash: 40 layers of SWA, KV-source, indexer and Engram kinds, 384 experts, top 6.
+export const deepseekKinds = ['SWA','ENG','KVS','KVS+ENG','IDX']
+export const deepseekShape = {model:'DeepSeek-V4.1-Flash-1214',experts:384,topK:6,hiddenSize:5120,moeIntermediate:2304,hcMult:4,
+  kvSources:[2,8,14,20],indexLayers:[2,8,14,20,24,28,32,36],engramLayers:[1,14],compressBoundary:20,dsparkLayers:[37,38,39]}
+export const deepseekLayers = Array.from({length:40},(_,i)=>i===1?'ENG':i===14?'KVS+ENG':[2,8,20].includes(i)?'KVS':[24,28,32,36].includes(i)?'IDX':'SWA')
+export function isDeepSeek(d){
+  return /^DeepSeek-V4\.1-Flash/.test(d?.model??'') && d.experts===384 && d.topK===6 && list(d.layers,40,k=>deepseekKinds.includes(k))
+}
+export const isRich3D = d => isQwen(d) || isDeepSeek(d)
 function topology(d){
   requireThat(str(d.model)&&Array.isArray(d.layers)&&d.layers.length>0&&d.layers.length<=256&&d.layers.every(str)
     &&natural(d.experts)&&d.experts<=65536&&natural(d.topK)&&d.topK>0&&d.topK<=Math.min(64,d.experts),'topology')
+  for(const k of ['hiddenSize','moeIntermediate'])if(d[k]!==undefined)requireThat(natural(d[k])&&d[k]>=64&&d[k]<=32768,k)
+  if(d.hcMult!==undefined)requireThat(natural(d.hcMult)&&d.hcMult>=1&&d.hcMult<=16,'hcMult')
+  const layerIndex=l=>natural(l)&&l<d.layers.length
+  for(const k of ['kvSources','indexLayers','engramLayers','dsparkLayers'])
+    if(d[k]!==undefined)requireThat(Array.isArray(d[k])&&d[k].length<=d.layers.length&&d[k].every(layerIndex)&&new Set(d[k]).size===d[k].length,k)
+  if(d.compressBoundary!==undefined)requireThat(layerIndex(d.compressBoundary),'compressBoundary')
+}
+// Matrix shapes follow the model: [rows, cols] for W_gate, W_up, W_down, W_router and the router input.
+export const dimsOf = d => {const H=d.hiddenSize??2048,M=d.moeIntermediate??512;return {gate:[M,H],up:[M,H],down:[H,M],router:[d.experts,H],input:[1,H]}}
+function engramOK(e){
+  requireThat(e&&typeof e==='object'&&!Array.isArray(e)&&finite(e.gate)&&e.gate<=1&&finite(e.norm)&&list(e.heads,8,finite)
+    &&Array.isArray(e.ngrams)&&e.ngrams.length<=12&&e.ngrams.every(g=>[2,3,4].includes(g?.n)&&typeof g.text==='string'&&g.text.length>0&&g.text.length<=256
+      &&(g.hash===undefined||natural(g.hash))&&(g.norm===undefined||finite(g.norm))),'Engram lookup')
 }
 function statsOK(s){
   requireThat(s && typeof s==='object'&&!Array.isArray(s),'stats')
@@ -173,15 +196,17 @@ function telemetry(r,d){
       if(s.logits!==undefined)requireThat(tensor(s.logits,d.experts,Number.isFinite),'router logits')
       if(s.channels!==undefined){
         requireThat(s.channels&&typeof s.channels==='object'&&!Array.isArray(s.channels),'expert channels')
-        for(const [id,x] of Object.entries(s.channels))requireThat((id==='shared'||natural(+id)&&+id<d.experts)&&tensor(x,512,Number.isFinite),'SwiGLU channels')
+        for(const [id,x] of Object.entries(s.channels))requireThat((id==='shared'||natural(+id)&&+id<d.experts)&&tensor(x,d.moeIntermediate??512,Number.isFinite),'SwiGLU channels')
       }
-      if(s.inputVec!==undefined)requireThat(tensor(s.inputVec,2048,Number.isFinite),'MoE input vector')
+      if(s.inputVec!==undefined)requireThat(tensor(s.inputVec,d.hiddenSize??2048,Number.isFinite),'MoE input vector')
+      for(const key of ['hcPre','hcPost'])if(s[key]!==undefined)requireThat(tensor(s[key],d.hcMult??4,Number.isFinite),key)
+      if(s.engram!==undefined)engramOK(s.engram)
       if(s.attn!==undefined)requireThat(Array.isArray(s.attn)&&s.attn.length<=32&&s.attn.every((a,k)=>natural(a?.pos)&&finite(a.w)&&a.w<=1&&(!k||a.w<=s.attn[k-1].w))
         &&s.attn.reduce((t,a)=>t+a.w,0)<=1.000001,'attention weights')
       if(s.tiles!==undefined){
         requireThat(Array.isArray(s.tiles)&&s.tiles.length<=16,'weight tiles')
         for(const t of s.tiles){
-          const dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[d.experts,2048]}[t?.matrix]
+          const dims=t?.matrix==='input'?undefined:dimsOf(d)[t?.matrix]
           requireThat(Array.isArray(dims)&&[t.row0,t.col0,t.rows,t.cols].every(natural)&&t.rows>=1&&t.cols>=1&&t.rows*t.cols<=4096&&
             t.row0+t.rows<=dims[0]&&t.col0+t.cols<=dims[1]&&tensor(t.data,t.rows*t.cols,Number.isFinite),'tile bounds')
           requireThat(t.matrix==='router'?t.expert===undefined:t.expert==='shared'||natural(t.expert)&&t.expert<d.experts,'tile owner')
@@ -191,7 +216,7 @@ function telemetry(r,d){
         requireThat(Array.isArray(s.taps)&&s.taps.length<=4096,'tensor samples')
         const seen=new Set()
         for(const tap of s.taps){
-          const dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[d.experts,2048],input:[1,2048]}[tap?.matrix]
+          const dims=dimsOf(d)[tap?.matrix]
           requireThat(Array.isArray(dims)&&natural(tap.row)&&natural(tap.col)&&tap.row<dims[0]&&tap.col<dims[1]&&Number.isFinite(tap.value),'tensor coordinate')
           const ffn=['gate','up','down'].includes(tap.matrix)
           requireThat(ffn?tap.expert==='shared'||natural(tap.expert)&&tap.expert<d.experts:tap.expert===undefined,'matrix owner')
@@ -200,7 +225,7 @@ function telemetry(r,d){
           seen.add(address)
         }
       }
-      if(s.mixer!==undefined)requireThat(tensor(s.mixer,16,Number.isFinite),'mixer')
+      if(s.mixer!==undefined)requireThat(tensor(s.mixer,(d.hcMult??4)**2,Number.isFinite),'mixer')
       if(s.surface!==undefined)requireThat(tensor(s.surface,128*128,Number.isFinite),'GDN plane')
       if(s.surface32!==undefined)requireThat(tensor(s.surface32,32*32,Number.isFinite),'GDN block plane')
       if(s.pages!==undefined)requireThat(tensor(s.pages,512,finite),'page groups')

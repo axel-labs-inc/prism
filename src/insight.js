@@ -1,5 +1,6 @@
 // Prism v5 · insight lenses: provenance, token compare, expert biography, QSA attention beams, logit lens,
-// all-256 router logits and real FP8 weight tiles. Every number is read from the trace; absent tensors stay absent.
+// all-E router logits and real FP8/MXFP4 weight tiles. v1.2 adds DeepSeek's Engram microscope and the Sinkhorn mixer.
+// Every number is read from the trace; absent tensors stay absent.
 let compare=null,promptOn=true,bioCache=null,bioPlay=null,beamKey='',ribbonGlide=null
 const INK='#0a0a0a',IVORY='#f3f0ea',BODY='#e4e0d8',SOFT='#d6d1c7',GREEN='#9fd27a',PINK='#f2a6c8'
 
@@ -28,7 +29,7 @@ function cutoff(r=selected(),l=layer){
   const v=dense(r?.slices?.[l]).logits;if(!v)return null
   const raw=r.slices[l].logits,step=isQ8(raw)?Math.abs(raw.scale):0,inR=new Set(r.routes?.[l]??[])
   const order=many(v.length,i=>i).sort((a,b)=>v[b]-v[a]||(inR.has(b)-inR.has(a))||a-b)
-  const gap=v[order[7]]-v[order[8]]
+  const K=source.topK,gap=v[order[K-1]]-v[order[K]]
   return {v,order,gap,step,tied:step>0&&gap<step/2}
 }
 const gapText=c=>c.tied?'tie at Q8 (step '+c.step.toFixed(3)+')':c.gap.toFixed(3)
@@ -54,7 +55,7 @@ function sharpest(d){
   return best
 }
 function compareWith(row){
-  if(!row||!qwen()||!rows.length)return
+  if(!row||!rich3d()||!rows.length)return
   if(flight)leaveFlight()
   if(row===selected()){const i=rows.indexOf(row);row=rows[i>0?i-1:i+1];if(!row)return}
   compare={b:row}
@@ -74,7 +75,7 @@ function endCompare(){
 }
 function syncCompare(){
   const b=$('#compare')
-  if(b){b.setAttribute('aria-pressed',!!compare);b.hidden=!qwen()}
+  if(b){b.setAttribute('aria-pressed',!!compare);b.hidden=!rich3d()}
 }
 
 // ---------- Expert biography · every token one expert handled ----------
@@ -120,8 +121,9 @@ function bioStep(){
 // ---------- QSA attention beams over the token tape ----------
 function beamLayer(){
   if(flight||view>1||scopeState||!rows.length||film)return -1
+  // Beams follow the selected layer only: a hover sweep across the stack never pops the beam bar or moves the tape.
   const l=layer
-  return source.layers[l]==='QSA'&&selected()?.slices?.[l]?.attn?.length?l:-1
+  return attnLayer(l)&&selected()?.slices?.[l]?.attn?.length?l:-1
 }
 function tapeItems(){
   const l=beamLayer()
@@ -145,6 +147,7 @@ const beamWeight=(t,p)=>t?.attn.find(a=>a.pos===p)?.w
 function drawBeams(){
   const svg=$('#beams'),bar=$('#beamBar'),t=beamTargets()
   if(document.body.classList.contains('beaming')!==!!t){document.body.classList.toggle('beaming',!!t);frameTargets()}
+  // Clear unconditionally: a tape scroll can wipe beamKey just before the layer leaves QSA/IDX, which used to orphan the arches.
   if(!t){if(svg.innerHTML)svg.innerHTML='';beamKey='';bar.hidden=true;hideBeamTip();return}
   const tape=$('.tape'),foot=$('footer').getBoundingClientRect(),tb=tape.getBoundingClientRect(),narrow=innerWidth<941
   const H=narrow?66:96,base=tb.top-foot.top+2
@@ -175,7 +178,9 @@ function drawBeams(){
   const key=out+offN
   if(key!==beamKey){svg.innerHTML=out;beamKey=key}
   bar.hidden=false
-  html('#beamLabel','L'+pad(t.l+1)+' · Attention<span class="long"> lookback (QSA)</span>')
+  // Plain words first: what the pink arches are, then the layer kind that draws them.
+  const kind=ds()?source.layers[t.l].startsWith('KVS')?'KVS':'IDX':'QSA'
+  html('#beamLabel','L'+pad(t.l+1)+' · <span class="long">Attention </span>lookback ('+kind+')')
   // Name the strongest reads so a prompt word far off the tape (often the biggest one) is never just a dashed line.
   const top=t.attn.slice().sort((a,b)=>b.w-a.w).slice(0,3).map(a=>'<b>'+rich(showText(t.label(a.pos)??'#'+a.pos))+'</b> '+(a.w*100).toFixed(1)+'%')
   // Phones keep the strongest target and the count; the runners-up and off-tape share join on wider screens.
@@ -189,7 +194,7 @@ function beamTip(k,anchor){
   if(!a)return hideBeamTip()
   const tip=$('#beamTip'),foot=$('footer').getBoundingClientRect(),r=anchor.getBoundingClientRect()
   tip.innerHTML=('<strong>'+(a.w*100).toFixed(1)+'% attention '+glyph('arrow')+' '+rich(showText(t.label(a.pos)??'#'+a.pos))+'</strong><small>'+esc('L'+pad(t.l+1)+' · '+t.where(a.pos)+(a.pos===t.read?(writes()?' · the token it read':' · itself'):''))+'</small>'+
-    '<p>Sparse attention reads this exact earlier token. Gated DeltaNet layers keep only a compressed running memory, so these beams are how the model recalls something precisely.</p>')
+    '<p>'+(ds()?'The sparse indexer picked this earlier token out of the shared KV cache. Sliding-window layers see only the last 128 tokens, so these beams are how the model reaches far context.':'Sparse attention reads this exact earlier token. Gated DeltaNet layers keep only a compressed running memory, so these beams are how the model recalls something precisely.')+'</p>')
   tip.hidden=false
   // Float above the beam label so the tip never hides the arcs it explains or the Prompt toggle.
   const bar=$('#beamBar').getBoundingClientRect(),x=cap(r.left+r.width/2-foot.left,140,foot.width-140),y=Math.min(r.top,bar.top)-foot.top
@@ -269,27 +274,27 @@ const hitAt=(hits,x,y)=>hits?.find(h=>x>=h[0]&&x<=h[2]&&y>=h[1]&&y<=h[3])?.[4]
 // ---------- Custom fields (scope protocol: draw, hits, profile, activate) ----------
 function compareField(){
   const a=selected(),b=compare?.b??a,d=divergence(a,b),sharp=sharpest(d)
-  return {custom:true,name:'Twin-stream divergence',desc:'Each column is a layer. Green is token A’s eight experts, pink is token B’s, ivory is an expert both used. The band narrows where the routes split.',
+  return {custom:true,name:'Twin-stream divergence',desc:'Each column is a layer. Green is token A’s '+numWord(source.topK)+' experts, pink is token B’s, ivory is an expert both used. The band narrows where the routes split.',
     width:source.layers.length,height:1,count:source.layers.length,labels:['Layer'],origin:provenance(true,'routes'),current:'',a,b,d,sharp,
     get:i=>d[i]?.jaccard,draw:drawRibbon,profile:(p,w,h)=>bars(p,w,h,d.map(x=>x?.jaccard),scopeState.i,IVORY),activate:i=>{if(i!==layer)setLayer(i)}}
 }
 function drawRibbon(g,w,h,f){
   const {a,b,d,sharp}=f,n=d.length,x0=30,x1=w-6,cw=(x1-x0)/n
-  const top=58,ch=Math.max(6,Math.min(17,(h-200)/18.5)),gap=Math.max(26,ch*2.4)
-  const yA=top,yMid=top+8*ch+gap/2,yB=top+8*ch+gap,yEnd=yB+8*ch
+  const K=source.topK,top=58,ch=Math.max(6,Math.min(17*8/K,(h-200)/(2*K+2.5))),gap=Math.max(26,ch*2.4)
+  const yA=top,yMid=top+K*ch+gap/2,yB=top+K*ch+gap,yEnd=yB+K*ch
   const hits=f.hits=[]
   tokenInk(g,'A  '+tokenLabel(a),0,16,{color:GREEN,size:13,weight:500})
   const wa=g.measureText('A  '+tokenLabel(a)).width
   ink(g,'vs',wa+16,16,{color:SOFT,size:11})
   tokenInk(g,'B  '+tokenLabel(b),wa+42,16,{color:PINK,size:13,weight:500})
   const wb=g.measureText('B  '+tokenLabel(b)).width
-  if(wa+42+wb+190<w)ink(g,'40 layers  ·  8 + 8 experts',w,16,{align:'right',color:SOFT,size:11})
+  if(wa+42+wb+190<w)ink(g,n+' layers  ·  '+K+' + '+K+' experts',w,16,{align:'right',color:SOFT,size:11})
   const wmax=Math.max(1e-9,...[a,b].flatMap(r=>(r.weights??[]).flat().filter(finite)))
   for(let l=0;l<n;l++){
     const x=x0+l*cw,row=d[l]
     for(const [r,y0,c] of [[a,yA,GREEN],[b,yB,PINK]]){
       const ids=r.routes[l],other=(r===a?b:a).routes[l]
-      for(let j=0;j<8;j++){
+      for(let j=0;j<K;j++){
         const e=ids?.[j],w2=r.weights?.[l]?.[j],sh=e!==undefined&&other?.includes(e)
         g.fillStyle=e===undefined?IVORY:sh?IVORY:c
         g.globalAlpha=e===undefined?.05:sh?.94:.16+.74*Math.sqrt((w2??.5*wmax)/wmax)
@@ -305,7 +310,7 @@ function drawRibbon(g,w,h,f){
   for(let l=0;l<n;l++){const x=x0+(l+.5)*cw;l?g.lineTo(x,yMid-half(l)):g.moveTo(x,yMid-half(l))}
   for(let l=n-1;l>=0;l--)g.lineTo(x0+(l+.5)*cw,yMid+half(l))
   g.closePath();g.fillStyle=IVORY;g.globalAlpha=.78;g.fill();g.globalAlpha=1
-  ink(g,'A',x0-10,yA+4*ch+4,{color:GREEN,align:'right',weight:500});ink(g,'B',x0-10,yB+4*ch+4,{color:PINK,align:'right',weight:500})
+  ink(g,'A',x0-10,yA+K/2*ch+4,{color:GREEN,align:'right',weight:500});ink(g,'B',x0-10,yB+K/2*ch+4,{color:PINK,align:'right',weight:500})
   ink(g,'BOTH',x0-8,yMid+3.5,{color:IVORY,align:'right',size:8.5})
   // Routing weight delta under the streams.
   const yD=yEnd+30,hD=Math.max(24,Math.min(46,h-yD-40))
@@ -316,7 +321,7 @@ function drawRibbon(g,w,h,f){
   ink(g,'WEIGHT DELTA',x0,yD-6,{color:SOFT,size:10})
   for(let l=0;l<n;l+=4){
     const x=x0+(l+3.5)*cw
-    ink(g,'L'+pad(l+4),x,yD+hD+18,{align:'center',size:10,color:source.layers[l+3]==='QSA'?PINK:SOFT})
+    ink(g,'L'+pad(l+4),x,yD+hD+18,{align:'center',size:10,color:attnLayer(l+3)?PINK:SOFT})
   }
   if(sharp){
     const x=x0+(sharp.l+.5)*cw
@@ -412,7 +417,7 @@ function drawLens(g,w,h,f){
   for(let l=0;l<n;l++){
     const y=top+l*rh,yb=y+rh*.72,row=L?.[l],sel=l===scopeState.i,size=Math.min(12,rh*.8)
     if(sel){g.fillStyle='rgba(238,235,229,.09)';roundRect(g,-6,y,w+12,rh,6)}
-    ink(g,'L'+pad(l+1),0,yb,{size:Math.min(10.5,size),color:source.layers[l]==='QSA'?PINK:SOFT})
+    ink(g,'L'+pad(l+1),0,yb,{size:Math.min(10.5,size),color:attnLayer(l)?PINK:SOFT})
     if(row?.length){
       const [a,b2,c]=row
       tokenInk(g,a.text,c1,yb,{size,color:a.text===final?GREEN:IVORY,max:c2-c1-10,alpha:.55+.45*Math.min(1,a.p*2.5)})
@@ -426,32 +431,44 @@ function drawLens(g,w,h,f){
     hits.push([-6,y,w+6,y+rh,l])
   }
 }
+// Relative router belief per expert, peak 1: softmax on Qwen4; sqrtsoftplus affinity on DeepSeek, which
+// selects by affinity and never normalizes over all 384 experts.
+const softplus=x=>x>20?x:Math.log1p(Math.exp(x))
+function relBelief(v){
+  if(ds()){const a=Array.from(v,x=>Math.sqrt(softplus(x))),m=Math.max(1e-12,...a);return a.map(x=>x/m)}
+  const m=Math.max(...v);return Array.from(v,x=>Math.exp(x-m))
+}
 function logitField(){
-  const s=slice(),c=cutoff(),v=c.v,ids=route(),order=c.order,rankOf=new Map(order.map((e,k)=>[e,k]))
-  const max=v[order[0]],z=v.reduce((t,x)=>t+Math.exp(x-max),0)
-  // The profile is the cumulative softmax mass by rank: how much of the router's belief the top 8 actually hold.
-  let run=0;const mass=order.map(e=>run+=Math.exp(v[e]-max)/z)
-  return {custom:true,name:'Router logits',mass,cut:c,desc:'The router scores all 256 experts for this token. Only the eight highest scores open a switch, so the gap between #8 and #9 decides who joins.',
-    width:16,height:16,count:256,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>Math.exp(v[e]-max)/z,
-    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,8);ink(p,'CUMULATIVE SOFTMAX BY RANK',8*w/256+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
+  const s=slice(),c=cutoff(),v=c.v,ids=route(),order=c.order,rankOf=new Map(order.map((e,k)=>[e,k])),{E,K,cols,rows:gr,deep,En}=arch()
+  const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)
+  // The profile is the cumulative belief by rank: how much of the router's belief the top K actually hold.
+  let run=0;const mass=order.map(e=>run+=b[e]/z)
+  return {custom:true,name:'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts for this token. sqrtsoftplus turns each score into an affinity; only the '+numWord(K)+' highest open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.':'The router scores all 256 experts for this token. Only the eight highest scores open a switch, so the gap between #8 and #9 decides who joins.',
+    width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
+    aff:e=>Math.sqrt(softplus(v[e])),topSum:order.slice(0,K).reduce((t,e)=>t+Math.sqrt(softplus(v[e])),0),
+    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE AFFINITY BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/E+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
 }
 function drawLogits(g,w,h,f){
   const {v,order,rankOf,ids}=f,hits=f.hits=[],lo=v[order.at(-1)],hi=v[order[0]],norm=x=>(x-lo)/Math.max(1e-9,hi-lo)
-  ink(g,'L'+pad(layer+1)+' · 256 router logits',0,16,{size:13,weight:500})
-  ink(g,'Top 8 open',w,16,{align:'right',color:GREEN,size:11})
-  const S=Math.min(h-176,w*.46),cs=S/16,top=36
-  for(let e=0;e<256;e++){
-    const x=(e%16)*cs,y=top+(e>>4)*cs,sel=ids.includes(e),t=norm(v[e])
+  const {E,K,cols,rows:gr,En}=arch(),R=2*K
+  ink(g,'L'+pad(layer+1)+' · '+En+' router logits',0,16,{size:13,weight:500})
+  ink(g,'Top '+K+' open',w,16,{align:'right',color:GREEN,size:11})
+  // The grid keeps the 3D switchboard's shape: 16 × 16 on Qwen4, 16 rows × 24 columns on DeepSeek.
+  const S=Math.min(h-176,w*.46),cs=Math.min(S/gr,(w*.5)/cols),GW=cs*cols,top=36
+  for(let e=0;e<E;e++){
+    const x=(e%cols)*cs,y=top+Math.floor(e/cols)*cs,sel=ids.includes(e),t=norm(v[e])
     g.fillStyle=sel?GREEN:IVORY;g.globalAlpha=sel?.55+.45*t:.04+.5*t*t
     roundRect(g,x+1,y+1,cs-2,cs-2,2)
     if(e===scopeState.i){g.globalAlpha=1;g.strokeStyle=IVORY;g.lineWidth=1.6;g.strokeRect(x+.5,y+.5,cs-1,cs-1);g.lineWidth=1}
     hits.push([x,y,x+cs,y+cs,e])
   }
   g.globalAlpha=1
-  // Ranks 1–16 with the cutoff between #8 and #9.
-  const rx=S+28,rw=w-rx,rh=(S-18)/16,label=Math.min(64,rw*.28)
-  for(let k=0;k<16;k++){
-    const e=order[k],y=top+k*rh+(k>=8?18:0),win=k<8,t=norm(v[e])
+  // Ranks 1–2K with the cutoff between #K and #K+1.
+  // DeepSeek's rank list keeps at least 13 px a row: on a phone it runs below the small grid and the sorted curve moves down.
+  const LH=Math.max(S,gr*cs,E>256?(K+1)*13+18:0),RR=E>256?cap(Math.floor((LH-18)/13),K+1,R):R
+  const rx=GW+28,rw=w-rx,rh=((E>256?LH:S)-18)/RR,label=Math.min(64,rw*.28)
+  for(let k=0;k<RR;k++){
+    const e=order[k],y=top+k*rh+(k>=K?18:0),win=k<K,t=norm(v[e])
     ink(g,'E'+pad(e,3),rx,y+rh*.7,{size:11,color:e===scopeState.i?IVORY:win?GREEN:BODY,weight:e===scopeState.i?500:400})
     g.fillStyle=win?GREEN:IVORY;g.globalAlpha=win?.85:.34
     roundRect(g,rx+label,y+rh*.32,Math.max(2,(rw-label-58)*t),Math.max(3,rh*.36),2)
@@ -459,31 +476,32 @@ function drawLogits(g,w,h,f){
     ink(g,v[e].toFixed(3),w,y+rh*.7,{align:'right',size:11,color:BODY})
     hits.push([rx,y,w,y+rh,e])
   }
-  const cy=top+8*rh+9,cut=f.cut.tied?'CUTOFF · #8 AND #9 TIE AT Q8':'CUTOFF · #9 MISSED BY '+f.cut.gap.toFixed(3)
+  const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
   g.font='400 9.5px "IBM Plex Mono",monospace'
   const lw=g.measureText(cut).width
   g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
   ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
-  // All 256, sorted, square-root rank axis like the 3D view.
-  const sy=top+S+40,sh=Math.max(40,h-sy-26),X=k=>Math.sqrt(k/255)*(w-2)+1
+  // All E, sorted, square-root rank axis like the 3D view.
+  const sy=top+(E>256?LH:Math.max(S,gr*cs))+40,sh=Math.max(40,h-sy-26),X=k=>Math.sqrt(k/(E-1))*(w-2)+1,bw=E>256?1:1.2
   g.strokeStyle='rgba(243,240,234,.14)';g.beginPath();g.moveTo(0,sy+sh+.5);g.lineTo(w,sy+sh+.5);g.stroke()
-  for(let k=0;k<256;k++){
+  for(let k=0;k<E;k++){
     const e=order[k],t=norm(v[e]),x=X(k)
-    g.fillStyle=k<8?GREEN:IVORY;g.globalAlpha=e===scopeState.i?1:k<8?.9:.38
-    g.fillRect(x-.6,sy+sh*(1-t),1.2,sh*t)
+    g.fillStyle=k<K?GREEN:IVORY;g.globalAlpha=e===scopeState.i?1:k<K?.9:.38
+    g.fillRect(x-bw/2,sy+sh*(1-t),bw,sh*t)
     hits.push([x-2,sy,x+2,sy+sh,e])
   }
   g.globalAlpha=1
-  const cx=(X(7)+X(8))/2
+  const cx=(X(K-1)+X(K))/2
   g.strokeStyle=GREEN;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,sy-8);g.lineTo(cx,sy+sh+6);g.stroke();g.setLineDash([])
-  ink(g,'ALL 256 · SORTED',0,sy-10,{color:SOFT,size:10});ink(g,'RANK · √ SCALE',w,sy+sh+18,{align:'right',color:SOFT,size:10})
+  ink(g,'ALL '+En+' · SORTED',0,sy-10,{color:SOFT,size:10});ink(g,'RANK · √ SCALE',w,sy+sh+18,{align:'right',color:SOFT,size:10})
   const sel=X(rankOf.get(scopeState.i))
   g.strokeStyle=IVORY;g.beginPath();g.moveTo(sel,sy-4);g.lineTo(sel,sy+sh+4);g.stroke()
 }
 function tileField(type,t){
   const owner=type==='router'?undefined:t.expert,s=slice(),x=s.inputVec,h=type==='down'?s.channels?.[owner]:null
   const term=k=>{const r=Math.floor(k/t.cols),c=k%t.cols,col=t.col0+c,input=type==='down'?h?.[col]:x?.[col];return finite(Math.abs(input))?input*t.data[k]:undefined}
-  return {name:'W_'+type,desc:{gate:'This weight multiplies one input feature. The 2,048 products in its row add up to one gate value, which SiLU turns into a soft on/off switch.',up:'This weight multiplies one input feature. The 2,048 products in its row add up to one candidate feature that the gate then scales.',down:'This weight carries one SwiGLU channel into one coordinate of the residual update. Each output row sums 512 such terms.',router:'This weight lets one input feature vote for one expert. The 2,048 votes in a row add up to that expert’s router logit.'}[type],
+  const {Hn,Mn}=arch()
+  return {name:'W_'+type,desc:{gate:'This weight multiplies one input feature. The '+Hn+' products in its row add up to one gate value, which SiLU turns into a soft on/off switch.',up:'This weight multiplies one input feature. The '+Hn+' products in its row add up to one candidate feature that the gate then scales.',down:'This weight carries one SwiGLU channel into one coordinate of the residual update. Each output row sums '+Mn+' such terms.',router:'This weight lets one input feature vote for one expert. The '+Hn+' votes in a row add up to that expert’s router logit.'}[type],
     width:t.cols,height:t.rows,get:k=>t.data[k],origin:provenance(true,'tensor'),labels:['Row','Col'],tile:t,type,term,owner,
     current:'L'+pad(layer+1)+' · '+source.layers[layer],
     title:'W_'+type+(owner===undefined?'':' · '+(owner==='shared'?'shared':'E'+pad(owner,3)))+'  /  rows '+t.row0+'–'+(t.row0+t.rows-1)+' · cols '+t.col0+'–'+(t.col0+t.cols-1),
@@ -493,7 +511,7 @@ function tileField(type,t){
 }
 function tileStart(f,abs){
   // Enter at the requested cell when the tile holds it, otherwise at its strongest live term.
-  const t=f.tile,dims={gate:[512,2048],up:[512,2048],down:[2048,512],router:[source.experts,2048]}[f.type]
+  const t=f.tile,dims=dimsOf(source)[f.type]
   if(abs>=0){
     const r=Math.floor(abs/dims[1]),c=abs%dims[1]
     if(f.type==='down'){if(c>=t.col0&&c<t.col0+t.cols)return Math.floor(t.rows/2)*t.cols+c-t.col0}
@@ -519,4 +537,130 @@ function bars(p,w,h,vals,mark,color,cut){
   p.globalAlpha=1
   if(cut){p.fillStyle=GREEN;p.fillRect(cut*w/n-.5,0,1,h)}
   if(mark>=0){p.fillStyle=IVORY;p.fillRect((mark+.5)*w/n,0,1,h)}
+}
+
+// ---------- DeepSeek-V4.1 · Engram microscope ----------
+// Hashed 2-, 3- and 4-grams of the latest tokens fetch static rows from a 384M-row table in host RAM.
+// Eight heads read the fetched rows; one gate decides how much joins the residual. All values come from the trace.
+const ENGRAM_LINE='Static n-gram knowledge lives in host RAM so the GPU’s experts stay free for reasoning!'
+function openEngram(l){
+  if(!ds())return
+  const banks=arch().engram
+  if(!banks.includes(l))l=banks[0]
+  if(l!==layer)markLayer(l)
+  inspectPoint('engram',0,{l},!!scopeState&&scopeState.type!=='engram')
+}
+function engramField(){
+  const l=layer,e=slice().engram,n=Math.max(1,e?.ngrams?.length??0)
+  const run=rows.map(r=>r.slices?.[l]?.engram?.gate)
+  return {custom:true,name:'Engram lookup',desc:ENGRAM_LINE+' Each n-gram hashes to one row of a 384M-row table; eight heads read it and a gate decides how much joins the residual.',
+    width:n,height:1,count:n,labels:['N-gram'],origin:provenance(!!e,'engram'),current:'L'+pad(l+1)+' · '+source.layers[l],e,run,
+    get:k=>e?.ngrams?.[k]?.norm,draw:drawEngram,
+    profile:(p,w,h)=>{ink(p,'GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
+}
+function drawEngram(g,w,h,f){
+  const {e,run}=f,hits=f.hits=[],l=layer,narrow=w<440
+  ink(g,'L'+pad(l+1)+' · Engram lookup',0,16,{size:13,weight:500})
+  ink(g,e?'Gate '+e.gate.toFixed(3):'No lookup recorded',w,16,{align:'right',color:GREEN,size:11})
+  // The sentence that explains why Engram exists, set as the view's thesis.
+  g.font='400 12.5px "Instrument Sans","Helvetica Neue",Helvetica,Arial,sans-serif'
+  const words=ENGRAM_LINE.split(' '),lines=[''];for(const wd of words){const t=(lines.at(-1)+' '+wd).trim();if(g.measureText(t).width>w&&lines.at(-1))lines.push(wd);else lines[lines.length-1]=t}
+  g.fillStyle=BODY;g.textAlign='left';lines.forEach((t,k)=>g.fillText(t,0,42+k*17))
+  if(!e)return
+  // N-gram rows: order, text, hash row in the 384M table, fetched-row norm.
+  const ty=42+lines.length*17+22,rh=Math.min(30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
+  ink(g,'N',0,ty-8,{size:9.5,color:SOFT});ink(g,'TOKENS',28,ty-8,{size:9.5,color:SOFT})
+  ink(g,'TABLE ROW',w*(narrow?.62:.56),ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
+  e.ngrams.forEach((x,k)=>{
+    const y=ty+k*rh,sel=k===scopeState.i
+    if(sel){g.fillStyle='rgba(238,235,229,.08)';roundRect(g,-6,y-2,w+12,rh-2,8)}
+    ink(g,x.n+'g',0,y+rh*.58,{size:11,color:GREEN})
+    tokenInk(g,x.text,28,y+rh*.58,{size:12,color:sel?IVORY:BODY,max:w*(narrow?.62:.56)-40})
+    ink(g,Number.isSafeInteger(x.hash)?'#'+(narrow?(x.hash/1e6).toFixed(1)+'M':x.hash.toLocaleString('en-US')):'—',w*(narrow?.62:.56),y+rh*.58,{size:10.5,color:SOFT,max:w*(narrow?.2:.26)})
+    const v=(x.norm??0)/peak,bw=Math.min(54,w*.1)
+    g.fillStyle='rgba(238,235,229,.09)';roundRect(g,w-bw,y+rh*.78,bw,2,1)
+    g.fillStyle=GREEN;roundRect(g,w-bw,y+rh*.78,Math.max(2,bw*v),2,1)
+    ink(g,finite(x.norm)?x.norm.toFixed(2):'—',w-bw-8,y+rh*.58,{size:10.5,align:'right',color:BODY})
+    hits.push([-6,y-2,w+6,y+rh-2,k])
+  })
+  // The 384M-row table as one rail; each lookup lands at its hash row.
+  const ry=ty+e.ngrams.length*rh+30
+  ink(g,'HOST RAM TABLE · 384M ROWS',0,ry-9,{size:9.5,color:SOFT})
+  g.fillStyle='rgba(238,235,229,.12)';g.fillRect(0,ry+6,w,2)
+  e.ngrams.forEach((x,k)=>{
+    if(!Number.isSafeInteger(x.hash))return
+    const xx=1+(x.hash/384e6)*(w-2),sel=k===scopeState.i
+    g.fillStyle=sel?IVORY:GREEN;g.globalAlpha=sel?1:.75
+    g.fillRect(xx-.75,ry-2+(x.n-2)*1.5,1.5,14-(x.n-2)*1.5)
+  })
+  g.globalAlpha=1
+  // Eight heads and the gate.
+  const hy=ry+44,hh=cap(h-hy-24,28,150),hw=Math.min(w*.55,300),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
+  ink(g,'8 HEADS',0,hy-8,{size:9.5,color:SOFT})
+  e.heads.forEach((v,k)=>{
+    const a=Math.abs(v)/hp,x=k*bw
+    g.fillStyle=v<0?PINK:GREEN;g.globalAlpha=.35+.65*a
+    roundRect(g,x+3,hy+hh*(1-a),bw-6,Math.max(2,hh*a),3)
+    g.globalAlpha=1;ink(g,'H'+(k+1),x+bw/2,hy+hh+14,{size:9.5,color:SOFT,align:'center'})
+  })
+  const gx=hw+28,gw=w-gx
+  if(gw>90){
+    ink(g,'GATE',gx,hy-8,{size:9.5,color:SOFT})
+    g.fillStyle='rgba(238,235,229,.09)';roundRect(g,gx,hy+hh/2-3,gw,6,3)
+    g.fillStyle=GREEN;roundRect(g,gx,hy+hh/2-3,Math.max(4,gw*e.gate),6,3)
+    ink(g,(e.gate*100).toFixed(1)+'% joins the residual',gx,hy+hh/2+22,{size:10.5,color:BODY,max:gw})
+    ink(g,'Norm '+e.norm.toFixed(2),gx,hy+hh/2-12,{size:10.5,color:SOFT,max:gw})
+  }
+}
+
+// ---------- DeepSeek-V4.1 · Sinkhorn stream mixer ----------
+// H_res is the 4 × 4 Sinkhorn-20 matrix that blends the four Hyper-Connection streams at this layer. Twenty finite
+// iterations end on a column normalisation: columns sum to 1 exactly, rows land close (about 5% on the real capture).
+
+function mixerField(){
+  const s=slice(),m=s.mixer,pre=s.hcPre,post=s.hcPost
+  const rowSum=r=>m?m[r*4]+m[r*4+1]+m[r*4+2]+m[r*4+3]:NaN,colSum=c=>m?m[c]+m[4+c]+m[8+c]+m[12+c]:NaN
+  let colWorst=0,rowWorst=0;if(m)for(let k=0;k<4;k++){colWorst=Math.max(colWorst,Math.abs(colSum(k)-1));rowWorst=Math.max(rowWorst,Math.abs(rowSum(k)-1))}
+  const diag=rows.length?source.layers.map((_,l)=>{const x=selected().slices?.[l]?.mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
+  return {custom:true,name:'Sinkhorn stream mixer',desc:'Twenty Sinkhorn iterations alternate row and column normalisation and finish on the columns, so every column of H_res sums to 1 and the rows land close. The four Hyper-Connection streams trade signal without growing or shrinking. hcPre weights how each stream is read; hcPost weights how the output is written back.',
+    width:4,height:4,count:16,labels:['From','To'],origin:provenance(!!m,'mixer'),current:'L'+pad(layer+1)+' · '+source.layers[layer],m,pre,post,rowSum,colSum,colWorst,rowWorst,diag,
+    get:k=>m?.[k],draw:drawMixer,
+    profile:(p,w,h)=>{ink(p,'SELF-MIX BY LAYER · DIAGONAL MEAN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,diag,layer,IVORY);p.restore()},activate:()=>{}}
+}
+function drawMixer(g,w,h,f){
+  const {m,pre,post,rowSum,colSum}=f,hits=f.hits=[],sel=scopeState.i
+  ink(g,'L'+pad(layer+1)+' · H_res · 4 × 4',0,16,{size:13,weight:500})
+  ink(g,m?'Columns ± '+f.colWorst.toExponential(1)+'  ·  rows ± '+f.rowWorst.toFixed(3):'Mixer not recorded',w,16,{align:'right',color:GREEN,size:11})
+  if(!m)return
+  const S=Math.min(w-150,h-150),cs=S/4,x0=Math.max(64,(w-S)/2-20),y0=Math.max(70,(h-S)/2+10)
+  // hcPost over the columns: how strongly the layer writes into each stream.
+  const pp=Math.max(1e-9,...(post??[1]).map(Math.abs)),pr=Math.max(1e-9,...(pre??[1]).map(Math.abs))
+  ink(g,'POST',x0-10,y0-36,{size:9.5,color:SOFT,align:'right'})
+  for(let c=0;c<4;c++){
+    const v=post?.[c],a=finite(v)?Math.abs(v)/pp:0,x=x0+c*cs
+    g.fillStyle=GREEN;g.globalAlpha=.3+.6*a;roundRect(g,x+cs*.2,y0-30,(cs*.6)*a,4,2);g.globalAlpha=1
+    ink(g,'S'+(c+1)+(finite(v)?'  '+v.toFixed(2):''),x+cs/2,y0-10,{size:10,align:'center',color:SOFT})
+  }
+  // hcPre down the rows: how strongly each stream is read into the layer.
+  ink(g,'PRE',x0-10,y0+S+20,{size:9.5,color:SOFT,align:'right'})
+  for(let r=0;r<4;r++){
+    const v=pre?.[r],a=finite(v)?Math.abs(v)/pr:0,y=y0+r*cs
+    g.fillStyle=GREEN;g.globalAlpha=.3+.6*a;roundRect(g,x0-14-40*a,y+cs/2-2,40*a,4,2);g.globalAlpha=1
+    ink(g,'S'+(r+1),x0-14,y+cs/2+16,{size:10,align:'right',color:SOFT})
+  }
+  for(let k=0;k<16;k++){
+    const r=k>>2,c=k&3,x=x0+c*cs,y=y0+r*cs,v=m[k]
+    g.fillStyle=r===c?IVORY:GREEN;g.globalAlpha=.06+.9*Math.sqrt(cap(v))
+    roundRect(g,x+2,y+2,cs-4,cs-4,6)
+    g.globalAlpha=1
+    ink(g,v.toFixed(3),x+cs/2,y+cs/2+4,{size:Math.min(12.5,cs*.2),align:'center',color:v>.45?INK:IVORY})
+    if(k===sel){g.strokeStyle=IVORY;g.lineWidth=1.6;g.strokeRect(x+1.5,y+1.5,cs-3,cs-3);g.lineWidth=1}
+    hits.push([x,y,x+cs,y+cs,k])
+  }
+  // Row sums at the right, column sums below: both stay at 1.00.
+  for(let k=0;k<4;k++){
+    ink(g,'Σ '+rowSum(k).toFixed(3),x0+S+12,y0+k*cs+cs/2+4,{size:10.5,color:BODY})
+    ink(g,'Σ '+colSum(k).toFixed(3),x0+k*cs+cs/2,y0+S+20,{size:10.5,color:BODY,align:'center'})
+  }
+  ink(g,'ROWS',x0+S+12,y0-10,{size:9.5,color:SOFT});ink(g,'COLUMNS',x0+S+12,y0+S+20,{size:9.5,color:SOFT})
 }

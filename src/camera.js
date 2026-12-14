@@ -6,20 +6,21 @@ function heading(){
     'L'+pad(l+1)+'  /  '+(k==='QSA'?'QSA · 512 groups':'GDN · recurrent state')+'  /  '+(!simulation()&&!(selected().slices?.[l]?.[k==='QSA'?'pages':'surface']||k!=='QSA'&&selected().slices?.[l]?.surface32)?'state unavailable':route().length?'8 of 256 experts':'route unavailable'),
     (qwen()&&simulation()?'M-007 v3 · 0 B draft KV  /  ':'')+(r.parents?(simulation()?'Best-first · N = ':'Reported tree · N = ')+r.parents.length:'Tree unavailable'),
     tiers?'L'+pad(l+1)+' residency   /   Run totals   /   Swap '+(s?.swapBytes===undefined?'—':s.swapBytes+' B'):'M23 · RTX PRO 6000   /   Cold and warm TTFT on different turns'][view]
-  txt('h1',title);html('#subtitle',ruled(sub))
+  const deep=ds()?deepHeading(l,cmp,sharp):null
+  txt('h1',deep?.t??title);html('#subtitle',ruled(deep?.s??sub))
   const accepted=r.verdicts?.filter(s=>s==='accepted').length,pruned=r.verdicts?.filter(s=>s==='pruned').length
-  const items=[compare?[[G,'Token A'],[A,'Token B'],[W,'Shared expert']]:[[W,'GDN'],[A,'QSA'],[G,'Active routes']],[[W,'Residual'],[G,'Routed'],[A,k==='QSA'?'Sparse KV':'Negative state']],[[G,(accepted??'—')+' accepted'],[R,(pruned??'—')+' pruned']],tiers?[[W,'NVMe'],[A,'Host'],[G,'GPU']]:[[W,'Measured receipt · 1,337× TTFT ratio · 67.48 GiB peak']]][view]
+  const items=ds()?deepLegend(k):[compare?[[G,'Token A'],[A,'Token B'],[W,'Shared expert']]:[[W,'GDN'],[A,'QSA'],[G,'Active routes']],[[W,'Residual'],[G,'Routed'],[A,k==='QSA'?'Sparse KV':'Negative state']],[[G,(accepted??'—')+' accepted'],[R,(pruned??'—')+' pruned']],tiers?[[W,'NVMe'],[A,'Host'],[G,'GPU']]:[[W,'Measured receipt · 1,337× TTFT ratio · 67.48 GiB peak']]][view]
   html('#legend',items.map(([c,t])=>'<span><i style="color:'+cssColor(c)+'"></i>'+t+'</span>').join(''))
   if(film)filmTitle();else zoomHeading()
 }
 
 let crumbKey=''
-const microName=()=>micro==='expert'?expName(rank)+' · SwiGLU':micro==='router'?'Router · top 8':isSparse()?'Lightning Indexer':'Delta rule'
+const microName=()=>micro==='expert'?expName(rank)+' · SwiGLU':micro==='router'?'Router · top '+source.topK:ds()?isSparse()?'Indexer · 512 groups':'Window · 128 tokens':isSparse()?'Lightning Indexer':'Delta rule'
 function zoomHeading(){
-  const q=isSparse(),id=rank===8?'shared':route()[rank],n=stageSize.w<600
+  const q=isSparse(),id=rank===SH()?'shared':route()[rank],n=stageSize.w<600
   stage.dataset.level=view===1?(micro?'3':'2'):'1'
   stage.dataset.micro=micro||''
-  const path=view===1?'<button data-view="0">Qwen4</button>'+glyph('right')+(micro?'<button data-view="1">'+esc(layerName(layer,n))+'</button>'+glyph('right')+'<span>'+esc(microName())+'</span>':'<span>Layer '+pad(layer+1)+' / 40</span>'):''
+  const path=view===1?'<button data-view="0">'+arch().short+'</button>'+glyph('right')+(micro?'<button data-view="1">'+esc(layerName(layer,n))+'</button>'+glyph('right')+'<span>'+esc(microName())+'</span>':'<span>Layer '+pad(layer+1)+' / 40</span>'):''
   if(crumbKey!==path){
       if(path&&micro==='expert'&&$('#crumb [data-view="1"]')&&$('#crumb span')){txt('#crumb span',microName());txt('#crumb [data-view="1"]',layerName(layer,n))}
       else html('#crumb',path)
@@ -27,7 +28,8 @@ function zoomHeading(){
     }
   if(view>1)return
   if(view!==1)return
-  const s=slice(),plane=!q&&(micro==='state'||!micro)?statePlane():null
+  const s=slice(),plane=!ds()&&!q&&(micro==='state'||!micro)?statePlane():null
+  if(ds())return deepZoom(q,s,id)
   const sub=!micro?(q?'QSA · 16 Q / 2 KV · 512 groups':'GDN · 128 × 128 state · 4 streams')+'  /  '+(route().length?'8 routed + 1 shared':'Route unavailable'):
     micro==='expert'?(rank===8?'BF16':'FP8')+'  /  2,048 → 512 → 2,048':
     micro==='router'?s.logits?'256 logits   →   Softmax   →   Top 8   →   Normalize':gridScores()?'256 scores   →   Top 8':'Top 8 by recorded share   /   248 excluded · schematic, no logits':
@@ -49,9 +51,9 @@ function drillChoices(){
   const btn=(kind,label)=>'<button data-micro="'+kind+'" '+(micro===kind?'aria-pressed="true"':'')+'>'+label+'</button>'
   const layerButtons='<button data-jump="-1" aria-label="Previous layer" title="Previous layer">'+icon('left')+'</button><button data-jump="1" aria-label="Next layer" title="Next layer">'+icon('right')+'</button>'
   const field=(id,n,fn,current)=>'<select id="'+id+'" aria-label="'+(id==='head'?'Value head':'Expert rank')+'">'+many(n,i=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+fn(i)+'</option>').join('')+'</select>'
-  const focus=micro==='expert'?field('rank',9,expName,rank):micro==='state'&&!isSparse()?field('head',32,i=>'V '+pad(i+1)+' / 32 · 16 QK',head):''
+  const focus=micro==='expert'?field('rank',SH()+1,expName,rank):micro==='state'&&!isSparse()&&!ds()?field('head',32,i=>'V '+pad(i+1)+' / 32 · 16 QK',head):''
   html('#choices',(!micro?layerButtons+'<button data-only="1" aria-pressed="'+only+'">Only this layer</button><button data-matrix="0" aria-pressed="'+!matrix+'">Matrix flow</button><button data-matrix="1" aria-pressed="'+matrix+'">Matrices</button>':focus))
-  html('#microbar',btn('state',isSparse()?'Sparse KV':'State')+btn('router','Router')+btn('expert','Expert'))
+  html('#microbar',btn('state',ds()?isSparse()?'Indexer':'Window':isSparse()?'Sparse KV':'State')+btn('router','Router')+btn('expert','Expert'))
 }
 let chapter=0
 function filmTitle(){
@@ -69,10 +71,10 @@ function options(){
     '<button data-jump="-1" aria-label="Previous layer">'+icon('left')+'</button><span class="mono">L'+pad(layer+1)+' · '+source.layers[layer]+'</span><button data-jump="1" aria-label="Next layer">'+icon('right')+'</button>',
     (sourceKind==='demo'?'<label class="mono"> N <select aria-label="Tree nodes" id="count">'+many(13,i=>'<option '+(nodes===i+4?'selected':'')+'>'+(i+4)+'</option>').join('')+'</select></label>':'')+
       '<span class="mono"> '+(!n?'No tree reported':!simulation()?'Reported topology · N = '+n:n>8?'DFS · N > 8 illustrative':'Heavy-child-last DFS · ≤ 2 snapshots')+' </span>',
-    ['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join('')
+    ds()?'<span class="mono">Architecture budget · 475.24 GiB</span>':['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join('')
   ]
   html('#choices',set[view]);if(view===1)drillChoices();else html('#microbar','')
-  all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===view);b.disabled=!qwen()&&i<2})
+  all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===view);b.disabled=!rich3d()&&i<2})
   all('[data-filter]').forEach(b=>{
     b.setAttribute('aria-pressed',switches[b.dataset.filter])
     b.hidden=b.dataset.filter!=='labels'&&view!==0
@@ -85,8 +87,13 @@ function frameTargets(snap){
   const desk=!film&&innerWidth>940,cine=document.body.classList.contains('cinema'),gap=12
   const dock=desk?$('footer').offsetHeight+gap:0
   insetTo.r=desk&&!cine?$('aside').offsetWidth+gap*2:0
-  // Attention beams lift the stage controls only inside an open QSA Layer X-Ray; Backbone never jumps on hover/select.
-  const beaming=view===1&&!micro&&document.body.classList.contains('beaming'),beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:0
+  // Attention beams lift the stage controls; in an open Layer X-Ray the frame lifts with them so the layer never slides
+  // under its own controls. Backbone framing never moves for beams: the camera stays put however the cursor sweeps the stack.
+  const beaming=view===1&&!micro&&document.body.classList.contains('beaming')
+  // DeepSeek's Engram banks stand in front of its stack, so its Backbone always keeps the 130 px beam band clear. The band is
+  // a constant: no hover and no layer choice ever moves the Backbone frame.
+  const band=view===0&&!film&&ds()&&rich3d()
+  const beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:band?130:0
   insetTo.b=desk?(cine?gap:dock+gap+beamH):0
   // On a short screen the lifted beams leave no room beside the heading, so the layer is framed below it instead.
   const head=$('#heading'),below=desk&&!cine&&beaming&&innerHeight<860&&head?.offsetWidth?head.getBoundingClientRect().bottom+6:0
@@ -148,7 +155,7 @@ function drawText(){
   if(switches.labels){
     for(const {p,s,c,dx,dy,role} of labels){
       const [x,y]=project(p),color=cssColor(c),u=film?w*.0125:w<600?9:role==="part"?13:12
-      const half=s.length*u*.308+(role?u:2),hh=u*(role==="share"?.63:role==="part"?.67:role?1.05:.78)
+      const half=Math.max(...s.split('\n').map(t=>t.length))*u*.308+(role?u:2),hh=u*(role==="share"?.63:role==="part"?.67:role==="bank"?1.8:role?1.05:.78)
       const margin=['input','output'].includes(role)?Math.max(52,half+14):half+10
       const a=cap(x+dx*scale,margin,x1-margin),raw=y-dy*scale-(w<600&&dy?Math.sign(dy)*10:0)
       const b=film?cap(raw,h*.28,h*.86):cap(raw,y0,y1-(w<600?94:125))
@@ -208,4 +215,35 @@ function clearTip(){
   $('#elbow').removeAttribute('d');$('#pin').setAttribute('visibility','hidden')
   if(hoverExpert!==-1||hoverLayer!==-1){hoverExpert=hoverLayer=-1;dirty()}
   redraw=true
+}
+
+// DeepSeek-V4.1-Flash headings. Every count comes from the loaded topology; legends name the semantic colours.
+function deepHeading(l,cmp,sharp){
+  const {En,kv,engram,K,routed}=arch(),k=source.layers[l],K6=K
+  const t=['DeepSeek-V4.1-Flash',DEEP_NAMES[k]??k,'Speculative decoding','Memory budget'][view]
+  const unit=k.startsWith('KVS')?'KV source · indexer 512':k==='IDX'?'Indexer 512 · shared KV':k==='ENG'?'Engram · window 128':'Window 128 · shared KV'
+  const s=[cmp?'A “'+tokenLabel(selected())+'”   /   B “'+tokenLabel(compare.b)+'”   /   '+(sharp?'Sharpest divergence L'+pad(sharp.l+1)+' · '+sharp.shared.length+' of '+K6+' shared':'No overlapping layers'):
+      (source.model.match(/(\d{4})$/)?.[1]??'Flash')+'   /   '+source.layers.length+' layers   /   '+En+' '+routed+' experts   /   '+kv.length+' KV sources   /   '+engram.length+' Engram banks',
+    'L'+pad(l+1)+'  /  '+unit+'  /  '+(route().length?K6+' of '+En+' experts':'route unavailable'),
+    selected().parents?'Reported tree · N = '+selected().parents.length:'Tree unavailable',
+    '286.4 GiB GPU   /   188.8 GiB host RAM   /   '+kv.length+' KV sources · 1M context'][view]
+  return {t,s}
+}
+function deepLegend(k){
+  return [compare?[[G,'Token A'],[A,'Token B'],[W,'Shared expert']]:[[W,'Window layer'],[A,'KV source · indexer'],[G,'Routes · Engram']],
+    [[W,'Residual'],[G,'Routed'],[A,attnLayer(indexLayer())?'Shared KV':'KV link']],[[G,'Accepted'],[R,'Pruned']],[[W,'Host RAM'],[G,'GPU'],[A,'Shared KV']]][view]
+}
+function deepZoom(q,s,id){
+  const {Hn,Mn,En,K,routed}=arch(),k=source.layers[layer],kvs=k.startsWith('KVS'),eng=arch().engram.includes(layer)
+  const sub=!micro?(kvs?'KV source · indexer 512 · '+(layer<arch().boundary?'2×':'1×')+' KV':k==='IDX'?'Sparse indexer · 512 of shared KV':eng?'Engram · window 128 · 4 streams':'Window 128 · 4 HC streams')+'  /  '+(route().length?K+' routed + 1 shared':'Route unavailable'):
+    micro==='expert'?(rank===SH()?'Shared':routed)+'  /  '+Hn+' → '+Mn+' → '+Hn:
+    micro==='router'?s.logits?En+' logits   →   sqrtsoftplus   →   Top '+K+'   →   Normalize × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
+    q?(s.attn?realGPU()?'Real attention beams':'Attention beams':'Indexer budget')+'   /   512 groups   /   shared KV':'128-token window   /   shared KV   /   schematic'
+  const prov=!micro?q?provenance(!!s.pages,'groups'):'Architecture':micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'logits'):q?provenance(!!s.pages,'groups'):'Architecture'
+  if(view!==1)return
+  txt('h1',micro?micro==='expert'?'SwiGLU expert':micro==='router'?'Expert selection':q?'Sparse indexer':'Sliding window':DEEP_NAMES[k]??k)
+  html('#subtitle',ruled(sub)+'<i class="sep"><span class="sr"> / </span></i>'+provBadge(micro==='router'&&!s.logits?'Schematic profile':prov))
+  const lg=micro==='expert'?['Positive','Negative']:micro==='router'?['Recorded weights','Top '+K+' profile']:!micro?['Routed',q?'KV + shared':'Shared']:q?['Readout','Selected KV']:['Window','Shared KV']
+  html('#legend',compare&&!micro?'<span><i class="green"></i>Token A</span><span><i class="pink"></i>Token B</span><span><i></i>Shared expert</span>':'<span><i class="green"></i>'+lg[0]+'</span><span><i class="pink"></i>'+lg[1]+'</span>')
+  if(micro==='expert'&&$('#rank')&&!$('#rank').matches(':focus'))Array.from($('#rank').options).forEach((el,i)=>{el.textContent=expName(i)})
 }
