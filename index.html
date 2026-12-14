@@ -7885,7 +7885,7 @@ const beamWeight=(t,p)=>t?.attn.find(a=>a.pos===p)?.w
 function drawBeams(){
   const svg=$('#beams'),bar=$('#beamBar'),t=beamTargets()
   if(document.body.classList.contains('beaming')!==!!t){document.body.classList.toggle('beaming',!!t);frameTargets()}
-  if(!t){if(beamKey){svg.innerHTML='';beamKey=''}bar.hidden=true;hideBeamTip();return}
+  if(!t){if(svg.innerHTML)svg.innerHTML='';beamKey='';bar.hidden=true;hideBeamTip();return}
   const tape=$('.tape'),foot=$('footer').getBoundingClientRect(),tb=tape.getBoundingClientRect(),narrow=innerWidth<941
   const H=narrow?66:96,base=tb.top-foot.top+2
   svg.style.top=(base-H)+'px';svg.style.height=H+'px';bar.style.top=(base-H-26)+'px'
@@ -7915,7 +7915,7 @@ function drawBeams(){
   const key=out+offN
   if(key!==beamKey){svg.innerHTML=out;beamKey=key}
   bar.hidden=false
-  html('#beamLabel','L'+pad(t.l+1)+' · QSA<span class="long"> attention</span>')
+  html('#beamLabel','L'+pad(t.l+1)+' · Attention<span class="long"> lookback (QSA)</span>')
   // Name the strongest reads so a prompt word far off the tape (often the biggest one) is never just a dashed line.
   const top=t.attn.slice().sort((a,b)=>b.w-a.w).slice(0,3).map(a=>'<b>'+rich(showText(t.label(a.pos)??'#'+a.pos))+'</b> '+(a.w*100).toFixed(1)+'%')
   // Phones keep the strongest target and the count; the runners-up and off-tape share join on wider screens.
