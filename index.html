@@ -669,6 +669,14 @@ a.tool{text-decoration:none}
 @media(max-width:640px){#beamLabel .long,#beamNote .more{display:none}#guide b{display:none}#bioOpen{padding:4px 7px}#beamBar{gap:8px}#beamBar small{font-size:9.5px;letter-spacing:.06em}}
 /* Short desktops: keep every inspector section whole instead of clipping the run log at the edge. */
 @media(min-width:941px) and (max-height:960px){#predictions .prob:nth-child(n+5){display:none}#lensRows{margin-top:4px}#inspect section.obs{min-height:52px}#log{min-height:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}}
+#specEmpty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(460px,calc(100% - 40px));padding:24px 26px;border-radius:22px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg),inset 0 1px 0 var(--lip);display:flex;flex-direction:column;gap:12px}
+#specEmpty h2{font:500 22px/1.15 var(--sans);letter-spacing:-.03em;color:var(--text)}
+#specEmpty p{font:400 13.5px/1.55 var(--sans);color:var(--body)}
+#specEmpty .spec-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+#specEmpty .spec-pri{height:36px;padding:0 16px;border-radius:999px;background:var(--text);color:var(--ink);font:600 13px/1 var(--sans);letter-spacing:-.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.72)}
+#specEmpty .spec-pri:hover{background:#fff;color:var(--ink)}
+#specEmpty .spec-sec{height:36px;padding:0 14px;border-radius:999px;background:var(--well-2);color:var(--text);font:500 13px/1 var(--sans);letter-spacing:-.01em}
+#specEmpty .spec-sec:hover{background:var(--well-3)}
 @media(min-width:941px) and (max-height:820px){#scope[data-view=compare] #profile{display:none}#scope:is([data-view=compare],[data-view=bio]) #why{font-size:13.5px}#readout{padding-block:6px}#quantity{margin:8px 0}#why{font-size:14px;line-height:1.45;margin:10px 0}#profile{height:42px}#calc{line-height:1.6}#axes{margin:12px 0}#predictions .prob:nth-child(n+4),#lensRows .prob:nth-child(n+3){display:none}#inspect{padding-top:15px;padding-bottom:12px}}
 </style></head>
 <body><div class="world" aria-hidden="true"><i class="glow"></i><i class="horizon"></i><i class="vignette"></i><i class="grain"></i></div>
@@ -695,6 +703,7 @@ a.tool{text-decoration:none}
 <label>Decay α<input id="decay" type="range" min="0" max="1" step=".001"><output></output></label>
 <label>Write β<input id="write" type="range" min="0" max="1" step=".001"><output></output></label>
 </div><div id="further"></div></div></div></section>
+<div id="specEmpty" hidden><small>No draft model in this run</small><h2>This capture ran greedy (K=1)</h2><p>Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
 <div id="filmMeta"><img class="logo" alt="Axel Labs"><span>Axel Engine &nbsp; / &nbsp; Qwen4-35B-A3B-FP8</span></div><div id="caption"></div><div id="tip" hidden></div>
 </div>
 <aside><div id="inspect">
@@ -6692,7 +6701,7 @@ function rebuild(){
     const match=picks.find(m=>hoverHit.node!==undefined?m.userData.node===hoverHit.node:m.userData.rank!==undefined?m.userData.rank===hoverHit.rank:m.userData.title===hoverHit.title)
     if(match){hoverHit={...match.userData,p:hoverHit.p};if(hoverHit.rank!==undefined)hoverExpert=hoverHit.id??-1}
   }
-  heading();inspector();changed=false;redraw=true
+  heading();inspector();const se=$('#specEmpty');if(se){const show=view===2&&!activeTree().parents&&!scopeState&&!film;se.hidden=!show;if(show)se.style.left=Math.round((stageSize.w-inset.r)/2)+'px'};changed=false;redraw=true
 }
 function paint(t){
   if(changed)rebuild()
@@ -6922,6 +6931,7 @@ function inputs(){
   click('lensOpen',()=>inspectPoint('lens',indexLayer()))
   click('bioOpen',()=>{const e=focusId();openBio(indexLayer(),e>=0?e:route()[0])})
   beamControls();tourControls()
+  all('[data-spec-preset]').forEach(b=>b.onclick=async()=>{await window.__loadPreset(b.dataset.specPreset,true);changeView(2)})
   click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));clearTip();frameTargets(false)});click('reset',reset)
   click('toggle',()=>all('.metric').forEach(el=>el.hidden=!el.hidden))
   click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));$('#connection').showModal();$('#connection').focus()})
