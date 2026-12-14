@@ -40,23 +40,30 @@ const tourStops=[
       return 'Every fourth layer reads exact earlier tokens instead of a summary. The pink beams over the token strip are this token’s real attention at L'+pad(layer+1)+': '+(a.w*100).toFixed(1)+'% goes to '+quote(t.label(a.pos))+'. Hover any beam for its weight.'
     }},
   {title:'Single neuron to FP8 weight',go(){
-      const l=tourTile()
+      let l=tourTile()
+      if(l<0){const k=tourStep();if(k!==at)seek(k,false);l=tourTile()}
       if(l<0){dive('expert',0);return}
       setLayer(l);dive('expert',0)
       clearTimeout(tourTimer)
-      tourTimer=setTimeout(()=>{
-        if(tour?.i!==4)return
+      if(!playing)tourTimer=setTimeout(()=>{
+        if(tour?.i!==4||playing)return
         const t=tileFor('gate',route()[0])
+        if(!t)return
         const f=tileField('gate',t),k=best(f)
         inspectPoint('gate',(t.row0+Math.floor(k/t.cols))*2048+t.col0+k%t.cols)
         renderTourCard()
       },reduced?0:900)
     },
     body(){
-      const t=tileFor('gate',route()[0])
+      let t=tileFor('gate',route()[0]),iv=slice().inputVec
+      if(!t){
+        const r0=rows[tourStep()],s0=r0&&dense(r0.slices?.[layer])
+        t=s0?.tiles?.find(x=>x.matrix==='gate'&&x.expert===r0.routes[layer]?.[0])
+        iv=s0?.inputVec
+      }
       if(!t)return 'An expert turns 2,048 inputs into 512 SwiGLU channels. Each gate channel is a dot product of the input with one weight row. This trace carries no weight tile, so the matrix view stays a labelled example.'
-      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=slice().inputVec?.[C]
-      return 'E'+pad(t.expert,3)+' turns 2,048 inputs into 512 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one FP8 weight row. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Hover any cell to see its own product.'
+      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=iv?.[C]
+      return 'E'+pad(t.expert,3)+' turns 2,048 inputs into 512 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one FP8 weight row. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Click W_gate to inspect every cell.'
     }},
   {title:'Compare tokens, follow experts',go(){
       dismissScope();changeView(0)
@@ -84,7 +91,7 @@ const deepTourStops=[
       let top=null
       const spots=(source.spotlightSteps??[]).filter(k=>rows[k]),pool=spots.length?spots:rows.map((_,k)=>k)
       for(const k of pool)for(const l of arch().engram){const g=rows[k].slices?.[l]?.engram?.gate;if(finite(g)&&(!top||g>top.g))top={k,l,g}}
-      if(top&&top.k!==at)seek(top.k)
+      if(top&&top.k!==at)seek(top.k,false)
       const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
       setLayer(l);changeView(1);openEngram(l)
     },
@@ -118,23 +125,30 @@ const deepTourStops=[
       return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+'. sqrtsoftplus turns each score into an affinity and only the top 6 open; their shares are rescaled to sum to 1.5, and a shared expert always runs beside them. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
     }},
   {title:'One channel to an MXFP4 weight',go(){
-      const l=tourTile()
+      let l=tourTile()
+      if(l<0){const k=tourStep();if(k!==at)seek(k,false);l=tourTile()}
       if(l<0){dive('expert',0);return}
       setLayer(l);dive('expert',0)
       clearTimeout(tourTimer)
-      tourTimer=setTimeout(()=>{
-        if(tour?.i!==4)return
+      if(!playing)tourTimer=setTimeout(()=>{
+        if(tour?.i!==4||playing)return
         const t=tileFor('gate',route()[0])
+        if(!t)return
         const f=tileField('gate',t),k=best(f)
         inspectPoint('gate',(t.row0+Math.floor(k/t.cols))*arch().H+t.col0+k%t.cols)
         renderTourCard()
       },reduced?0:900)
     },
     body(){
-      const t=tileFor('gate',route()[0])
+      let t=tileFor('gate',route()[0]),iv=slice().inputVec
+      if(!t){
+        const r0=rows[tourStep()],s0=r0&&dense(r0.slices?.[layer])
+        t=s0?.tiles?.find(x=>x.matrix==='gate'&&x.expert===r0.routes[layer]?.[0])
+        iv=s0?.inputVec
+      }
       if(!t)return 'An expert turns 5,120 inputs into 2,304 SwiGLU channels. Each gate channel is a dot product of the input with one MXFP4 weight row. This step carries no weight tile, so the matrix view stays a labelled example.'
-      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=slice().inputVec?.[C]
-      return 'E'+pad(t.expert,3)+' turns 5,120 inputs into 2,304 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one MXFP4 weight row, four bits per weight with a shared scale per 32. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Hover any cell to see its own product.'
+      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=iv?.[C]
+      return 'E'+pad(t.expert,3)+' turns 5,120 inputs into 2,304 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one MXFP4 weight row, four bits per weight with a shared scale per 32. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Click W_gate to inspect every cell.'
     }},
   tourStops[5]
 ]
@@ -145,9 +159,10 @@ async function startTour(){
   if(flight)leaveFlight()
   if(!tourHas()&&traceSlots.includes('microscope')&&activePreset!=='microscope')await window.__loadPreset('microscope',true)
   if(!rich3d())return
+  const wasPlaying=playing
   const k=tourStep()
-  if(k!==at)seek(k)
-  tour={i:-1}
+  if(k!==at)seek(k,false)
+  tour={i:-1,wasPlaying}
   document.body.classList.add('touring')
   const card=$('#tour')
   card.hidden=false
@@ -158,7 +173,6 @@ async function startTour(){
 function goStop(i){
   if(!tour)return
   tour.i=i
-  pause()
   stops()[i].go()
   frameTargets(false)
   renderTourCard(true)

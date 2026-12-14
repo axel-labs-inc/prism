@@ -279,7 +279,7 @@ function tick(ms){
         if(runClock>=400000){at=Math.min(rows.length-1,at+1);runClock=0}
       }else while(at<rows.length-1&&rows[at+1].tUs<=runClock)at++
     }
-    if(current!==at)dirty()
+    if(current!==at){dirty();if(tour)renderTourCard(false)}
     if(current===at&&at===rows.length-1&&speed==='1'){
       if(sourceKind==='demo')seek(32,false)
       else if(sourceKind==='file'){seek(0,false);stepAcc=0}
