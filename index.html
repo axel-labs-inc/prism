@@ -6056,25 +6056,37 @@ function gateBoard(x,h,d,microView=false){
   pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:'256 × 2,048 · softmax',desc:'Each row scores one expert. Eight switches open for this token.',metric:route().length?expName(0)+' · '+percent(weightOf(0)):'No route'})
 }
 function planePoint(i,j,wide){
-  const field=waveCache,N=field.n,u=(i-(N-1)/2)/(N/2),v=(j-(N-1)/2)/(N/2)
-  const z=field.values[i*N+j]*field.scale
-  const p=wide?[u*4.08,cap(z,-2.3,2.3)*1.26,v*3.7]:[-4.14+cap(z,-1.32,1.32)*.56,u*2.21,v*1.58]
+  const field=waveCache,g=field.grid32,u=(i-15.5)/16,v=(j-15.5)/16
+  const raw=g[i*32+j]*field.scale32,z=Math.tanh(raw*.74)
+  const p=wide?[u*4.08,z*.96,v*3.7]:[-4.14+z*.46,u*2.21,v*1.58]
   return [p,z]
 }
 function manifold(wide){
-  // A 32 × 32 block average is drawn at its own resolution: every vertex is one real block mean.
-  const N=statePlane().n,step=N===128?wide?1:2:1,major=N===128?step*4:4
-  let previous=[]
-  for(let i=0;i<N;i+=step){
-    let last
-    for(let j=0;j<N;j+=step){
-      const [p,z]=planePoint(i,j,wide),c=z>.27?G:z<-.34?A:W
-      if(i)edge(p,previous[j],c,j%major?N===32?.24:.122:.65)
-      if(j)edge(p,last,c,i%major?N===32?.2:.10:.49)
-      if(!(i%major)&&!(j%major))dot(p,c,wide?4:3,.76)
-      else if(N===32)dot(p,c,wide?2.6:1.8,.42)
-      if(wide&&!film&&depth===2)fieldPoints.push({kind:'surface',i:i*N+j,p})
-      previous[j]=last=p
+  // Unified 32 × 32 sculpted topographic sheet across all steps (exact 4×4 block mean on 128×128 steps) so playback flows smoothly with zero density strobing; clicking any point on a 128×128 step opens the full unpooled 128×128 microscope.
+  const field=statePlane(),full128=field.n===128
+  const pts=[],zs=[]
+  for(let i=0;i<32;i++){
+    const row=[],zrow=[]
+    for(let j=0;j<32;j++){
+      const [p,z]=planePoint(i,j,wide)
+      row.push(p);zrow.push(z)
+      if(wide&&!film&&depth===2)fieldPoints.push({kind:'surface',i:full128?(i*4+2)*128+(j*4+2):i*32+j,p})
+    }
+    pts.push(row);zs.push(zrow)
+  }
+  for(let i=0;i<32;i++){
+    for(let j=0;j<32;j++){
+      const p=pts[i][j],z=zs[i][j],az=Math.abs(z)
+      const c=z>.08?G:z<-.08?A:S
+      if(i&&j){
+        const zAvg=(z+zs[i-1][j]+zs[i][j-1]+zs[i-1][j-1])*.25,azAvg=Math.abs(zAvg)
+        const fc=zAvg>.05?G:zAvg<-.05?A:S
+        quad(pts[i-1][j-1],pts[i][j-1],p,pts[i-1][j],fc,(wide?.065+.21*azAvg:.045+.13*azAvg))
+      }
+      if(i)edge(p,pts[i-1][j],c,j%4?(.12+.22*az):(.34+.38*az))
+      if(j)edge(p,pts[i][j-1],c,i%4?(.11+.20*az):(.30+.34*az))
+      if(!(i%4)&&!(j%4))dot(p,c,wide?3.6:2.6,.48+.42*az)
+      else if(wide&&az>.55)dot(p,c,2.8,.45+.45*az)
     }
   }
 }
@@ -7259,6 +7271,16 @@ function statePlane(){
     Object.assign(a,{key,prior,decay,beta,error,values})
   }
   if(observed){let m=1e-6;for(const v of observed)m=Math.max(m,Math.abs(v));a.scale=1.8/m}else a.scale=1
+  if(a.n===32){a.grid32=a.values;a.scale32=a.scale}
+  else{
+    const g=new Float32Array(1024);let m=1e-6
+    for(let bi=0;bi<32;bi++)for(let bj=0;bj<32;bj++){
+      let sum=0
+      for(let di=0;di<4;di++)for(let dj=0;dj<4;dj++)sum+=a.values[(bi*4+di)*128+(bj*4+dj)]
+      const v=sum/16;g[bi*32+bj]=v;const av=Math.abs(v);if(av>m)m=av
+    }
+    a.grid32=g;a.scale32=observed?1.8/m:1
+  }
   return a
 }
 function channels(){

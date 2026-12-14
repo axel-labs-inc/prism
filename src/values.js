@@ -41,6 +41,16 @@ function statePlane(){
     Object.assign(a,{key,prior,decay,beta,error,values})
   }
   if(observed){let m=1e-6;for(const v of observed)m=Math.max(m,Math.abs(v));a.scale=1.8/m}else a.scale=1
+  if(a.n===32){a.grid32=a.values;a.scale32=a.scale}
+  else{
+    const g=new Float32Array(1024);let m=1e-6
+    for(let bi=0;bi<32;bi++)for(let bj=0;bj<32;bj++){
+      let sum=0
+      for(let di=0;di<4;di++)for(let dj=0;dj<4;dj++)sum+=a.values[(bi*4+di)*128+(bj*4+dj)]
+      const v=sum/16;g[bi*32+bj]=v;const av=Math.abs(v);if(av>m)m=av
+    }
+    a.grid32=g;a.scale32=observed?1.8/m:1
+  }
   return a
 }
 function channels(){
