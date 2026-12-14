@@ -85,8 +85,8 @@ function frameTargets(snap){
   const desk=!film&&innerWidth>940,cine=document.body.classList.contains('cinema'),gap=12
   const dock=desk?$('footer').offsetHeight+gap:0
   insetTo.r=desk&&!cine?$('aside').offsetWidth+gap*2:0
-  // Attention beams lift the stage controls; lift the frame with them so the layer never slides under its own controls.
-  const beaming=document.body.classList.contains('beaming'),beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:0
+  // Attention beams lift the stage controls only inside an open QSA Layer X-Ray; Backbone never jumps on hover/select.
+  const beaming=view===1&&!micro&&document.body.classList.contains('beaming'),beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:0
   insetTo.b=desk?(cine?gap:dock+gap+beamH):0
   // On a short screen the lifted beams leave no room beside the heading, so the layer is framed below it instead.
   const head=$('#heading'),below=desk&&!cine&&beaming&&innerHeight<860&&head?.offsetWidth?head.getBoundingClientRect().bottom+6:0

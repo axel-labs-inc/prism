@@ -120,7 +120,7 @@ function bioStep(){
 // ---------- QSA attention beams over the token tape ----------
 function beamLayer(){
   if(flight||view>1||scopeState||!rows.length||film)return -1
-  const l=hoverLayer>=0?hoverLayer:layer
+  const l=layer
   return source.layers[l]==='QSA'&&selected()?.slices?.[l]?.attn?.length?l:-1
 }
 function tapeItems(){
