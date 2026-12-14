@@ -55,14 +55,14 @@ function statePlane(){
   return a
 }
 function channels(){
-  const r=selected(),owner=rank===8?'shared':route()[rank]
+  const r=selected(),owner=rank===SH()?'shared':route()[rank]
   if(channelCache?.r===r&&channelCache.l===layer&&channelCache.owner===owner)return channelCache
   const values=slice().channels?.[owner]
   const a=channelCache={r,l:layer,owner,measured:!!values,values}
   if(!values){
-    const p=layer*.31+rank+r.seq*.095
-    a.gate=many(512,j=>2.65*sin(2.38*j+p)*cos(j*.25+p*.42)-.56)
-    a.up=many(512,j=>sin(j*.69+p*.6)*cos(j*18.18+p))
+    const M=arch().M,p=layer*.31+rank+r.seq*.095
+    a.gate=many(M,j=>2.65*sin(2.38*j+p)*cos(j*.25+p*.42)-.56)
+    a.up=many(M,j=>sin(j*.69+p*.6)*cos(j*18.18+p))
     a.values=a.gate.map((g,j)=>g/(1+Math.exp(-g))*a.up[j])
   }
   return a

@@ -265,7 +265,7 @@ function renderSample(){
     add('head','Next head');if(ss.trial&&!f.measured)add('restore','Reset gates')
   }else if(kind==='channels'){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
-    if(!f.measured)lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
+    if(!f.measured&&Number.isFinite(f.gate?.[i])&&Number.isFinite(f.up?.[i]))lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
     lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':'Route share ')+percent(weightOf(rank)))
     add('gate','W_gate');add('up','W_up');add('down','W_down')
   }else if(kind==='routes'||kind==='residency'){

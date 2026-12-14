@@ -30,6 +30,7 @@ function paint(t){
   animatePulses(t);renderer.render(scene,cam);redraw=false
 }
 function frame(ms){
+  requestAnimationFrame(frame)
   const dt=cap((ms-rawTime)/1000,0,.1);rawTime=ms
   tick(ms);bioTick(ms)
   if(transition){
@@ -51,7 +52,6 @@ function frame(ms){
     redraw=true
   }else Object.assign(inset,insetTo)
   if(changed||redraw||playing&&!reduced)paint(frameT)
-  requestAnimationFrame(frame)
 }
 
 function grow(target){

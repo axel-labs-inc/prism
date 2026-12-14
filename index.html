@@ -7104,6 +7104,7 @@ function paint(t){
   animatePulses(t);renderer.render(scene,cam);redraw=false
 }
 function frame(ms){
+  requestAnimationFrame(frame)
   const dt=cap((ms-rawTime)/1000,0,.1);rawTime=ms
   tick(ms);bioTick(ms)
   if(transition){
@@ -7125,7 +7126,6 @@ function frame(ms){
     redraw=true
   }else Object.assign(inset,insetTo)
   if(changed||redraw||playing&&!reduced)paint(frameT)
-  requestAnimationFrame(frame)
 }
 
 function grow(target){
@@ -7708,14 +7708,14 @@ function statePlane(){
   return a
 }
 function channels(){
-  const r=selected(),owner=rank===8?'shared':route()[rank]
+  const r=selected(),owner=rank===SH()?'shared':route()[rank]
   if(channelCache?.r===r&&channelCache.l===layer&&channelCache.owner===owner)return channelCache
   const values=slice().channels?.[owner]
   const a=channelCache={r,l:layer,owner,measured:!!values,values}
   if(!values){
-    const p=layer*.31+rank+r.seq*.095
-    a.gate=many(512,j=>2.65*sin(2.38*j+p)*cos(j*.25+p*.42)-.56)
-    a.up=many(512,j=>sin(j*.69+p*.6)*cos(j*18.18+p))
+    const M=arch().M,p=layer*.31+rank+r.seq*.095
+    a.gate=many(M,j=>2.65*sin(2.38*j+p)*cos(j*.25+p*.42)-.56)
+    a.up=many(M,j=>sin(j*.69+p*.6)*cos(j*18.18+p))
     a.values=a.gate.map((g,j)=>g/(1+Math.exp(-g))*a.up[j])
   }
   return a
@@ -8010,7 +8010,7 @@ function renderSample(){
     add('head','Next head');if(ss.trial&&!f.measured)add('restore','Reset gates')
   }else if(kind==='channels'){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
-    if(!f.measured)lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
+    if(!f.measured&&Number.isFinite(f.gate?.[i])&&Number.isFinite(f.up?.[i]))lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
     lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':'Route share ')+percent(weightOf(rank)))
     add('gate','W_gate');add('up','W_up');add('down','W_down')
   }else if(kind==='routes'||kind==='residency'){
