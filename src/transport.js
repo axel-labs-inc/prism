@@ -322,6 +322,7 @@ function inspector(){
   txt('#truth',live&&transport==='Offline'?'OFFLINE · '+source.truth:source.truth+(source.originTruth==='SIMULATED LIVE'?' · SIMULATED':''))
   $('#truth').className='badge '+(live&&!sim&&transport!=='Offline'?'live':sim?'':'file')
   txt('#rate',fmt(s.tokS,1));txt('#al',fmt(s.acceptedLen));txt('#round',fmt(s.roundMs,1))
+  const rl=$('#rateLabel');if(rl){const inst=activePreset==='microscope'||/microscope/i.test(source.scope||'');rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#kv',s.draftKV===undefined?'—':s.draftKV+' B')
   const sample=(flight&&rows[at]!==r?[r]:rows.slice(Math.max(0,at-31),at+1)).map(x=>x.stats?.tokS),valid=sample.filter(finite)
   const lo=Math.min(...valid),hi=Math.max(...valid)

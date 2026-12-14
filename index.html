@@ -689,7 +689,7 @@ a.tool{text-decoration:none}
 <canvas id="gl" tabindex="0" aria-label="Orbit, zoom or pick a plate"></canvas>
 <svg id="overlay"><g id="leaders"></g><path id="elbow" pathLength="1" fill="none"/><circle id="pin" r="2.75" visibility="hidden"/></svg><div id="labels"></div>
 <button id="resetZoom" hidden>Fit</button><div id="heading"><div id="crumb"></div><h1></h1><p id="subtitle"></p><div id="microbar" class="tabs"></div></div>
-<div class="tele"><div class="badge" id="truth"></div><div class="metric"><small>Tok/s</small><div class="flex"><span id="rate"></span><svg width="68" height="22" class="spark" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round" id="spark"/></svg></div></div>
+<div class="tele"><div class="badge" id="truth"></div><div class="metric"><small id="rateLabel">Tok/s</small><div class="flex"><span id="rate"></span><svg width="68" height="22" class="spark" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round" id="spark"/></svg></div></div>
 <div class="metric"><small>Accepted len</small><span id="al"></span></div><div class="metric"><small>Round ms</small><span id="round"></span></div>
 <div class="metric extra"><small>Draft KV</small><span id="kv"></span></div>
 <button id="toggle" class="tool" title="Toggle telemetry"></button></div>
@@ -5654,6 +5654,7 @@ function inspector(){
   txt('#truth',live&&transport==='Offline'?'OFFLINE · '+source.truth:source.truth+(source.originTruth==='SIMULATED LIVE'?' · SIMULATED':''))
   $('#truth').className='badge '+(live&&!sim&&transport!=='Offline'?'live':sim?'':'file')
   txt('#rate',fmt(s.tokS,1));txt('#al',fmt(s.acceptedLen));txt('#round',fmt(s.roundMs,1))
+  const rl=$('#rateLabel');if(rl){const inst=activePreset==='microscope'||/microscope/i.test(source.scope||'');rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#kv',s.draftKV===undefined?'—':s.draftKV+' B')
   const sample=(flight&&rows[at]!==r?[r]:rows.slice(Math.max(0,at-31),at+1)).map(x=>x.stats?.tokS),valid=sample.filter(finite)
   const lo=Math.min(...valid),hi=Math.max(...valid)
