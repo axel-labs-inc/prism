@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "axel-prism"
+version = "1.2.0"
+description = "Real-time 3D GPU tensor microscope and telemetry tap for MoE and hybrid-attention LLMs (Qwen4, DeepSeek-V4.1, PyTorch, vLLM, SGLang, MLX)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Axel Labs", email = "hello@axel-labs.com" }]
+keywords = [
+  "llm",
+  "moe",
+  "inference",
+  "visualization",
+  "webgl",
+  "pytorch",
+  "vllm",
+  "sglang",
+  "mlx",
+  "qwen4",
+  "deepseek",
+  "telemetry",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://axel-labs.com/prism"
+Repository = "https://github.com/axel-labs-inc/prism"
+Research = "https://axel-labs.com/research/axel-prism"
+Issues = "https://github.com/axel-labs-inc/prism/issues"
+
+[project.scripts]
+axel-prism = "axel_prism.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["axel_prism"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"index.html" = "axel_prism/_assets/index.html"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/axel_prism",
+  "/index.html",
+  "/README.md",
+  "/LICENSE",
+  "/pyproject.toml",
+]

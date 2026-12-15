@@ -71,7 +71,7 @@ function options(){
     '<button data-jump="-1" aria-label="Previous layer">'+icon('left')+'</button><span class="mono">L'+pad(layer+1)+' · '+source.layers[layer]+'</span><button data-jump="1" aria-label="Next layer">'+icon('right')+'</button>',
     (sourceKind==='demo'?'<label class="mono"> N <select aria-label="Tree nodes" id="count">'+many(13,i=>'<option '+(nodes===i+4?'selected':'')+'>'+(i+4)+'</option>').join('')+'</select></label>':'')+
       '<span class="mono"> '+(!n?'No tree reported':!simulation()?'Reported topology · N = '+n:n>8?'DFS · N > 8 illustrative':'Heavy-child-last DFS · ≤ 2 snapshots')+' </span>',
-    ds()?'<span class="mono">Architecture budget · 475.24 GiB</span>':['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join('')
+    ds()?'<span class="mono">Architecture budget · 475.24 GiB</span>':qwen()?['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join(''):'<span class="mono">Expert residency · '+source.layers.length+'L × '+source.experts+'E</span>'
   ]
   html('#choices',set[view]);if(view===1)drillChoices();else html('#microbar','')
   all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===view);b.disabled=!rich3d()&&i<2})
@@ -237,7 +237,7 @@ function deepZoom(q,s,id){
   const {Hn,Mn,En,K,routed}=arch(),k=source.layers[layer],kvs=k.startsWith('KVS'),eng=arch().engram.includes(layer)
   const sub=!micro?(kvs?'KV source · indexer 512 · '+(layer<arch().boundary?'2×':'1×')+' KV':k==='IDX'?'Sparse indexer · 512 of shared KV':eng?'Engram · window 128 · 4 streams':'Window 128 · 4 HC streams')+'  /  '+(route().length?K+' routed + 1 shared':'Route unavailable'):
     micro==='expert'?(rank===SH()?'Shared':routed)+'  /  '+Hn+' → '+Mn+' → '+Hn:
-    micro==='router'?s.logits?En+' logits   →   sqrtsoftplus   →   Top '+K+'   →   Normalize × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
+    micro==='router'?s.logits?En+' scores (√softplus + bias)   →   Top '+K+'   →   Unbiased × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
     q?(s.attn?realGPU()?'Real attention beams':'Attention beams':'Indexer budget')+'   /   512 groups   /   shared KV':'128-token window   /   shared KV   /   schematic'
   const prov=!micro?q?provenance(!!s.pages,'groups'):'Architecture':micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'logits'):q?provenance(!!s.pages,'groups'):'Architecture'
   if(view!==1)return

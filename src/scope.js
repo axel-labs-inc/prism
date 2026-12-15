@@ -215,13 +215,13 @@ function renderSample(){
       'Largest |column − 1|  '+f.colWorst.toExponential(1)+'  ·  |row − 1|  '+f.rowWorst.toFixed(3)]
     add('layer3d','L'+pad(layer+1)+' in 3D')
   }else if(kind==='routes'&&f.v){
-    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch()
-    value='E'+pad(i,3)+' · logit '+f.v[i].toFixed(3)
+    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch(),hasNext=K<E
+    value='E'+pad(i,3)+' · '+(deep?'score ':'logit ')+f.v[i].toFixed(3)
     lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
-      deep?'Affinity √softplus '+f.aff(i).toFixed(3)+'  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+'  ·  top '+K+' hold '+percent(f.mass[K-1]),
-      'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut)]
-    if(j<0)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
-    else if(deep)lines.push('Share = affinity ÷ top-'+K+' sum × 1.5')
+      deep?'Selection score (√softplus + bias)  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+(hasNext?'  ·  top '+K+' hold '+percent(f.mass[K-1]):''),
+      hasNext?'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut):'All '+E+' experts routed']
+    if(j<0&&hasNext)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
+    else if(deep)lines.push('Shares renormalize unbiased √softplus × 1.5')
     add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert')
     if(tileFor('router',undefined))add('router','W_router tile')
   }else if(f.tile){
@@ -464,7 +464,7 @@ function scopeControls(){
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
     else if(action==='bioplay'){bioPlay=bioPlay?null:{t:0};renderSample()}
-    else if(action==='bio')openBio(type==='router'?field.tile.row0+Math.floor(i/field.width):layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
+    else if(action==='bio')openBio(layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
     else if(action==='follow-id'){const n=field.width,id=selected().routes[i%n]?.[Math.floor(i/n)];openBio(i%n,id,true)}
     else if(action==='routes'){scopeBack();if(scopeState?.type!=='routes')inspectPoint('routes',Math.max(0,route()[0]??0),{},!!scopeState)}
     else if(action==='example'){inspectPoint('example',0,{},true);Object.assign(scopeState,{x:[.4,-1.5,.25,.8],w:[1,.5,-1.5,.25]})}

@@ -79,7 +79,7 @@ const tourStops=[
     body(){
       if(!compare)return 'Press C to compare two tokens, or follow any expert to read every token it handled.'
       const d=divergence(selected(),compare.b),s=sharpest(d)
-      return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. Their routes split hardest at L'+pad(s.l+1)+'. Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
+      return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. '+(s?'Their routes split hardest at L'+pad(s.l+1)+'. ':'')+'Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
     }}
 ]
 // DeepSeek-V4.1-Flash · six stops: backbone, Engram, shared KV + indexer, 384/6 router, MXFP4 tile, compare.
@@ -122,7 +122,7 @@ const deepTourStops=[
       const s=slice(),v=s.logits
       if(!v)return 'At every layer a router scores all 384 experts and only the top 6 open. This step records only the winning shares, so the excluded scores are drawn as a schematic profile.'
       const c=cutoff(),o=c.order
-      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+'. sqrtsoftplus turns each score into an affinity and only the top 6 open; their shares are rescaled to sum to 1.5, and a shared expert always runs beside them. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
+      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+' with sqrtsoftplus plus a noaux_tc bias, opening only the top 6; recorded shares renormalize the unbiased affinities × 1.5 beside an always-on shared expert. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
     }},
   {title:'One channel to an MXFP4 weight',go(){
       let l=tourTile()

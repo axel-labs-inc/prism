@@ -1,6 +1,6 @@
-# Axel Prism Telemetry Protocol (v1.1)
+# Axel Prism Telemetry Protocol (v1.2)
 
-Prism connects to any local or remote inference server over a read-only, zero-dependency HTTP/SSE wire contract, or replays exported `tokens-v1` JSON recordings offline. Every v1.1 tensor field is strictly optional and backward-compatible with v1 producers.
+Prism connects to any local or remote inference server over a read-only, zero-dependency HTTP/SSE wire contract, or replays exported `tokens-v1` JSON recordings offline. Every v1.1 and v1.2 tensor field is strictly optional and backward-compatible with v1 producers.
 
 ## 1. Live Transport Endpoints
 
@@ -60,7 +60,7 @@ Validated strictly by [protocol/validator.mjs](../protocol/validator.mjs) (`vali
 
 ### Identity & Truth Rules
 - `truth` must be exactly `"LIVE ENGINE"` or `"SIMULATED LIVE"`. Prism never infers provenance from transport.
-- `layers` (`1–256` non-empty strings), `experts` (`1–65,536`), and `topK` (`1..min(64, experts)`) declare your model's true topology. Only `Qwen4-35B-A3B-FP8` renders the native 40-layer GDN/QSA 3D stack; all other topologies render cleanly in the topology-adaptive tier & routing inspector.
+- `layers` (`1–256` non-empty strings), `experts` (`1–65,536`), and `topK` (`1..min(64, experts)`) declare your model's true topology. Native 3D architectures render for `Qwen4-35B-A3B-FP8` (40 hybrid GDN/QSA layers, 8/256 experts) and `DeepSeek-V4.1-Flash-1214` (40 layers, 4 KV sources, 8 Sparse Indexer layers, 2 Host-RAM Engram banks, 4-stream Sinkhorn-20 Hyper-Connections, 6/384 MXFP4 experts); all other topologies render cleanly in the topology-adaptive tier and routing inspector.
 - `seq` values inside `routes[]` and `events[]` must be strictly increasing positive integers, with non-decreasing `tUs` (microseconds).
 - Optional compact routing: instead of `routes[][]`, send `packed` (standard padded base64 of layer-major unsigned expert IDs — 1 byte/ID when `experts <= 256`, 2 bytes little-endian when `experts > 256`).
 
@@ -79,9 +79,16 @@ Any high-dimensional tensor field (`logits`, `channels[id]`, `surface`, `surface
 
 ## 4. Deep Microscope Fields (v1.1, All Optional)
 
-### Top-Level Recording Fields (`tokens-v1`)
-- `promptTokens?: string[]` — decoded strings for prompt tokens `0 .. P-1` (up to `4096`), letting QSA attention arcs target exact prompt tokens as well as generated tokens (`pos >= P`).
-- `spotlightSteps?: number[]` — 0-based indices into `steps[]` carrying full-resolution `128×128` surfaces, all top-k SwiGLU channels, and real weight tiles.
+### Top-Level Recording Fields (`tokens-v1`, v1.1 + v1.2)
+- `promptTokens?: string[]` — decoded strings for prompt tokens `0 .. P-1` (up to `4096`), letting attention arcs target exact prompt tokens as well as generated tokens (`pos >= P`).
+- `spotlightSteps?: number[]` — 0-based indices into `steps[]` carrying full-resolution states, all top-k + shared SwiGLU channels, and real weight tiles.
+- **v1.2 Architecture Metadata (all optional; used by DeepSeek-V4.1-Flash-1214 and arbitrary MoE shapes):**
+  - `hiddenSize?: number` (e.g. `5120` on DeepSeek, `2048` on Qwen4), `moeIntermediate?: number` (e.g. `2304` on DeepSeek, `512` on Qwen4) — `dimsOf(d)` derives all tile and vector shapes dynamically (`gate`/`up`: `[M, H]`, `down`: `[H, M]`, `router`: `[experts, H]`, `input`: `[1, H]`).
+  - `kvSources?: number[]` — 0-based KV-source layer indices (e.g. `[2, 8, 14, 20]`).
+  - `indexLayers?: number[]` — 0-based Sparse Indexer layer indices (e.g. `[2, 8, 14, 20, 24, 28, 32, 36]`).
+  - `engramLayers?: number[]` — 0-based Host-RAM Engram layer indices (e.g. `[1, 14]`).
+  - `compressBoundary?: number` — layer index where KV compression changes (e.g. `20`).
+  - `dsparkLayers?: number[]` — 0-based DSpark layer indices (e.g. `[37, 38, 39]`).
 
 ### Per-Step Fields (`steps[k]`)
 - `probs?: Array<{ text: string, p: number }>` — up to 5 ordered next-token probabilities (`sum(p) <= 1.000001`).
@@ -92,18 +99,22 @@ Any high-dimensional tensor field (`logits`, `channels[id]`, `surface`, `surface
 ### Per-Layer `slices["0".."L-1"]` Fields
 - `logits` (`experts` values, `number[] | Q8Blob`) — all pre-softmax router logits in expert-ID order.
 - `sharedGate` (`[0, 1]`) — scalar shared-expert sigmoid gate.
-- `channels` (`Record<string, number[] | Q8Blob>`, length `512`) — real signed SwiGLU products `SiLU(gate_proj(x)) * up_proj(x)` keyed by decimal expert ID or `"shared"`.
+- `channels` (`Record<string, number[] | Q8Blob>`, length `moeIntermediate ?? 512`) — real signed SwiGLU products `SiLU(gate_proj(x)) * up_proj(x)` keyed by decimal expert ID or `"shared"`.
 - `head` (`0..31`), `alpha` (`[0, 1]` decay gate), `beta` (`[0, 1]` write gate).
 - `surface` (`128×128 = 16,384` values, `number[] | Q8Blob`) — full-resolution GDN recurrent state matrix for `head`.
 - `surface32` (`32×32 = 1,024` values, `number[] | Q8Blob`) — exact 4×4 block-averaged real GDN recurrent state matrix (compact alternative to `surface`).
-- `pages` (`512` non-negative values, `number[] | Q8Blob`) — QSA sparse attention group intensities.
-- `attn` (`Array<{ pos: number, w: number }>`, up to `32` entries, `sum(w) <= 1.000001`) — head-averaged QSA attention weights back to earlier token positions `pos` in `[...promptTokens, ...generatedTokens]`.
-- `inputVec` (`2,048` values, `number[] | Q8Blob`) — pre-MoE normalized hidden vector `x` entering the layer's router & experts.
+- `pages` (`512` non-negative values, `number[] | Q8Blob`) — sparse attention / indexer group intensities.
+- `attn` (`Array<{ pos: number, w: number }>`, up to `32` entries, `sum(w) <= 1.000001`) — head-averaged attention weights back to earlier token positions `pos` in `[...promptTokens, ...generatedTokens]`.
+- `inputVec` (`hiddenSize ?? 2048` values, `number[] | Q8Blob`) — pre-MoE normalized hidden vector `x` entering the layer's router & experts.
+- **v1.2 Hyper-Connections & Engram (optional):**
+  - `mixer` (`16` finite values = `4×4` row-major, `number[] | Q8Blob`) — Sinkhorn-20 stream mixing matrix `H_res`.
+  - `hcPre`, `hcPost` (`4` finite values each, `number[] | Q8Blob`) — 4-stream pre-read / post-write weights.
+  - `engram` (`{ gate: number, norm: number, heads: number[8], ngrams: Array<{ n: 2|3|4, text: string, hash: number, norm: number }> }`) — real Host-RAM n-gram lookup receipt.
 - `tiles` (up to `16` tiles per layer, `rows * cols <= 4096`):
   ```json
   { "matrix": "gate", "expert": 161, "row0": 3, "col0": 1956, "rows": 32, "cols": 32, "data": { "q8": "...", "scale": 0.0012 } }
   ```
-  - Supported matrices: `gate` `[512, 2048]`, `up` `[512, 2048]`, `down` `[2048, 512]` (each requires `expert` ID or `"shared"`), and `router` `[experts, 2048]` (omit `expert`).
+  - Supported matrices: `gate` `[M, H]`, `up` `[M, H]`, `down` `[H, M]` (each requires `expert` ID or `"shared"`), and `router` `[experts, H]` (omit `expert`).
   - When paired with `inputVec` (or `channels` for `down`), Prism computes and displays the live term-by-term multiplication `x[col] × W[row, col] = contribution`.
 - `taps` — legacy sparse individual coordinate array `{matrix, expert?, row, col, value}` (still supported alongside `tiles`).
 

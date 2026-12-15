@@ -766,8 +766,8 @@ a.tool{text-decoration:none}
 <p>Each recording keeps every token’s routed experts and weights, its spec tree and round speed.</p></dialog>
 <dialog id="ledger" closedby="any" tabindex="-1"><div class="row"><h2>Receipts</h2><button class="tool close" title="Close"></button></div><small>Measured receipts · separate runs</small>
 <p id="provenance"></p>
-<section id="dsReceipt" hidden><small>RTX PRO 6000 Blackwell · Prism v1.2 Microscope · DeepSeek-V4.1-Flash-1214 rev 1589ebaa</small><p>Not Axel&rsquo;s C++ Qwen4 engine: the unmodified official <code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code> checkpoint (<code>475.24 GiB</code>, of which <code>188.8 GiB</code> are Engram tables in host RAM), recorded with forward hooks on one RTX PRO 6000 Blackwell. One greedy answer recorded in full: <code>28</code> prompt tokens and <code>38</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>38/38</code>, bit-exact. Router argmax was exact on <code>1,520/1,520</code> slices. Recomputing SwiGLU from the <code>72</code> real MXFP4 tiles matched the GPU&rsquo;s channels to a median <code>0.147%</code> (max <code>0.584%</code>). All <code>1,520</code> Sinkhorn-20 mixers have columns within <code>2.3e-6</code> of 1. Capture tok/s is the instrumented dump rate, not decode speed. Trace SHA-256 <code>81e05ce8…36c0a1</code>.</p></section>
-<section><small>RTX PRO 6000 · Prism v5 Microscope · 28d51669 · Qwen4-35B-A3B-FP8 rev 4d35041f</small><p>One greedy answer recorded in full: <code>44</code> prompt tokens and <code>48</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>48/48</code>, bit-exact. Router argmax was exact on <code>1,920/1,920</code> slices. Recomputing SwiGLU from the <code>96</code> real FP8 tiles matched the GPU&rsquo;s channels to a median <code>0.134%</code> (max <code>0.313%</code>). Trace SHA-256 <code>a098bbea…8b7100</code>.</p></section>
+<section id="dsReceipt" hidden><small>RTX PRO 6000 Blackwell · Prism v1.2 Microscope · DeepSeek-V4.1-Flash-1214 rev 1589ebaa</small><p>Not Axel&rsquo;s C++ Qwen4 engine: the unmodified official <code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code> checkpoint (<code>475.24 GiB</code>, of which <code>188.8 GiB</code> are Engram tables in host RAM), recorded with forward hooks on one RTX PRO 6000 Blackwell. One greedy answer recorded in full: <code>28</code> prompt tokens and <code>38</code> generated tokens across all <code>40</code> layers (6 spotlight steps carry all top-6 + shared SwiGLU channels and <code>72</code> layer-step tile sets = <code>288</code> real MXFP4/router tiles; non-spotlight steps store rank-1 channels and all 384 router scores). Tokens matched the untouched greedy path <code>38/38</code>, bit-exact. Router argmax was exact on <code>1,520/1,520</code> slices. Recomputing SwiGLU from the <code>72</code> tile sets matched the GPU&rsquo;s channels to a median <code>0.147%</code> (max <code>0.584%</code>). All <code>1,520</code> Sinkhorn-20 mixers have columns within <code>2.3e-6</code> of 1. Capture tok/s is the instrumented dump rate, not decode speed. Trace SHA-256 <code>81e05ce8…36c0a1</code>.</p></section>
+<section><small>RTX PRO 6000 · Prism v5 Microscope · 28d51669 · Qwen4-35B-A3B-FP8 rev 4d35041f</small><p>One greedy answer recorded in full: <code>44</code> prompt tokens and <code>48</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>48/48</code>, bit-exact. Router argmax was exact on <code>1,920/1,920</code> slices. Recomputing SwiGLU from the <code>96</code> layer-step tile sets (<code>384</code> real FP8 tiles) matched the GPU&rsquo;s channels to a median <code>0.134%</code> (max <code>0.313%</code>). Trace SHA-256 <code>a098bbea…8b7100</code>.</p></section>
 <section><small>RTX PRO 6000 · M22 · 62538b96 · §4</small><p>Cold TTFT <code>128.74 s</code>, warm append <code>96.8 ms</code> with 30 new tokens and 510,917 cached. Different turns, <code>1,330×</code> ratio. After spill, Turn 2C read DDR5 directly with zero pages refilled.</p></section>
 <section><small>RTX PRO 6000 · M23 · d2b09925 · §2A, §3B</small><p>On diverse12, B=1 pooled decode measured <code>305.81 tok/s</code> BF16 dense and <code>325.99 tok/s</code> opt-in blk128 at N=4. BF16 measurements covered N=4, 6 and 8. Larger trees here are illustrative.</p>
 <p>Separate synthetic 511K trace, cold TTFT <code>128.614 s</code> and warm tool append <code>96.20 ms</code> with 511,055 cached. Different turns, <code>1,337×</code> ratio. VRAM peaked at <code>69,095 MiB</code> across 256 samples.</p></section>
@@ -5489,9 +5489,10 @@ function history(){
 function recording(){
   if(flight&&rows[at]!==flight.r)throw Error('Pinned token expired from the export window')
   if(sourceKind==='file')return validateAtlas(fileData.format==='tokens-v1'?{...fileData,cursor:{step:at,layer,expert:chosen}}:fileData)
-  const {model,layers,experts,topK,truth,hardware,rev,mode,boot_id,promptTokens}=source
+  const {model,layers,experts,topK,truth,hardware,rev,mode,boot_id,promptTokens,hiddenSize,moeIntermediate,hcMult,kvSources,indexLayers,engramLayers,compressBoundary,dsparkLayers}=source
   const steps=sourceKind==='demo'?rows.slice(0,at+1).map(r=>({...r,...simTree(r.seq,nodes)})):rows.slice()
-  const data={version:1,kind:'model',format:'tokens-v1',truth:'RECORDED TRACE',originTruth:truth,hardware,rev,mode,boot_id,model,layers,experts,topK,
+  const v12={...(hiddenSize!==undefined?{hiddenSize}:{}),...(moeIntermediate!==undefined?{moeIntermediate}:{}),...(hcMult!==undefined?{hcMult}:{}),...(kvSources?{kvSources}:{}),...(indexLayers?{indexLayers}:{}),...(engramLayers?{engramLayers}:{}),...(compressBoundary!==undefined?{compressBoundary}:{}),...(dsparkLayers?{dsparkLayers}:{})}
+  const data={version:1,kind:'model',format:'tokens-v1',truth:'RECORDED TRACE',originTruth:truth,hardware,rev,mode,boot_id,model,layers,experts,topK,...v12,
     source:sourceKind==='demo'?'Prism deterministic simulator':'Prism '+mode+' telemetry',scope:'One boot. Token-local routes, optional reported samples and snapshots. '+truth,
     cursor:{step:at,layer,expert:chosen},...(promptTokens?{promptTokens}:{}),steps,events:events.filter(e=>e.tUs>=steps[0].tUs&&e.tUs<=steps.at(-1).tUs),states:{}}
   for(const r of steps)if(r.stateHash)data.states[r.stateHash]=stateOf(r)
@@ -6420,7 +6421,7 @@ function anatomy(){
     // Relative router belief per expert: softmax on Qwen4, sqrtsoftplus affinity on DeepSeek. Peak is 1.
     const probs=scores&&relBelief(scores),sum=probs?.reduce((a,b)=>a+b)
     const start=-4.42,finish=5.55
-    const loc=i=>start+(scores?Math.sqrt(i/(E-1)):i<=K?.30*Math.sqrt(i/K):.30+.70*(i-K)/(E-1-K))*(finish-start)
+    const loc=i=>start+(scores?Math.sqrt(i/Math.max(1,E-1)):i<=K?.30*Math.sqrt(i/Math.max(1,K)):.30+.70*(i-K)/Math.max(1,E-1-K))*(finish-start)
     let prev
     const height=i=>scores?5.12*(scores[sorted[i]]-min)/(max-min||1):4.89*(weightOf(ids.indexOf(sorted[i]))||0)/Math.max(.000001,...ids.map((_,j)=>weightOf(j)||0))
     for(let j=0;j<6;j++)edge([start,-2.47+j,0],[finish,-2.47+j,0],S,.14)
@@ -6438,9 +6439,9 @@ function anatomy(){
         if(i<10)lens(point,A,5)
         prev=point
       }
-      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'sqrtsoftplus affinity ':'Softmax probability ')+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.':'Full logits unavailable.',metric:(scores?'Logit '+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
+      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'Selection score (√softplus + noaux_tc bias); shares renormalize unbiased √softplus × 1.5.':'Softmax probability '+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.'):'Full logits unavailable.',metric:(scores?(deep?'Score ':'Logit ')+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
     }
-    if(scores&&ids.length){
+    if(scores&&ids.length&&K<E){
       const cutoff=loc(K-.5)
       for(let i=0;i<24;i++)edge([cutoff,-2.61+i*.243,0],[cutoff,-2.48+i*.243,0],G,.93)
       const margin=scores[sorted[K-1]]-scores[sorted[K]]
@@ -6895,7 +6896,7 @@ function options(){
     '<button data-jump="-1" aria-label="Previous layer">'+icon('left')+'</button><span class="mono">L'+pad(layer+1)+' · '+source.layers[layer]+'</span><button data-jump="1" aria-label="Next layer">'+icon('right')+'</button>',
     (sourceKind==='demo'?'<label class="mono"> N <select aria-label="Tree nodes" id="count">'+many(13,i=>'<option '+(nodes===i+4?'selected':'')+'>'+(i+4)+'</option>').join('')+'</select></label>':'')+
       '<span class="mono"> '+(!n?'No tree reported':!simulation()?'Reported topology · N = '+n:n>8?'DFS · N > 8 illustrative':'Heavy-child-last DFS · ≤ 2 snapshots')+' </span>',
-    ds()?'<span class="mono">Architecture budget · 475.24 GiB</span>':['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join('')
+    ds()?'<span class="mono">Architecture budget · 475.24 GiB</span>':qwen()?['511K GPU state reuse','3-tier NVMe'].map((s,i)=>btn(s,'tier',i,+tiers)).join(''):'<span class="mono">Expert residency · '+source.layers.length+'L × '+source.experts+'E</span>'
   ]
   html('#choices',set[view]);if(view===1)drillChoices();else html('#microbar','')
   all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===view);b.disabled=!rich3d()&&i<2})
@@ -7061,7 +7062,7 @@ function deepZoom(q,s,id){
   const {Hn,Mn,En,K,routed}=arch(),k=source.layers[layer],kvs=k.startsWith('KVS'),eng=arch().engram.includes(layer)
   const sub=!micro?(kvs?'KV source · indexer 512 · '+(layer<arch().boundary?'2×':'1×')+' KV':k==='IDX'?'Sparse indexer · 512 of shared KV':eng?'Engram · window 128 · 4 streams':'Window 128 · 4 HC streams')+'  /  '+(route().length?K+' routed + 1 shared':'Route unavailable'):
     micro==='expert'?(rank===SH()?'Shared':routed)+'  /  '+Hn+' → '+Mn+' → '+Hn:
-    micro==='router'?s.logits?En+' logits   →   sqrtsoftplus   →   Top '+K+'   →   Normalize × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
+    micro==='router'?s.logits?En+' scores (√softplus + bias)   →   Top '+K+'   →   Unbiased × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
     q?(s.attn?realGPU()?'Real attention beams':'Attention beams':'Indexer budget')+'   /   512 groups   /   shared KV':'128-token window   /   shared KV   /   schematic'
   const prov=!micro?q?provenance(!!s.pages,'groups'):'Architecture':micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'logits'):q?provenance(!!s.pages,'groups'):'Architecture'
   if(view!==1)return
@@ -7073,7 +7074,7 @@ function deepZoom(q,s,id){
 }
 
 function rebuild(){
-  if(scopeState){inspector();drawScope();specEmpty();changed=false;return}
+  if(scopeState){heading();inspector();drawScope();specEmpty();changed=false;return}
   fieldPoints=[]
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1
@@ -7960,13 +7961,13 @@ function renderSample(){
       'Largest |column − 1|  '+f.colWorst.toExponential(1)+'  ·  |row − 1|  '+f.rowWorst.toFixed(3)]
     add('layer3d','L'+pad(layer+1)+' in 3D')
   }else if(kind==='routes'&&f.v){
-    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch()
-    value='E'+pad(i,3)+' · logit '+f.v[i].toFixed(3)
+    const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch(),hasNext=K<E
+    value='E'+pad(i,3)+' · '+(deep?'score ':'logit ')+f.v[i].toFixed(3)
     lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
-      deep?'Affinity √softplus '+f.aff(i).toFixed(3)+'  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+'  ·  top '+K+' hold '+percent(f.mass[K-1]),
-      'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut)]
-    if(j<0)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
-    else if(deep)lines.push('Share = affinity ÷ top-'+K+' sum × 1.5')
+      deep?'Selection score (√softplus + bias)  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+(hasNext?'  ·  top '+K+' hold '+percent(f.mass[K-1]):''),
+      hasNext?'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut):'All '+E+' experts routed']
+    if(j<0&&hasNext)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
+    else if(deep)lines.push('Shares renormalize unbiased √softplus × 1.5')
     add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert')
     if(tileFor('router',undefined))add('router','W_router tile')
   }else if(f.tile){
@@ -8209,7 +8210,7 @@ function scopeControls(){
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
     else if(action==='bioplay'){bioPlay=bioPlay?null:{t:0};renderSample()}
-    else if(action==='bio')openBio(type==='router'?field.tile.row0+Math.floor(i/field.width):layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
+    else if(action==='bio')openBio(layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
     else if(action==='follow-id'){const n=field.width,id=selected().routes[i%n]?.[Math.floor(i/n)];openBio(i%n,id,true)}
     else if(action==='routes'){scopeBack();if(scopeState?.type!=='routes')inspectPoint('routes',Math.max(0,route()[0]??0),{},!!scopeState)}
     else if(action==='example'){inspectPoint('example',0,{},true);Object.assign(scopeState,{x:[.4,-1.5,.25,.8],w:[1,.5,-1.5,.25]})}
@@ -8267,8 +8268,8 @@ function cutoff(r=selected(),l=layer){
   const v=dense(r?.slices?.[l]).logits;if(!v)return null
   const raw=r.slices[l].logits,step=isQ8(raw)?Math.abs(raw.scale):0,inR=new Set(r.routes?.[l]??[])
   const order=many(v.length,i=>i).sort((a,b)=>v[b]-v[a]||(inR.has(b)-inR.has(a))||a-b)
-  const K=source.topK,gap=v[order[K-1]]-v[order[K]]
-  return {v,order,gap,step,tied:step>0&&gap<step/2}
+  const K=source.topK,hasNext=K<v.length,gap=hasNext?v[order[K-1]]-v[order[K]]:0
+  return {v,order,gap,step,tied:hasNext&&step>0&&gap<step/2}
 }
 const gapText=c=>c.tied?'tie at Q8 (step '+c.step.toFixed(3)+')':c.gap.toFixed(3)
 
@@ -8281,7 +8282,7 @@ function divergence(a,b){
     const wa=a.weights?.[l],wb=b.weights?.[l]
     let delta
     if(wa&&wb){
-      const sa=wa.reduce((s,x)=>s+x,0),sb=wb.reduce((s,x)=>s+x,0)
+      const sa=wa.reduce((s,x)=>s+x,0)||1,sb=wb.reduce((s,x)=>s+x,0)||1
       delta=union.reduce((s,e)=>s+Math.abs((wa[ra.indexOf(e)]??0)/sa-(wb[rb.indexOf(e)]??0)/sb),0)/2
     }
     return {l,shared,jaccard:shared.length/union.length,delta}
@@ -8465,7 +8466,7 @@ function lensInspector(r,l){
   html('#lensRows',row?.length?row.slice(0,3).map(p=>'<div class="prob'+(p.text===final?' final':'')+'"><span>'+rich(showText(p.text))+'</span>'+bar(p.p)+'</div>').join(''):'<small>Unreported at this layer</small>')
   const spark=$('#normSpark')
   if(norms){
-    const lo=Math.min(...norms),hi=Math.max(...norms),X=i=>1+i*(70/(norms.length-1)),Y=v=>16-(v-lo)/Math.max(1e-9,hi-lo)*14
+    const lo=Math.min(...norms),hi=Math.max(...norms),X=i=>1+i*(70/Math.max(1,norms.length-1)),Y=v=>16-(v-lo)/Math.max(1e-9,hi-lo)*14
     $('#normPath').setAttribute('d',norms.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' '))
     $('#normDot').setAttribute('cx',X(l));$('#normDot').setAttribute('cy',Y(norms[l]))
   }
@@ -8558,8 +8559,8 @@ function drawRibbon(g,w,h,f){
   g.strokeStyle=BODY;g.lineWidth=1.4;g.stroke();g.lineWidth=1
   ink(g,'WEIGHT DELTA',x0,yD-6,{color:SOFT,size:10})
   for(let l=0;l<n;l+=4){
-    const x=x0+(l+3.5)*cw
-    ink(g,'L'+pad(l+4),x,yD+hD+18,{align:'center',size:10,color:attnLayer(l+3)?PINK:SOFT})
+    const ti=Math.min(n-1,l+3),x=x0+(ti+.5)*cw
+    ink(g,'L'+pad(ti+1),x,yD+hD+18,{align:'center',size:10,color:attnLayer(ti)?PINK:SOFT})
   }
   if(sharp){
     const x=x0+(sharp.l+.5)*cw
@@ -8669,27 +8670,26 @@ function drawLens(g,w,h,f){
     hits.push([-6,y,w+6,y+rh,l])
   }
 }
-// Relative router belief per expert, peak 1: softmax on Qwen4; sqrtsoftplus affinity on DeepSeek, which
-// selects by affinity and never normalizes over all 384 experts.
-const softplus=x=>x>20?x:Math.log1p(Math.exp(x))
+// Relative router belief per expert, peak 1: softmax on Qwen4; on DeepSeek slices[L].logits already holds
+// post-sqrtsoftplus + noaux_tc selection scores, so normalize directly without double-applying sqrtsoftplus.
 function relBelief(v){
-  if(ds()){const a=Array.from(v,x=>Math.sqrt(softplus(x))),m=Math.max(1e-12,...a);return a.map(x=>x/m)}
+  if(ds()){const a=Array.from(v,x=>Math.max(0,x)),m=Math.max(1e-12,...a);return a.map(x=>x/m)}
   const m=Math.max(...v);return Array.from(v,x=>Math.exp(x-m))
 }
 function logitField(){
   const s=slice(),c=cutoff(),v=c.v,ids=route(),order=c.order,rankOf=new Map(order.map((e,k)=>[e,k])),{E,K,cols,rows:gr,deep,En}=arch()
-  const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)
+  const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)||1
   // The profile is the cumulative belief by rank: how much of the router's belief the top K actually hold.
   let run=0;const mass=order.map(e=>run+=b[e]/z)
-  return {custom:true,name:'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts for this token. sqrtsoftplus turns each score into an affinity; only the '+numWord(K)+' highest open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.':'The router scores all 256 experts for this token. Only the eight highest scores open a switch, so the gap between #8 and #9 decides who joins.',
+  return {custom:true,name:deep?'Router scores':'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts with sqrtsoftplus plus a noaux_tc load-balancing bias. Only the '+numWord(K)+' highest open a switch; recorded shares renormalize the unbiased sqrtsoftplus affinities × 1.5.':'The router scores all '+En+' experts for this token. Only the '+numWord(K)+' highest scores open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.',
     width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
-    aff:e=>Math.sqrt(softplus(v[e])),topSum:order.slice(0,K).reduce((t,e)=>t+Math.sqrt(softplus(v[e])),0),
-    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE AFFINITY BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/E+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
+    aff:e=>v[e],topSum:order.slice(0,K).reduce((t,e)=>t+v[e],0),
+    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE SCORE BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/Math.max(1,E)+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
 }
 function drawLogits(g,w,h,f){
   const {v,order,rankOf,ids}=f,hits=f.hits=[],lo=v[order.at(-1)],hi=v[order[0]],norm=x=>(x-lo)/Math.max(1e-9,hi-lo)
-  const {E,K,cols,rows:gr,En}=arch(),R=2*K
-  ink(g,'L'+pad(layer+1)+' · '+En+' router logits',0,16,{size:13,weight:500})
+  const {E,K,cols,rows:gr,En,deep}=arch(),R=Math.min(E,2*K),hasNext=K<E
+  ink(g,'L'+pad(layer+1)+' · '+En+' router '+(deep?'scores':'logits'),0,16,{size:13,weight:500})
   ink(g,'Top '+K+' open',w,16,{align:'right',color:GREEN,size:11})
   // The grid keeps the 3D switchboard's shape: 16 × 16 on Qwen4, 16 rows × 24 columns on DeepSeek.
   const S=Math.min(h-176,w*.46),cs=Math.min(S/gr,(w*.5)/cols),GW=cs*cols,top=36
@@ -8703,10 +8703,10 @@ function drawLogits(g,w,h,f){
   g.globalAlpha=1
   // Ranks 1–2K with the cutoff between #K and #K+1.
   // DeepSeek's rank list keeps at least 13 px a row: on a phone it runs below the small grid and the sorted curve moves down.
-  const LH=Math.max(S,gr*cs,E>256?(K+1)*13+18:0),RR=E>256?cap(Math.floor((LH-18)/13),K+1,R):R
-  const rx=GW+28,rw=w-rx,rh=((E>256?LH:S)-18)/RR,label=Math.min(64,rw*.28)
+  const LH=Math.max(S,gr*cs,E>256?(K+1)*13+18:0),RR=Math.min(E,E>256?cap(Math.floor((LH-18)/13),K+1,R):R)
+  const rx=GW+28,rw=w-rx,rh=((E>256?LH:S)-(hasNext?18:0))/Math.max(1,RR),label=Math.min(64,rw*.28)
   for(let k=0;k<RR;k++){
-    const e=order[k],y=top+k*rh+(k>=K?18:0),win=k<K,t=norm(v[e])
+    const e=order[k],y=top+k*rh+(hasNext&&k>=K?18:0),win=k<K,t=norm(v[e])
     ink(g,'E'+pad(e,3),rx,y+rh*.7,{size:11,color:e===scopeState.i?IVORY:win?GREEN:BODY,weight:e===scopeState.i?500:400})
     g.fillStyle=win?GREEN:IVORY;g.globalAlpha=win?.85:.34
     roundRect(g,rx+label,y+rh*.32,Math.max(2,(rw-label-58)*t),Math.max(3,rh*.36),2)
@@ -8714,13 +8714,15 @@ function drawLogits(g,w,h,f){
     ink(g,v[e].toFixed(3),w,y+rh*.7,{align:'right',size:11,color:BODY})
     hits.push([rx,y,w,y+rh,e])
   }
-  const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
-  g.font='400 9.5px "IBM Plex Mono",monospace'
-  const lw=g.measureText(cut).width
-  g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
-  ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
+  if(hasNext){
+    const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
+    g.font='400 9.5px "IBM Plex Mono",monospace'
+    const lw=g.measureText(cut).width
+    g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
+    ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
+  }
   // All E, sorted, square-root rank axis like the 3D view.
-  const sy=top+(E>256?LH:Math.max(S,gr*cs))+40,sh=Math.max(40,h-sy-26),X=k=>Math.sqrt(k/(E-1))*(w-2)+1,bw=E>256?1:1.2
+  const sy=top+(E>256?LH:Math.max(S,gr*cs))+40,sh=Math.max(40,h-sy-26),X=k=>E>1?Math.sqrt(k/(E-1))*(w-2)+1:w/2,bw=E>256?1:1.2
   g.strokeStyle='rgba(243,240,234,.14)';g.beginPath();g.moveTo(0,sy+sh+.5);g.lineTo(w,sy+sh+.5);g.stroke()
   for(let k=0;k<E;k++){
     const e=order[k],t=norm(v[e]),x=X(k)
@@ -8729,8 +8731,10 @@ function drawLogits(g,w,h,f){
     hits.push([x-2,sy,x+2,sy+sh,e])
   }
   g.globalAlpha=1
-  const cx=(X(K-1)+X(K))/2
-  g.strokeStyle=GREEN;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,sy-8);g.lineTo(cx,sy+sh+6);g.stroke();g.setLineDash([])
+  if(hasNext){
+    const cx=(X(K-1)+X(K))/2
+    g.strokeStyle=GREEN;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,sy-8);g.lineTo(cx,sy+sh+6);g.stroke();g.setLineDash([])
+  }
   ink(g,'ALL '+En+' · SORTED',0,sy-10,{color:SOFT,size:10});ink(g,'RANK · √ SCALE',w,sy+sh+18,{align:'right',color:SOFT,size:10})
   const sel=X(rankOf.get(scopeState.i))
   g.strokeStyle=IVORY;g.beginPath();g.moveTo(sel,sy-4);g.lineTo(sel,sy+sh+4);g.stroke()
@@ -8859,7 +8863,7 @@ function mixerField(){
   const s=slice(),m=s.mixer,pre=s.hcPre,post=s.hcPost
   const rowSum=r=>m?m[r*4]+m[r*4+1]+m[r*4+2]+m[r*4+3]:NaN,colSum=c=>m?m[c]+m[4+c]+m[8+c]+m[12+c]:NaN
   let colWorst=0,rowWorst=0;if(m)for(let k=0;k<4;k++){colWorst=Math.max(colWorst,Math.abs(colSum(k)-1));rowWorst=Math.max(rowWorst,Math.abs(rowSum(k)-1))}
-  const diag=rows.length?source.layers.map((_,l)=>{const x=selected().slices?.[l]?.mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
+  const diag=rows.length?source.layers.map((_,l)=>{const x=dense(selected().slices?.[l]).mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
   return {custom:true,name:'Sinkhorn stream mixer',desc:'Twenty Sinkhorn iterations alternate row and column normalisation and finish on the columns, so every column of H_res sums to 1 and the rows land close. The four Hyper-Connection streams trade signal without growing or shrinking. hcPre weights how each stream is read; hcPost weights how the output is written back.',
     width:4,height:4,count:16,labels:['From','To'],origin:provenance(!!m,'mixer'),current:'L'+pad(layer+1)+' · '+source.layers[layer],m,pre,post,rowSum,colSum,colWorst,rowWorst,diag,
     get:k=>m?.[k],draw:drawMixer,
@@ -8984,7 +8988,7 @@ const tourStops=[
     body(){
       if(!compare)return 'Press C to compare two tokens, or follow any expert to read every token it handled.'
       const d=divergence(selected(),compare.b),s=sharpest(d)
-      return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. Their routes split hardest at L'+pad(s.l+1)+'. Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
+      return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. '+(s?'Their routes split hardest at L'+pad(s.l+1)+'. ':'')+'Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
     }}
 ]
 // DeepSeek-V4.1-Flash · six stops: backbone, Engram, shared KV + indexer, 384/6 router, MXFP4 tile, compare.
@@ -9027,7 +9031,7 @@ const deepTourStops=[
       const s=slice(),v=s.logits
       if(!v)return 'At every layer a router scores all 384 experts and only the top 6 open. This step records only the winning shares, so the excluded scores are drawn as a schematic profile.'
       const c=cutoff(),o=c.order
-      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+'. sqrtsoftplus turns each score into an affinity and only the top 6 open; their shares are rescaled to sum to 1.5, and a shared expert always runs beside them. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
+      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+' with sqrtsoftplus plus a noaux_tc bias, opening only the top 6; recorded shares renormalize the unbiased affinities × 1.5 beside an always-on shared expert. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
     }},
   {title:'One channel to an MXFP4 weight',go(){
       let l=tourTile()

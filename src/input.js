@@ -1,5 +1,5 @@
 function rebuild(){
-  if(scopeState){inspector();drawScope();specEmpty();changed=false;return}
+  if(scopeState){heading();inspector();drawScope();specEmpty();changed=false;return}
   fieldPoints=[]
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1

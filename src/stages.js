@@ -239,7 +239,7 @@ function anatomy(){
     // Relative router belief per expert: softmax on Qwen4, sqrtsoftplus affinity on DeepSeek. Peak is 1.
     const probs=scores&&relBelief(scores),sum=probs?.reduce((a,b)=>a+b)
     const start=-4.42,finish=5.55
-    const loc=i=>start+(scores?Math.sqrt(i/(E-1)):i<=K?.30*Math.sqrt(i/K):.30+.70*(i-K)/(E-1-K))*(finish-start)
+    const loc=i=>start+(scores?Math.sqrt(i/Math.max(1,E-1)):i<=K?.30*Math.sqrt(i/Math.max(1,K)):.30+.70*(i-K)/Math.max(1,E-1-K))*(finish-start)
     let prev
     const height=i=>scores?5.12*(scores[sorted[i]]-min)/(max-min||1):4.89*(weightOf(ids.indexOf(sorted[i]))||0)/Math.max(.000001,...ids.map((_,j)=>weightOf(j)||0))
     for(let j=0;j<6;j++)edge([start,-2.47+j,0],[finish,-2.47+j,0],S,.14)
@@ -257,9 +257,9 @@ function anatomy(){
         if(i<10)lens(point,A,5)
         prev=point
       }
-      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'sqrtsoftplus affinity ':'Softmax probability ')+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.':'Full logits unavailable.',metric:(scores?'Logit '+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
+      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'Selection score (√softplus + noaux_tc bias); shares renormalize unbiased √softplus × 1.5.':'Softmax probability '+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.'):'Full logits unavailable.',metric:(scores?(deep?'Score ':'Logit ')+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
     }
-    if(scores&&ids.length){
+    if(scores&&ids.length&&K<E){
       const cutoff=loc(K-.5)
       for(let i=0;i<24;i++)edge([cutoff,-2.61+i*.243,0],[cutoff,-2.48+i*.243,0],G,.93)
       const margin=scores[sorted[K-1]]-scores[sorted[K]]

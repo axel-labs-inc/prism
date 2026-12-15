@@ -1,0 +1,58 @@
+{
+  "name": "axel-prism",
+  "version": "1.2.0",
+  "description": "Real-time 3D GPU tensor microscope and telemetry explorer for MoE and hybrid-attention LLMs (Qwen4, DeepSeek-V4.1, vLLM, SGLang, llama.cpp, Ollama, MLX).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "bin": {
+    "axel-prism": "./bin/axel-prism.mjs"
+  },
+  "exports": {
+    ".": "./protocol/validator.mjs",
+    "./validator": "./protocol/validator.mjs",
+    "./simulator": "./protocol/simulator.mjs"
+  },
+  "files": [
+    "bin/",
+    "index.html",
+    "server.mjs",
+    "protocol/",
+    "examples/openai_proxy.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "prepack": "node build.mjs"
+  },
+  "dependencies": {},
+  "keywords": [
+    "llm",
+    "moe",
+    "inference",
+    "visualization",
+    "webgl",
+    "gpu",
+    "qwen4",
+    "deepseek",
+    "vllm",
+    "sglang",
+    "mlx",
+    "ollama",
+    "telemetry",
+    "axel"
+  ],
+  "homepage": "https://axel-labs.com/prism",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axel-labs-inc/prism.git"
+  },
+  "bugs": {
+    "url": "https://github.com/axel-labs-inc/prism/issues"
+  },
+  "author": "Axel Labs <hello@axel-labs.com>"
+}

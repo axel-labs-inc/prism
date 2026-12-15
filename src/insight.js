@@ -29,8 +29,8 @@ function cutoff(r=selected(),l=layer){
   const v=dense(r?.slices?.[l]).logits;if(!v)return null
   const raw=r.slices[l].logits,step=isQ8(raw)?Math.abs(raw.scale):0,inR=new Set(r.routes?.[l]??[])
   const order=many(v.length,i=>i).sort((a,b)=>v[b]-v[a]||(inR.has(b)-inR.has(a))||a-b)
-  const K=source.topK,gap=v[order[K-1]]-v[order[K]]
-  return {v,order,gap,step,tied:step>0&&gap<step/2}
+  const K=source.topK,hasNext=K<v.length,gap=hasNext?v[order[K-1]]-v[order[K]]:0
+  return {v,order,gap,step,tied:hasNext&&step>0&&gap<step/2}
 }
 const gapText=c=>c.tied?'tie at Q8 (step '+c.step.toFixed(3)+')':c.gap.toFixed(3)
 
@@ -43,7 +43,7 @@ function divergence(a,b){
     const wa=a.weights?.[l],wb=b.weights?.[l]
     let delta
     if(wa&&wb){
-      const sa=wa.reduce((s,x)=>s+x,0),sb=wb.reduce((s,x)=>s+x,0)
+      const sa=wa.reduce((s,x)=>s+x,0)||1,sb=wb.reduce((s,x)=>s+x,0)||1
       delta=union.reduce((s,e)=>s+Math.abs((wa[ra.indexOf(e)]??0)/sa-(wb[rb.indexOf(e)]??0)/sb),0)/2
     }
     return {l,shared,jaccard:shared.length/union.length,delta}
@@ -227,7 +227,7 @@ function lensInspector(r,l){
   html('#lensRows',row?.length?row.slice(0,3).map(p=>'<div class="prob'+(p.text===final?' final':'')+'"><span>'+rich(showText(p.text))+'</span>'+bar(p.p)+'</div>').join(''):'<small>Unreported at this layer</small>')
   const spark=$('#normSpark')
   if(norms){
-    const lo=Math.min(...norms),hi=Math.max(...norms),X=i=>1+i*(70/(norms.length-1)),Y=v=>16-(v-lo)/Math.max(1e-9,hi-lo)*14
+    const lo=Math.min(...norms),hi=Math.max(...norms),X=i=>1+i*(70/Math.max(1,norms.length-1)),Y=v=>16-(v-lo)/Math.max(1e-9,hi-lo)*14
     $('#normPath').setAttribute('d',norms.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' '))
     $('#normDot').setAttribute('cx',X(l));$('#normDot').setAttribute('cy',Y(norms[l]))
   }
@@ -320,8 +320,8 @@ function drawRibbon(g,w,h,f){
   g.strokeStyle=BODY;g.lineWidth=1.4;g.stroke();g.lineWidth=1
   ink(g,'WEIGHT DELTA',x0,yD-6,{color:SOFT,size:10})
   for(let l=0;l<n;l+=4){
-    const x=x0+(l+3.5)*cw
-    ink(g,'L'+pad(l+4),x,yD+hD+18,{align:'center',size:10,color:attnLayer(l+3)?PINK:SOFT})
+    const ti=Math.min(n-1,l+3),x=x0+(ti+.5)*cw
+    ink(g,'L'+pad(ti+1),x,yD+hD+18,{align:'center',size:10,color:attnLayer(ti)?PINK:SOFT})
   }
   if(sharp){
     const x=x0+(sharp.l+.5)*cw
@@ -431,27 +431,26 @@ function drawLens(g,w,h,f){
     hits.push([-6,y,w+6,y+rh,l])
   }
 }
-// Relative router belief per expert, peak 1: softmax on Qwen4; sqrtsoftplus affinity on DeepSeek, which
-// selects by affinity and never normalizes over all 384 experts.
-const softplus=x=>x>20?x:Math.log1p(Math.exp(x))
+// Relative router belief per expert, peak 1: softmax on Qwen4; on DeepSeek slices[L].logits already holds
+// post-sqrtsoftplus + noaux_tc selection scores, so normalize directly without double-applying sqrtsoftplus.
 function relBelief(v){
-  if(ds()){const a=Array.from(v,x=>Math.sqrt(softplus(x))),m=Math.max(1e-12,...a);return a.map(x=>x/m)}
+  if(ds()){const a=Array.from(v,x=>Math.max(0,x)),m=Math.max(1e-12,...a);return a.map(x=>x/m)}
   const m=Math.max(...v);return Array.from(v,x=>Math.exp(x-m))
 }
 function logitField(){
   const s=slice(),c=cutoff(),v=c.v,ids=route(),order=c.order,rankOf=new Map(order.map((e,k)=>[e,k])),{E,K,cols,rows:gr,deep,En}=arch()
-  const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)
+  const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)||1
   // The profile is the cumulative belief by rank: how much of the router's belief the top K actually hold.
   let run=0;const mass=order.map(e=>run+=b[e]/z)
-  return {custom:true,name:'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts for this token. sqrtsoftplus turns each score into an affinity; only the '+numWord(K)+' highest open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.':'The router scores all 256 experts for this token. Only the eight highest scores open a switch, so the gap between #8 and #9 decides who joins.',
+  return {custom:true,name:deep?'Router scores':'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts with sqrtsoftplus plus a noaux_tc load-balancing bias. Only the '+numWord(K)+' highest open a switch; recorded shares renormalize the unbiased sqrtsoftplus affinities × 1.5.':'The router scores all '+En+' experts for this token. Only the '+numWord(K)+' highest scores open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.',
     width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
-    aff:e=>Math.sqrt(softplus(v[e])),topSum:order.slice(0,K).reduce((t,e)=>t+Math.sqrt(softplus(v[e])),0),
-    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE AFFINITY BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/E+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
+    aff:e=>v[e],topSum:order.slice(0,K).reduce((t,e)=>t+v[e],0),
+    get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE SCORE BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/Math.max(1,E)+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
 }
 function drawLogits(g,w,h,f){
   const {v,order,rankOf,ids}=f,hits=f.hits=[],lo=v[order.at(-1)],hi=v[order[0]],norm=x=>(x-lo)/Math.max(1e-9,hi-lo)
-  const {E,K,cols,rows:gr,En}=arch(),R=2*K
-  ink(g,'L'+pad(layer+1)+' · '+En+' router logits',0,16,{size:13,weight:500})
+  const {E,K,cols,rows:gr,En,deep}=arch(),R=Math.min(E,2*K),hasNext=K<E
+  ink(g,'L'+pad(layer+1)+' · '+En+' router '+(deep?'scores':'logits'),0,16,{size:13,weight:500})
   ink(g,'Top '+K+' open',w,16,{align:'right',color:GREEN,size:11})
   // The grid keeps the 3D switchboard's shape: 16 × 16 on Qwen4, 16 rows × 24 columns on DeepSeek.
   const S=Math.min(h-176,w*.46),cs=Math.min(S/gr,(w*.5)/cols),GW=cs*cols,top=36
@@ -465,10 +464,10 @@ function drawLogits(g,w,h,f){
   g.globalAlpha=1
   // Ranks 1–2K with the cutoff between #K and #K+1.
   // DeepSeek's rank list keeps at least 13 px a row: on a phone it runs below the small grid and the sorted curve moves down.
-  const LH=Math.max(S,gr*cs,E>256?(K+1)*13+18:0),RR=E>256?cap(Math.floor((LH-18)/13),K+1,R):R
-  const rx=GW+28,rw=w-rx,rh=((E>256?LH:S)-18)/RR,label=Math.min(64,rw*.28)
+  const LH=Math.max(S,gr*cs,E>256?(K+1)*13+18:0),RR=Math.min(E,E>256?cap(Math.floor((LH-18)/13),K+1,R):R)
+  const rx=GW+28,rw=w-rx,rh=((E>256?LH:S)-(hasNext?18:0))/Math.max(1,RR),label=Math.min(64,rw*.28)
   for(let k=0;k<RR;k++){
-    const e=order[k],y=top+k*rh+(k>=K?18:0),win=k<K,t=norm(v[e])
+    const e=order[k],y=top+k*rh+(hasNext&&k>=K?18:0),win=k<K,t=norm(v[e])
     ink(g,'E'+pad(e,3),rx,y+rh*.7,{size:11,color:e===scopeState.i?IVORY:win?GREEN:BODY,weight:e===scopeState.i?500:400})
     g.fillStyle=win?GREEN:IVORY;g.globalAlpha=win?.85:.34
     roundRect(g,rx+label,y+rh*.32,Math.max(2,(rw-label-58)*t),Math.max(3,rh*.36),2)
@@ -476,13 +475,15 @@ function drawLogits(g,w,h,f){
     ink(g,v[e].toFixed(3),w,y+rh*.7,{align:'right',size:11,color:BODY})
     hits.push([rx,y,w,y+rh,e])
   }
-  const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
-  g.font='400 9.5px "IBM Plex Mono",monospace'
-  const lw=g.measureText(cut).width
-  g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
-  ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
+  if(hasNext){
+    const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
+    g.font='400 9.5px "IBM Plex Mono",monospace'
+    const lw=g.measureText(cut).width
+    g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
+    ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
+  }
   // All E, sorted, square-root rank axis like the 3D view.
-  const sy=top+(E>256?LH:Math.max(S,gr*cs))+40,sh=Math.max(40,h-sy-26),X=k=>Math.sqrt(k/(E-1))*(w-2)+1,bw=E>256?1:1.2
+  const sy=top+(E>256?LH:Math.max(S,gr*cs))+40,sh=Math.max(40,h-sy-26),X=k=>E>1?Math.sqrt(k/(E-1))*(w-2)+1:w/2,bw=E>256?1:1.2
   g.strokeStyle='rgba(243,240,234,.14)';g.beginPath();g.moveTo(0,sy+sh+.5);g.lineTo(w,sy+sh+.5);g.stroke()
   for(let k=0;k<E;k++){
     const e=order[k],t=norm(v[e]),x=X(k)
@@ -491,8 +492,10 @@ function drawLogits(g,w,h,f){
     hits.push([x-2,sy,x+2,sy+sh,e])
   }
   g.globalAlpha=1
-  const cx=(X(K-1)+X(K))/2
-  g.strokeStyle=GREEN;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,sy-8);g.lineTo(cx,sy+sh+6);g.stroke();g.setLineDash([])
+  if(hasNext){
+    const cx=(X(K-1)+X(K))/2
+    g.strokeStyle=GREEN;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,sy-8);g.lineTo(cx,sy+sh+6);g.stroke();g.setLineDash([])
+  }
   ink(g,'ALL '+En+' · SORTED',0,sy-10,{color:SOFT,size:10});ink(g,'RANK · √ SCALE',w,sy+sh+18,{align:'right',color:SOFT,size:10})
   const sel=X(rankOf.get(scopeState.i))
   g.strokeStyle=IVORY;g.beginPath();g.moveTo(sel,sy-4);g.lineTo(sel,sy+sh+4);g.stroke()
@@ -621,7 +624,7 @@ function mixerField(){
   const s=slice(),m=s.mixer,pre=s.hcPre,post=s.hcPost
   const rowSum=r=>m?m[r*4]+m[r*4+1]+m[r*4+2]+m[r*4+3]:NaN,colSum=c=>m?m[c]+m[4+c]+m[8+c]+m[12+c]:NaN
   let colWorst=0,rowWorst=0;if(m)for(let k=0;k<4;k++){colWorst=Math.max(colWorst,Math.abs(colSum(k)-1));rowWorst=Math.max(rowWorst,Math.abs(rowSum(k)-1))}
-  const diag=rows.length?source.layers.map((_,l)=>{const x=selected().slices?.[l]?.mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
+  const diag=rows.length?source.layers.map((_,l)=>{const x=dense(selected().slices?.[l]).mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
   return {custom:true,name:'Sinkhorn stream mixer',desc:'Twenty Sinkhorn iterations alternate row and column normalisation and finish on the columns, so every column of H_res sums to 1 and the rows land close. The four Hyper-Connection streams trade signal without growing or shrinking. hcPre weights how each stream is read; hcPost weights how the output is written back.',
     width:4,height:4,count:16,labels:['From','To'],origin:provenance(!!m,'mixer'),current:'L'+pad(layer+1)+' · '+source.layers[layer],m,pre,post,rowSum,colSum,colWorst,rowWorst,diag,
     get:k=>m?.[k],draw:drawMixer,

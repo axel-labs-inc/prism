@@ -38,6 +38,12 @@ real token timing and logprobs on GET /v1/prism/{stream,poll}.`)
   process.exit(0)
 }
 
+const portNum = Number(v.port)
+if (!Number.isInteger(portNum) || portNum < 0 || portNum > 65535) {
+  console.error(`Invalid --port "${v.port}" (expected integer 0..65535)`)
+  process.exit(1)
+}
+const hostUrl = v.host.includes(':') && !v.host.startsWith('[') ? `[${v.host}]` : v.host
 const upstreamOrigin = new URL(v.upstream).origin
 const identity = {
   boot_id: randomUUID(),
@@ -121,8 +127,16 @@ function delta(c) {
 
 function broadcast() {
   for (const c of clients) {
-    if (c.res.writableEnded) continue
-    c.res.write(`data: ${delta(c)}\n\n`)
+    if (c.res.writableEnded || c.res.destroyed || c.blocked) continue
+    try {
+      if (!c.res.write(`data: ${delta(c)}\n\n`)) {
+        c.blocked = true
+        const deadline = setTimeout(() => { clients.delete(c); c.res.destroy() }, 5000).unref()
+        c.res.once('drain', () => { clearTimeout(deadline); c.blocked = false })
+      }
+    } catch {
+      clients.delete(c)
+    }
   }
 }
 
@@ -159,7 +173,7 @@ async function handleProxy(req, res, pathname) {
 
   for await (const chunk of upstreamRes.body) {
     res.write(chunk)
-    buf += Buffer.from(chunk).toString('utf8')
+    buf += Buffer.from(chunk).toString('utf8').replace(/\r\n/g, '\n')
     let sep
     while ((sep = buf.indexOf('\n\n')) !== -1) {
       const frame = buf.slice(0, sep)
@@ -190,7 +204,13 @@ async function handleProxy(req, res, pathname) {
 }
 
 const server = createServer(async (req, res) => {
-  const u = new URL(req.url, `http://${v.host}`)
+  let u
+  try {
+    u = new URL(req.url, `http://${hostUrl}`)
+  } catch {
+    res.writeHead(400).end('Bad request')
+    return
+  }
   const q = u.searchParams
   res.setHeader('Access-Control-Allow-Origin', '*')
   if (req.method === 'OPTIONS') {
@@ -237,13 +257,11 @@ const server = createServer(async (req, res) => {
 })
 
 const keepalive = setInterval(() => {
-  for (const c of clients) {
-    if (!c.res.writableEnded) c.res.write(`data: ${delta(c)}\n\n`)
-  }
+  broadcast()
 }, 1000).unref()
 
-server.listen(Number(v.port), v.host, () => {
-  const base = `http://${v.host}:${server.address().port}`
+server.listen(portNum, v.host, () => {
+  const base = `http://${hostUrl}:${server.address().port}`
   console.log(`Axel Prism OpenAI bridge listening on ${base}`)
   console.log(`Upstream: ${upstreamOrigin}  ·  Model: ${v.model}`)
   console.log(`1) Point your OpenAI client at ${base}/v1/chat/completions (stream: true)`)

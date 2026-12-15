@@ -110,9 +110,10 @@ function history(){
 function recording(){
   if(flight&&rows[at]!==flight.r)throw Error('Pinned token expired from the export window')
   if(sourceKind==='file')return validateAtlas(fileData.format==='tokens-v1'?{...fileData,cursor:{step:at,layer,expert:chosen}}:fileData)
-  const {model,layers,experts,topK,truth,hardware,rev,mode,boot_id,promptTokens}=source
+  const {model,layers,experts,topK,truth,hardware,rev,mode,boot_id,promptTokens,hiddenSize,moeIntermediate,hcMult,kvSources,indexLayers,engramLayers,compressBoundary,dsparkLayers}=source
   const steps=sourceKind==='demo'?rows.slice(0,at+1).map(r=>({...r,...simTree(r.seq,nodes)})):rows.slice()
-  const data={version:1,kind:'model',format:'tokens-v1',truth:'RECORDED TRACE',originTruth:truth,hardware,rev,mode,boot_id,model,layers,experts,topK,
+  const v12={...(hiddenSize!==undefined?{hiddenSize}:{}),...(moeIntermediate!==undefined?{moeIntermediate}:{}),...(hcMult!==undefined?{hcMult}:{}),...(kvSources?{kvSources}:{}),...(indexLayers?{indexLayers}:{}),...(engramLayers?{engramLayers}:{}),...(compressBoundary!==undefined?{compressBoundary}:{}),...(dsparkLayers?{dsparkLayers}:{})}
+  const data={version:1,kind:'model',format:'tokens-v1',truth:'RECORDED TRACE',originTruth:truth,hardware,rev,mode,boot_id,model,layers,experts,topK,...v12,
     source:sourceKind==='demo'?'Prism deterministic simulator':'Prism '+mode+' telemetry',scope:'One boot. Token-local routes, optional reported samples and snapshots. '+truth,
     cursor:{step:at,layer,expert:chosen},...(promptTokens?{promptTokens}:{}),steps,events:events.filter(e=>e.tUs>=steps[0].tUs&&e.tUs<=steps.at(-1).tUs),states:{}}
   for(const r of steps)if(r.stateHash)data.states[r.stateHash]=stateOf(r)

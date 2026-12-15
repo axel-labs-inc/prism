@@ -39,7 +39,9 @@ const files = {
   append511k: 'append511k',
   deepseek: 'deepseek_v41',
 }
-const traces = Object.keys(files).filter((k) => fs.existsSync(`traces/${files[k]}.json`))
+const present = Object.keys(files).filter((k) => fs.existsSync(`traces/${files[k]}.json`))
+// Packaged installs fetch verified official traces on demand if ./traces/ is absent.
+const traces = present.length ? present : Object.keys(files)
 
 const fonts =
   '<link rel="preconnect" href="https://fonts.googleapis.com">' +
