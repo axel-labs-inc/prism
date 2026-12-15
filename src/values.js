@@ -85,7 +85,14 @@ function nearestPoint(x,y){
   const {kind,i,p}=hit
   if(kind==='residency')return {point:kind,i,p,id:i,title:coordName(kind,i),dims:source.layers[layer]+' · L'+pad(layer+1),desc:'Residency locates the weights. Routing determines whether this token used them.',metric:route().includes(i)?'Routed':'Outside the route'}
   const a=kind==='surface'?statePlane():kind==='channels'?channels():{values:slice().pages,measured:!!slice().pages}
-  return {p,i,point:kind,title:coordName(kind,i),dims:kind==='surface'?(a.block?'32 × 32 block-avg':'128 × 128')+' · V head '+pad(head+1):kind==='channels'?expName(rank)+' · SiLU(gate) × up':'512 selected groups',
-    desc:kind==='surface'?'One coefficient links a key coordinate to a value coordinate.':kind==='channels'?'A signed feature contributes to the down projection.':'A budget slot holds a group of keys and values.',
+  if(kind==='surface'){
+    const row=a.block?i>>5:i>>9,col=a.block?i%32:(i%128)>>2
+    const metric=(a.measured?provenance(true,'state'):'Worked example')+' · mean '+signed(a.grid32[row*32+col])
+    return {p,i,point:kind,title:'State block ['+row+', '+col+']',dims:'4 × 4 mean · V head '+pad(head+1),
+      desc:'This height summarizes values '+(4*row)+'–'+(4*row+3)+' against keys '+(4*col)+'–'+(4*col+3)+'.',
+      metric,pooled:!a.block}
+  }
+  return {p,i,point:kind,title:coordName(kind,i),dims:kind==='channels'?expName(rank)+' · SiLU(gate) × up':'512 selected groups',
+    desc:kind==='channels'?'A signed feature contributes to the down projection.':'A budget slot holds a group of keys and values.',
     metric:(a.measured?provenance(true):a.values?'Worked example':'No score')+(a.values?' · '+signed(a.values[i]):'')}
 }

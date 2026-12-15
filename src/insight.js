@@ -15,9 +15,15 @@ const promptLen=()=>source.promptTokens?.length??0
 function writes(){return !!source?.promptTokens}
 function readText(r=selected()){
   if(!writes())return r?.text
-  const i=rows.indexOf(r),prev=i>0?rows[i-1]:rows.find(x=>x.seq===r?.seq-1)
-  return prev?prev.text:r?.seq===1||i===0?source.promptTokens.at(-1):undefined
+  if(!r)return
+  if(flight?.r===r)return flight.read
+  if(compare?.b===r)return compare.read
+  const i=rows.indexOf(r),prev=i>0?rows[i-1]:null
+  if(prev?.seq===r.seq-1)return prev.text
+  if(r.seq===1)return source.promptTokens.at(-1)
 }
+// A recorded row names the output. Its routing decision belongs to the input on stepped captures.
+const stepPair=r=>writes()?showText(readText(r))+' → '+tokenLabel(r):tokenLabel(r)
 const posOf=(r,i)=>promptLen()+(sourceKind==='file'?i:r.seq-1)
 const tokenLabel=r=>showText(r?.text??'#'+r?.token)
 function tileFor(type,owner,s=slice()){return s.tiles?.find(t=>t.matrix===type&&(type==='router'||t.expert===owner))}
@@ -58,7 +64,7 @@ function compareWith(row){
   if(!row||!rich3d()||!rows.length)return
   if(flight)leaveFlight()
   if(row===selected()){const i=rows.indexOf(row);row=rows[i>0?i-1:i+1];if(!row)return}
-  compare={b:row}
+  compare={b:row,read:readText(row)}
   syncCompare()
   inspectPoint('compare',layer)
   dirty()
@@ -70,7 +76,8 @@ function toggleCompare(){
 function endCompare(){
   if(!compare)return
   compare=null
-  if(scopeState?.type==='compare')dismissScope()
+  if(['compare','match'].includes(scopeState?.type))dismissScope()
+  else scopeStack=scopeStack.filter(s=>!['compare','match'].includes(s.type))
   syncCompare();dirty()
 }
 function syncCompare(){
@@ -274,7 +281,7 @@ const hitAt=(hits,x,y)=>hits?.find(h=>x>=h[0]&&x<=h[2]&&y>=h[1]&&y<=h[3])?.[4]
 // ---------- Custom fields (scope protocol: draw, hits, profile, activate) ----------
 function compareField(){
   const a=selected(),b=compare?.b??a,d=divergence(a,b),sharp=sharpest(d)
-  return {custom:true,name:'Twin-stream divergence',desc:'Each column is a layer. Green is token A’s '+numWord(source.topK)+' experts, pink is token B’s, ivory is an expert both used. The band narrows where the routes split.',
+  return {custom:true,name:'Where routes split',desc:'Drag across layers. Ivory marks shared experts. Jaccard is the fraction of distinct experts used by both steps. Weight shift compares normalized routes.',
     width:source.layers.length,height:1,count:source.layers.length,labels:['Layer'],origin:provenance(true,'routes'),current:'',a,b,d,sharp,
     get:i=>d[i]?.jaccard,draw:drawRibbon,profile:(p,w,h)=>bars(p,w,h,d.map(x=>x?.jaccard),scopeState.i,IVORY),activate:i=>{if(i!==layer)setLayer(i)}}
 }
@@ -283,12 +290,8 @@ function drawRibbon(g,w,h,f){
   const K=source.topK,top=58,ch=Math.max(6,Math.min(17*8/K,(h-200)/(2*K+2.5))),gap=Math.max(26,ch*2.4)
   const yA=top,yMid=top+K*ch+gap/2,yB=top+K*ch+gap,yEnd=yB+K*ch
   const hits=f.hits=[]
-  tokenInk(g,'A  '+tokenLabel(a),0,16,{color:GREEN,size:13,weight:500})
-  const wa=g.measureText('A  '+tokenLabel(a)).width
-  ink(g,'vs',wa+16,16,{color:SOFT,size:11})
-  tokenInk(g,'B  '+tokenLabel(b),wa+42,16,{color:PINK,size:13,weight:500})
-  const wb=g.measureText('B  '+tokenLabel(b)).width
-  if(wa+42+wb+190<w)ink(g,n+' layers  ·  '+K+' + '+K+' experts',w,16,{align:'right',color:SOFT,size:11})
+  tokenInk(g,'A  '+stepPair(a),0,16,{color:GREEN,size:13,weight:500,max:w*.48})
+  tokenInk(g,'B  '+stepPair(b),w*.52,16,{color:PINK,size:13,weight:500,max:w*.48})
   const wmax=Math.max(1e-9,...[a,b].flatMap(r=>(r.weights??[]).flat().filter(finite)))
   for(let l=0;l<n;l++){
     const x=x0+l*cw,row=d[l]
@@ -318,7 +321,7 @@ function drawRibbon(g,w,h,f){
   g.beginPath();let started=false
   for(let l=0;l<n;l++){const v=d[l]?.delta;if(!finite(v)){started=false;continue}const x=x0+(l+.5)*cw,y=yD+hD-v*hD;started?g.lineTo(x,y):g.moveTo(x,y);started=true}
   g.strokeStyle=BODY;g.lineWidth=1.4;g.stroke();g.lineWidth=1
-  ink(g,'WEIGHT DELTA',x0,yD-6,{color:SOFT,size:10})
+  ink(g,'WEIGHT SHIFT',x0,yD-6,{color:SOFT,size:10})
   for(let l=0;l<n;l+=4){
     const ti=Math.min(n-1,l+3),x=x0+(ti+.5)*cw
     ink(g,'L'+pad(ti+1),x,yD+hD+18,{align:'center',size:10,color:attnLayer(ti)?PINK:SOFT})
@@ -326,7 +329,7 @@ function drawRibbon(g,w,h,f){
   if(sharp){
     const x=x0+(sharp.l+.5)*cw
     g.fillStyle=IVORY;g.beginPath();g.moveTo(x-4.5,top-12);g.lineTo(x+4.5,top-12);g.lineTo(x,top-6.5);g.closePath();g.fill()
-    ink(g,'SHARPEST DIVERGENCE · L'+pad(sharp.l+1),cap(x,x0+70,w-70),top-17,{align:'center',size:9.5,color:IVORY})
+    ink(g,'SHARPEST DIVERGENCE · L'+pad(sharp.l+1),cap(x,88,w-88),top-17,{align:'center',size:9.5,color:IVORY})
   }
   // Selected column glides when it jumps.
   let sx=x0+scopeState.i*cw
@@ -337,42 +340,135 @@ function drawRibbon(g,w,h,f){
   }
   g.strokeStyle=IVORY;g.lineWidth=1.5;g.strokeRect(sx+.5,top-3,cw-1,yEnd-top+6);g.lineWidth=1
 }
+// A route is keyed by (layer, expert). A slot is only its position in this step's list.
+// Pair by ID even if the engine changes the order or reports no weights.
+function openMatch(l=layer){
+  if(!compare)return
+  if(l!==layer)setLayer(l)
+  inspectPoint('match',0,{},true)
+}
+function matchField(){
+  const a=selected(),b=compare.b,ra=a.routes[layer],rb=b.routes[layer]
+  const ids=[...new Set([...(ra??[]),...(rb??[])])]
+  const pair=ids.map(e=>{
+    const left=ra?.indexOf(e),right=rb?.indexOf(e)
+    return {e,left,right,x:a.weights?.[layer]?.[left],y:b.weights?.[layer]?.[right]}
+  })
+  const both=pair.filter(t=>t.left>=0&&t.right>=0)
+  const ss=scopeState
+  if(ss.a!==a||ss.b!==b||ss.l!==layer){
+    const keep=ss.l===layer?pair.findIndex(t=>t.e===ss.id):-1
+    ss.i=keep>=0?keep:Math.max(0,pair.indexOf(both[0]))
+    ss.l=layer;ss.a=a;ss.b=b
+  }
+  return {custom:true,name:'Expert paths',a,b,ra,rb,pair,both,
+    desc:(writes()?'Each step shows input → output. ':'')+'Lines join the same expert across two steps. Select a line or a row to follow that expert through the recording.',
+    width:1,height:Math.max(1,ids.length),count:Math.max(1,ids.length),labels:['Path'],
+    origin:ra&&rb?provenance(true,'routes'):'Unreported route',get:i=>pair[i]?.e,
+    draw:drawMatch,profile:null,activate:i=>{if(ids[i]!=null)openBio(layer,ids[i],true)}}
+}
+function drawMatch(g,w,h,f){
+  const slim=w<425,K=source.topK,top=56,bottom=26,rh=Math.max(12,Math.min(69,(h-top-bottom)/K))
+  const start=top+Math.max(0,h-top-bottom-rh*K)*.5,mid=j=>start+(j+.5)*rh
+  const padX=slim?5:10,side=Math.min(168,w*(slim?.345:.30)),x0=side+3,x1=w-x0
+  const hits=f.hits=[],active=f.pair[scopeState.i]?.e
+  f.paths=[]
+  for(const [r,label,col,right] of [[f.a,'A',GREEN,false],[f.b,'B',PINK,true]]){
+    const anchor=right?w*.53:0
+    ink(g,label+'   /   STEP '+pad(r.seq,2),anchor,14,{color:col,size:10.5,weight:500})
+    tokenInk(g,stepPair(r),anchor,39,{size:slim?12:16,color:IVORY,max:w*.47})
+    if(!r.routes[layer])ink(g,'Unreported',right?w-side:0,mid(3),{max:side,size:11})
+  }
+  const path=(t,hot)=>{
+    const y0=mid(t.left),y1=mid(t.right),c=(x1-x0)*.48
+    const link=new Path2D()
+    link.moveTo(x0,y0);link.bezierCurveTo(x0+c,y0,x1-c,y1,x1,y1)
+    f.paths.unshift([link,f.pair.indexOf(t)])
+    const grad=g.createLinearGradient(x0,0,x1,0)
+    grad.addColorStop(0,GREEN);grad.addColorStop(.5,IVORY);grad.addColorStop(1,PINK)
+    g.strokeStyle=grad;g.lineWidth=hot?7:3;g.globalAlpha=hot?.12:.05;g.stroke(link)
+    g.lineWidth=hot?2:1.4;g.globalAlpha=hot?1:.72;g.stroke(link);g.globalAlpha=1;g.lineWidth=1
+  }
+  for(const t of f.both)if(t.e!==active)path(t,false)
+  const hot=f.both.find(t=>t.e===active)
+  if(hot)path(hot,true)
+  const peak=Math.max(.001,...f.pair.flatMap(t=>[t.x,t.y]).filter(finite))
+  for(const [i,t] of f.pair.entries()){
+    const selected=t.e===active,shared=t.left>=0&&t.right>=0
+    for(const [j,v,col,right] of [[t.left,t.x,GREEN,false],[t.right,t.y,PINK,true]]){
+      if(!(j>=0))continue
+      const x=right?w-side:0,y=mid(j),px=right?x1:x0,bh=Math.min(45,rh-5)
+      g.fillStyle=selected?(right?'rgba(242,166,200,.14)':'rgba(159,210,122,.14)'):'rgba(243,240,234,.042)'
+      roundRect(g,x,y-bh/2,side,bh,Math.min(10,bh*.28))
+      const size=slim?Math.min(11.5,side/8.8):Math.min(14,side/10.5),base=y+(bh<30?2:1)
+      ink(g,'E'+pad(t.e,3),x+padX,base,{weight:500,color:selected||shared?IVORY:col,size})
+      ink(g,weightLabel(v),x+side-padX,base,{align:'right',size:size-1,color:selected?IVORY:BODY})
+      if(finite(v)){
+        const barW=(side-padX*2)*Math.max(0,v)/peak
+        g.fillStyle=col;g.globalAlpha=selected?1:.64
+        roundRect(g,x+padX,y+bh*.24,barW,2,1);g.globalAlpha=1
+      }
+      if(shared){
+        g.beginPath();g.arc(px,y,selected?3.5:2,0,Math.PI*2);g.fillStyle=col;g.fill()
+      }else{
+        g.strokeStyle=col;g.globalAlpha=selected?1:.55
+        g.beginPath();g.moveTo(px,y);g.lineTo(px+(right?-1:1)*(slim?6:13),y);g.stroke();g.globalAlpha=1
+      }
+      hits.push([right?px-8:0,y-rh/2,right?w:px+8,y+rh/2,i])
+    }
+  }
+  ink(g,'L'+pad(layer+1)+'   /   '+(f.ra&&f.rb?f.both.length+' SHARED':'INCOMPLETE'),0,h-2,{size:10,color:SOFT})
+  ink(g,ds()?'OUTPUT MULTIPLIER':'ROUTING SHARE',w,h-2,{align:'right',size:10,color:SOFT})
+}
+
+
 function bioField(){
   const {l,e}=scopeState.meta,b=biography(l,e)
-  return {custom:true,name:'Expert biography',desc:(writes()?'Every step that routed through this expert, by the token it wrote, ranked by routing share. Recurring tokens hint at its speciality.':'Every token that routed through this expert, ranked by routing share. Recurring tokens hint at what it specialises in.')+' Expert IDs are local to each layer.',
+  const ss=scopeState,active=b.hits.findIndex(h=>h.r===selected())
+  if(ss.current!==selected()||ss.run!==b.key){
+    ss.current=selected();ss.run=b.key
+    ss.i=active<0?0:active
+    ss.first=null
+  }
+  return {custom:true,name:'Expert biography',desc:(writes()?'Each row pairs the token read with the token written. ':'')+'Bars follow time. Rows rank this expert’s '+(ds()?'output multiplier':'routing share')+'. Select a row to replay that step. IDs are local to one layer.',
     width:1,height:Math.max(1,b.hits.length),count:Math.max(1,b.hits.length),labels:['Rank'],origin:provenance(true,'routes'),current:'L'+pad(l+1)+' · '+source.layers[l],b,
-    get:k=>b.hits[k]?.w,draw:drawBio,profile:null,activate:k=>{const hit=b.hits[k];if(hit&&hit.i!==at){bioPlay=null;seek(hit.i)}}}
+    get:k=>b.hits[k]?.w,draw:drawBio,profile:null,activate:k=>{const hit=b.hits[k];if(hit){bioPlay=null;seek(hit.i)}}}
 }
 function drawBio(g,w,h,f){
   const {b}=f,n=rows.length,hits=f.hits=[],peak=Math.max(1e-9,...b.hits.map(x=>x.w??0))
   ink(g,'L'+pad(b.l+1)+' · E'+pad(b.e,3),0,16,{size:13,weight:500})
-  ink(g,b.hits.length+' of '+b.n+' tokens',w,16,{align:'right',color:SOFT,size:11})
+  ink(g,b.hits.length+' of '+b.n+' steps',w,16,{align:'right',color:SOFT,size:11})
   // Barcode: every retained token, lit where this expert fired.
   const bx=0,bw=w,by=46,bh=60,step=bw/Math.max(1,n),fired=new Map(b.hits.map((x,k)=>[x.i,[x,k]]))
   for(let i=0;i<n;i++){
     const x=bx+(i+.5)*step,hit=fired.get(i)
-    if(hit){const v=(hit[0].w??peak*.5)/peak;g.fillStyle=hit[1]===scopeState.i?IVORY:GREEN;g.globalAlpha=.35+.65*v;g.fillRect(x-Math.max(.6,step*.32),by+bh*(1-v),Math.max(1.2,step*.64),bh*v)}
+    if(hit){const v=finite(hit[0].w)?hit[0].w/peak:.5;g.fillStyle=hit[1]===scopeState.i?IVORY:GREEN;g.globalAlpha=.35+.65*v;g.fillRect(x-Math.max(.6,step*.32),by+bh*(1-v),Math.max(1.2,step*.64),bh*v)}
     else{g.fillStyle=IVORY;g.globalAlpha=.16;g.fillRect(x-.5,by+bh-1,1,1)}
   }
   g.globalAlpha=1
   const cx=bx+(at+.5)*step
   g.strokeStyle='rgba(243,240,234,.55)';g.setLineDash([2,3]);g.beginPath();g.moveTo(cx,by-6);g.lineTo(cx,by+bh+4);g.stroke();g.setLineDash([])
   ink(g,'RUN',0,by+bh+16,{color:SOFT,size:10});ink(g,'SELECTED TOKEN',cap(cx,50,w-50),by-10,{color:SOFT,size:9.5,align:'center'})
-  for(const [i,[x,k]] of fired)hits.push([bx+i*step-2,by-4,bx+(i+1)*step+2,by+bh+4,k])
+  // Each activation owns exactly its time bin. Overlapping targets favoured the largest share.
+  for(const [i,[,k]] of fired)hits.push([bx+i*step,by-4,bx+(i+1)*step,by+bh+4,k])
   // Ranked activations.
   const ly=by+bh+34,partnerH=b.partners.length?58:0,avail=h-ly-partnerH-8,rh=cap(avail/Math.max(1,Math.min(b.hits.length,16)),18,28)
-  const vis=Math.max(1,Math.floor(avail/rh)),first=cap(scopeState.i-Math.floor(vis/2),0,Math.max(0,b.hits.length-vis))
-  if(!b.hits.length)ink(g,'This expert did not fire at this layer in the retained run.',0,ly+16,{color:SOFT,size:12})
+  const vis=Math.max(1,Math.floor(avail/rh)),ss=scopeState
+  // Hover must never move the very row under the pointer.
+  if(ss.first==null||ss.i<ss.first||ss.i>=ss.first+vis)ss.first=ss.i-Math.floor(vis/2)
+  const first=ss.first=cap(ss.first,0,Math.max(0,b.hits.length-vis))
+  f.visible=vis
+  if(!b.hits.length)ink(g,b.n?'No activations in the reported steps.':'This layer has no recorded routes.',0,ly+16,{color:SOFT,size:12,max:w})
   for(let k=first;k<Math.min(b.hits.length,first+vis);k++){
     const x=b.hits[k],y=ly+(k-first)*rh,sel=k===scopeState.i,cur=x.i===at
     if(sel){g.fillStyle='rgba(238,235,229,.08)';roundRect(g,-6,y-2,w+12,rh-2,8)}
     ink(g,'#'+pad(k+1),0,y+rh*.62,{color:SOFT,size:10.5})
-    tokenInk(g,x.r.text??'#'+x.r.token,40,y+rh*.64,{size:12.5,color:cur?GREEN:IVORY,max:w*.34})
+    tokenInk(g,stepPair(x.r),36,y+rh*.64,{size:12.5,color:cur?GREEN:IVORY,max:w*.47-40})
     g.font='400 11.5px "IBM Plex Mono",monospace'
-    const bx0=w*.46,bw0=Math.min(w*.28,w*.86-g.measureText('00.00%').width-10-bx0),v=(x.w??0)/peak
+    const bx0=w*.47,end=w-(w<420?52:70),bw0=Math.max(2,end-60-bx0),v=(x.w??0)/peak
     g.fillStyle='rgba(238,235,229,.09)';roundRect(g,bx0,y+rh*.42,bw0,3,1.5)
     g.fillStyle=GREEN;roundRect(g,bx0,y+rh*.42,Math.max(2,bw0*v),3,1.5)
-    ink(g,percent(x.w),w*.86,y+rh*.64,{align:'right',size:11.5})
+    ink(g,weightLabel(x.w),end,y+rh*.64,{align:'right',size:11.5})
     ink(g,'#'+pad(x.r.token,4),w,y+rh*.64,{align:'right',size:10.5,color:SOFT})
     hits.push([-6,y-2,w+6,y+rh-2,k])
   }
@@ -442,7 +538,7 @@ function logitField(){
   const b=relBelief(v),z=b.reduce((t,x)=>t+x,0)||1
   // The profile is the cumulative belief by rank: how much of the router's belief the top K actually hold.
   let run=0;const mass=order.map(e=>run+=b[e]/z)
-  return {custom:true,name:deep?'Router scores':'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts with sqrtsoftplus plus a noaux_tc load-balancing bias. Only the '+numWord(K)+' highest open a switch; recorded shares renormalize the unbiased sqrtsoftplus affinities × 1.5.':'The router scores all '+En+' experts for this token. Only the '+numWord(K)+' highest scores open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.',
+  return {custom:true,name:deep?'Router scores':'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts with sqrtsoftplus plus a noaux_tc load-balancing bias. Only the '+numWord(K)+' highest open a switch; the output multipliers use unbiased, normalized affinities scaled by 1.5.':'The router scores all '+En+' experts for this token. Only the '+numWord(K)+' highest scores open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.',
     width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
     aff:e=>v[e],topSum:order.slice(0,K).reduce((t,e)=>t+v[e],0),
     get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE SCORE BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/Math.max(1,E)+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
@@ -666,4 +762,105 @@ function drawMixer(g,w,h,f){
     ink(g,'Σ '+colSum(k).toFixed(3),x0+k*cs+cs/2,y0+S+20,{size:10.5,color:BODY,align:'center'})
   }
   ink(g,'ROWS',x0+S+12,y0-10,{size:9.5,color:SOFT});ink(g,'COLUMNS',x0+S+12,y0+S+20,{size:9.5,color:SOFT})
+}
+
+// Follow one coordinate through time. Only recorded tensors enter this view.
+// A slot can change across steps, so channels are always resolved by expert ID.
+function openSeries(){
+  const {type,i}=scopeState
+  const meta={type,i,l:layer,head,n:field.n,owner:field.owner,mean:!!field.block,cache:new WeakMap()}
+  inspectPoint('series',0,meta,true)
+}
+function measureAt(m,r){
+  if(m.cache.has(r))return m.cache.get(r)
+  const s=r.slices?.[m.l],i=m.i
+  let value
+  if(m.type==='residual')value=r.vector?.[i]
+  else if(m.type==='routes')value=decodeQ8(s?.logits)?.[i]
+  else if(m.type==='channels'){
+    if(m.owner==='shared'||r.routes[m.l]?.includes(m.owner))value=decodeQ8(s?.channels?.[m.owner])?.[i]
+  }else if(s&&(s.head??0)===m.head){
+    if(!m.mean)value=decodeQ8(s.surface)?.[i]
+    else{
+      const y=Math.floor(i/m.n) // row in the source grid
+      const row=m.n===32?y:y>>2,col=m.n===32?i%32:(i%128)>>2
+      if(s.surface){
+        const values=decodeQ8(s.surface)
+        let sum=0
+        for(let k=0;k<16;k++)sum+=values[(4*row+(k>>2))*128+4*col+(k%4)]
+        value=Math.fround(sum/16)
+      }else value=decodeQ8(s.surface32)?.[row*32+col]
+    }
+  }
+  m.cache.set(r,value)
+  return value
+}
+function seriesField(){
+  const ss=scopeState,m=ss.meta,current=selected()
+  const start=cap(at-47,0,Math.max(0,rows.length-96)),run=rows.slice(start,start+96)
+  if(flight&&!run.includes(current)){run.length=0;run.push(current)}
+  const vals=run.map(r=>measureAt(m,r)),samples=vals.filter(Number.isFinite)
+  if(ss.current!==current||ss.first!==run[0]){
+    ss.current=current;ss.first=run[0];ss.i=Math.max(0,run.indexOf(current))
+  }
+  const l='L'+pad(m.l+1)+' · ',n=m.n||1,d=m.mean&&n===128?4:1
+  const label=m.type==='residual'?'Residual · bin '+m.i:m.type==='routes'?l+'E'+pad(m.i,3)+(ds()?' · score':' · logit'):
+    m.type==='channels'?l+(m.owner==='shared'?'Shared':'E'+pad(m.owner,3))+' · channel '+m.i:
+    l+'V'+pad(m.head+1)+(m.mean?' · block ':' · cell ')+'['+Math.floor(m.i/n/d)+', '+Math.floor((m.i%n)/d)+']'
+  const why=m.type==='surface'?m.mean?'Each point averages the same 4 × 4 region. A full state is reduced to that region before comparison.':'Only full 128 × 128 states report this exact cell. Switch to its 4 × 4 mean to include lower-resolution steps.':
+    m.type==='channels'?'This tracks the same SwiGLU channel, even when the expert changes slot. A gap means it was inactive or its channels were omitted.':
+    m.type==='routes'?'Each point is the same expert’s score before selection. The dashed line marks zero.':'Each point is the same reported residual bin. It summarizes part of the token representation.'
+  return {custom:true,name:'Across steps',current:label,desc:why,run,vals,samples,width:1,height:run.length,count:run.length,
+    labels:['Step'],origin:samples.length?provenance(true,'samples'):'Unreported',get:i=>vals[i],draw:drawSeries,profile:null,
+    activate(i){
+      const row=run[i],pos=rows.indexOf(row)
+      if(!Number.isFinite(vals[i]))return
+      if(pos<0){toast('Step outside the retained window');return}
+      if(m.type==='channels'&&Number.isFinite(vals[i]))rank=m.owner==='shared'?SH():row.routes[m.l].indexOf(m.owner)
+      seek(pos)
+      if(m.type==='channels'&&view===1)drillChoices()
+    }}
+}
+function drawSeries(g,w,h,f){
+  const {vals,run,samples}=f,count=run.length,ss=scopeState,i=ss.i,hits=f.hits=[]
+  const x0=6,x1=w-6,top=77,bottom=h-60,step=(x1-x0)/count
+  const hi=Math.max(0,...samples),lo=Math.min(0,...samples),span=hi-lo
+  const X=k=>x0+(k+.5)*step,Y=v=>span?bottom-(v-lo)/span*(bottom-top):(top+bottom)/2
+  const zero=Y(0)
+  ink(g,f.current,0,14,{size:12.5,weight:500,max:w})
+  ink(g,'STEP '+pad(run[i].seq),0,44,{color:SOFT,size:11})
+  tokenInk(g,stepPair(run[i]),91,44,{color:IVORY,size:13,max:w-95})
+  g.strokeStyle='rgba(243,240,234,.14)'
+  for(const y of new Set([top,zero,bottom])){
+    g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.setLineDash(y===zero?[4,4]:[]);g.stroke()
+  }
+  g.setLineDash([])
+  ink(g,hi?'+'+Number(hi.toPrecision(3)):'0',0,top-7,{size:10,color:hi?GREEN:BODY})
+  ink(g,lo?'−'+Number((-lo).toPrecision(3)):'0',0,bottom+16,{size:10,color:lo?PINK:BODY})
+  for(const [k,v] of vals.entries()){
+    const x=X(k),active=run[k]===selected(),chosen=i===k
+    hits.push([x-step/2,top-10,x+step/2,bottom+4,k])
+    if(active||chosen){
+      g.fillStyle=chosen?'#f3f0ea14':'#f3f0ea09'
+      roundRect(g,x-Math.min(16,step/2),top,Math.min(32,step),bottom-top,4)
+      g.fillStyle=IVORY;g.fillRect(x-.5,top,1,bottom-top)
+    }
+    if(!Number.isFinite(v)){
+      g.fillStyle='rgba(243,240,234,.36)';g.fillRect(x-.8,bottom-5,1.6,5)
+      continue
+    }
+    const y=Y(v),c=v<0?PINK:GREEN
+    if(Number.isFinite(vals[k-1])){
+      g.beginPath();g.moveTo(X(k-1),Y(vals[k-1]));g.lineTo(x,y)
+      g.strokeStyle='rgba(243,240,234,.52)';g.stroke()
+    }
+    const grad=g.createLinearGradient(x,y===zero?y-1:y,x,zero)
+    grad.addColorStop(0,c+'c0');grad.addColorStop(1,c+'20')
+    const sw=Math.max(1,Math.min(step*.46,11))
+    g.fillStyle=grad;g.fillRect(x-sw/2,zero,sw,y-zero)
+    g.beginPath();g.arc(x,y,chosen?4.5:Math.min(3,step*.35),0,Math.PI*2);g.fillStyle=chosen?IVORY:c;g.fill()
+  }
+  ink(g,'#'+run[0].seq,0,h-9,{color:SOFT,size:11})
+  ink(g,samples.length+' / '+count+' SAMPLED',w/2,h-9,{align:'center',size:11})
+  ink(g,'#'+run.at(-1).seq,w,h-9,{align:'right',color:SOFT,size:11})
 }

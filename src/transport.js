@@ -77,6 +77,7 @@ function toast(s){
 }
 function dirty(){changed=true;redraw=true}
 function pause(on=true){
+  if(!on)bioPlay=null
   playing=!on
   lastTick=0
   bufferLabel()
@@ -91,7 +92,7 @@ function seek(i,stop=true){
   runClock=timeOrigin()
   dirty()
 }
-function resetInsights(){compare=null;bioCache=null;bioPlay=null;beamKey='';syncCompare?.()}
+function resetInsights(){if($('#finder').open)$('#finder').close();compare=null;bioCache=null;bioPlay=null;beamKey='';syncCompare?.()}
 function fillDemo(){
   leaveFlight();resetLog();resetInsights()
   sourceKind='demo';source=simSource();transport='';fileData=null;stepAcc=0;document.body.classList.remove('observed')
@@ -213,7 +214,7 @@ function ingest(raw,c,via){
   transport=via
   if(jump)at=rows.length-1
   if(fresh){runClock=timeOrigin();changeView(tiers?3:0)}
-  if(fresh||jump&&(add.length||d.events.length)||!jump&&at===0)dirty()
+  if(fresh||jump&&(add.length||d.events.length)||!jump&&at===0||add.length&&scopeState?.type==='bio')dirty()
   else if(!flight&&add.length){
     $('#scrub').max=rows.length-1;$('#scrub').value=at;bufferLabel()
     $('#scrub').style.setProperty('--pos',at/Math.max(1,rows.length-1)*100+'%')
@@ -308,7 +309,7 @@ function bufferLabel(){
   txt('#traceState',!flight&&sourceKind==='net'?(playing&&speed==='live'?'Following':(rows.length-at-1)+' behind'):'')
 }
 function colorStatus(s){return s==='accepted'?'#9fd27a':s==='target'?'#f2a6c8':'#e4e0d8'}
-function bar(p){return '<div class="bar"><i style="width:'+cap(p)*100+'%"></i></div><output>'+ (finite(p)?fmt(p*100,2)+'%':'—')+'</output>'}
+function bar(p,label){return '<div class="bar"><i style="width:'+cap(p)*100+'%"></i></div><output>'+ (label??percent(p))+'</output>'}
 function layoutInspector(){
   const key=JSON.stringify([source.layers,source.experts,source.model])
   if(topologyKey===key)return
@@ -323,12 +324,12 @@ function layoutInspector(){
   txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':ds()?count('KVS')+' KV  ·  '+count('IDX')+' IDX  ·  '+count('ENG')+' ENG':source.layers.length+' layers')
 }
 function highlight(){
-  const l=indexLayer(),e=focusId()
+  const l=indexLayer(),e=hoverExpert>=0?hoverExpert:scopeState?.type==='match'?scopeState.id??-1:scopeState?.type==='bio'?scopeState.meta.e:focusId()
   all('#layers button').forEach((b,i)=>b.setAttribute('aria-current',i===l))
   html('#dive',esc('L'+pad(l+1)+' · '+source.layers[l])+(rich3d()?glyph('out'):''))
   const tier=stateOf(selected())?.tiers[l*source.experts+e]
   const location=({G:'GPU',R:'RAM',N:'NVMe'})[tier]
-  txt('#expert',e<0?route().length+' / '+source.experts:'E'+pad(e,3)+(route().includes(e)?' · active':' · inactive')+(location?' · '+location:''))
+  txt('#expert',e<0?route().length+' / '+source.experts:'E'+pad(e,3)+(route().includes(e)?' · active':route().length?' · inactive':' · unknown')+(location?' · '+location:''))
   all('#bank .focus').forEach(b=>b.classList.remove('focus'))
   if(e>=0)all('#bank [data-id="'+e+'"]').forEach(b=>b.classList.add('focus'))
 }
@@ -363,7 +364,7 @@ function inspector(){
     b.style.setProperty('--cell',({G:'#495643',R:'#593d4c',N:'#373430'})[k]??'#45433f')
     b.classList.toggle('hot',ids.includes(i))
   })
-  html('#weights',ids.map((id,j)=>'<button class="weight" data-id="'+id+'"><span>E'+pad(id,3)+'</span>'+bar(w?.[j])+'</button>').join('')||'<small>Route unavailable</small>')
+  html('#weights',ids.map((id,j)=>'<button class="weight" data-id="'+id+'"><span>E'+pad(id,3)+'</span>'+bar(w?.[j],weightLabel(w?.[j]))+'</button>').join('')||'<small>Route unavailable</small>')
   highlight()
   const accepted=t.verdicts?.filter(x=>x==='accepted').length,pruned=t.verdicts?.filter(x=>x==='pruned').length
   html('#treeStats',accepted===undefined?'Unavailable':'<span class="green">'+accepted+' accepted</span> · <span class="rose">'+pruned+' pruned</span>')

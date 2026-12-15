@@ -26,9 +26,9 @@ function gateBoard(x,h,d,microView=false){
     rect(p,h*.045,d*.044*cz,c,r>=0||sel?1:.36,0,sel?.76:r>=0?.53:.02+.31*val,.009)
     if(r>=0||sel)lens(p,c,sel?13:both?11:8.5)
     else if(logits)dot(p,c,3.1*Math.sqrt(cz),val*.92);else if(microView)dot(p,W,2.4,.34)
-    pick(p,[.08,h*.119,d*.121*cz],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:En+' × '+Hn+' · gate '+(i+1),desc:'The gate scores each expert and forwards the '+numWord(K)+' winners.',metric:(logits?'Logit '+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top '+K:'No route':percent(weightOf(r))+' share')})
+    pick(p,[.08,h*.119,d*.121*cz],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:En+' × '+Hn+' · gate '+(i+1),desc:'The gate scores each expert and forwards the '+numWord(K)+' winners.',metric:(logits?'Logit '+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top '+K:'No route':weightLabel(weightOf(r))+(ds()?' multiplier':' share'))})
   }
-  pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:En+' × '+Hn+' · '+scoring.toLowerCase(),desc:'Each row scores one expert. '+numWord(K,true)+' switches open for this token.',metric:route().length?expName(0)+' · '+percent(weightOf(0)):'No route'})
+  pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:En+' × '+Hn+' · '+scoring.toLowerCase(),desc:'Each row scores one expert. '+numWord(K,true)+' switches open for this token.',metric:route().length?expName(0)+' · '+weightLabel(weightOf(0)):'No route'})
 }
 function planePoint(i,j,wide){
   const field=waveCache,g=field.grid32,u=(i-15.5)/16,v=(j-15.5)/16
@@ -148,7 +148,7 @@ function pipeline(){
     const id=shared?undefined:ids[i]
     if(!shared&&compare?.b.routes[layer]?.includes(ids[i]))for(const k of [1.12,1.3])rect([p[0]-w/2-.02,p[1],p[2]],h*k,d*k,W,k<1.2?.9:.4,0,0,.04)
     const size=3*arch().H*arch().M/1e6
-    pick(p,[w,2*h,2*d],{id,rank:i,kind:active?'expert':undefined,title:expName(i),dims:(size<10?size.toFixed(2):size.toFixed(1))+'M weights · '+(shared?deep?'':'BF16 ':routed+' ')+'SwiGLU',desc:shared?deep?'The shared expert runs on every token, beside the routed six.':'An independent gate adds this expert to every token.':'The expert transforms the token and returns a weighted update to the residual.',metric:shared&&deep?'Always on':(shared?'Shared gate ':'Route '+(i+1)+' · ')+percent(weightOf(i))})
+    pick(p,[w,2*h,2*d],{id,rank:i,kind:active?'expert':undefined,title:expName(i),dims:(size<10?size.toFixed(2):size.toFixed(1))+'M weights · '+(shared?deep?'':'BF16 ':routed+' ')+'SwiGLU',desc:shared?deep?'The shared expert runs on every token, beside the routed six.':'An independent gate adds this expert to every token.':'The expert transforms the token and returns a weighted update to the residual.',metric:shared&&deep?'Always on':(shared?'Shared gate ':'Route '+(i+1)+' · ')+weightLabel(weightOf(i))})
   }
   label([5.02,2.46,-.62],'Experts × '+K,G,1.14)
   label([5,-3.09,.59],'Shared + 1',A,-.86)
@@ -222,9 +222,9 @@ function anatomy(){
     note(5.57,2.15,'W_down',col,1.13,-1.31)
     bundle([3.18,0,0],down,col,38,.22,.95,.05,8)
     bundle(down,[8.31,0,0],col,38,1.87,1.22,0,.32)
-    const m=part(8.36,0,.66,.77,.28,col,rank===SH()?deep?'Shared path':'Shared gate':'Router share',Hn+' channels',rank===SH()&&deep?'The shared expert joins the residual without a gate.':'The scalar weights this contribution before it joins the residual.',rank===SH()&&deep?'Always on':percent(weight),8)
+    const m=part(8.36,0,.66,.77,.28,col,rank===SH()?deep?'Shared path':'Shared gate':'Router share',Hn+' channels',rank===SH()&&deep?'The shared expert joins the residual without a gate.':'The scalar weights this contribution before it joins the residual.',rank===SH()&&deep?'Always on':weightLabel(weight),8)
     bundle(m,[10.17,0,0],W,23,.49,.5,0,.21);lens([10.17,0,0],col,9);pick([10.17,0,0],[1,1,1],{title:'Residual merge',dims:Hn+' values',desc:'Weighted outputs rejoin the residual.'})
-    note(8.36,-.75,rank===SH()&&deep?'× 1':'× '+percent(weight),col,-1.41)
+    note(8.36,-.75,deep?rank===SH()?'× 1':weightLabel(weight):'× '+percent(weight),col,-1.41)
     note(10.17,1.17,'Residual',W,.98)
     return
   }
@@ -257,7 +257,7 @@ function anatomy(){
         if(i<10)lens(point,A,5)
         prev=point
       }
-      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'Selection score (√softplus + noaux_tc bias); shares renormalize unbiased √softplus × 1.5.':'Softmax probability '+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.'):'Full logits unavailable.',metric:(scores?(deep?'Score ':'Logit ')+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':percent(weightOf(j))+' routed')})
+      pick([x,-2.47+height(i)/2,0],[.035*(E>256?.8:1),height(i)+.16,.24],{id:k,title:'E'+pad(k,3)+' · '+(j<0?'Excluded':'Selected'),dims:'Affinity rank '+(i+1),desc:scores?(deep?'Selection score (√softplus + noaux_tc bias); shares renormalize unbiased √softplus × 1.5.':'Softmax probability '+percent(probs[k]/sum)+' before top-'+numWord(K)+' normalization.'):'Full logits unavailable.',metric:(scores?(deep?'Score ':'Logit ')+scores[k].toFixed(3)+' · ':'')+(j<0?'No contribution':weightLabel(weightOf(j))+' routed')})
     }
     if(scores&&ids.length&&K<E){
       const cutoff=loc(K-.5)
@@ -292,10 +292,10 @@ function anatomy(){
       const b=[x+Math.min((w||0)*10,3.7),y,0]
       for(let m=-3;m<=3;m++)edge([x,y+m*.025,0],[b[0],y+m*.025,0],G,hot?1:.64)
       lens(b,G,hot?10:5)
-      pick([8.36,y,0],[3.95,.53,.6],{id:k,title:expName(j),dims:'Rank '+(j+1),desc:'This share multiplies the expert output.',metric:percent(w)})
-      if(wide)tag([8.37,y+.31,0],'E'+pad(k,3)+'   '+percent(w),W,0,0,'share')
+      pick([8.36,y,0],[3.95,.53,.6],{id:k,title:expName(j),dims:'Rank '+(j+1),desc:'This weight multiplies the expert output.',metric:weightLabel(w)})
+      if(wide)tag([8.37,y+.31,0],'E'+pad(k,3)+'   '+weightLabel(w),W,0,0,'share')
     }
-    note(8.34,2.88,'Route share',G,.82)
+    note(8.34,2.88,deep?'Output multiplier':'Route share',G,.82)
     return
   }
   if(deep){deepAttention(part,note,wide);return}

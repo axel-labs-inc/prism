@@ -320,7 +320,7 @@ function backbone(){
   if(switches.tree)branchTree(true,right[0])
   if(pose!==1){
     const mobile=stageSize.w<600
-    tag(left,showText((writes()?readText():selected().text)??'#'+selected().token).slice(0,12),G,-.12,-1.31,'input')
+    tag(left,(writes()?showText(readText()):tokenLabel(selected())).slice(0,12),G,-.12,-1.31,'input')
     tag(right,showText(writes()?selected().text:selected().probs?.[0]?.text??rows[at+1]?.text).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
     tag([plate(focus),lift(focus)+g.h+.03,-g.d+.01],layerName(focus,mobile),G,0,.86)
     tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
@@ -346,6 +346,9 @@ const percent=v=>finite(v)?(100*v).toFixed(2)+'%':'—'
 const gate=k=>(k==="sharedGate"||(slice().head??0)===head?slice()[k]:undefined)??(simulation()?.32+.65*noise(k==='alpha'?head+191:k==='beta'?head:474):undefined)
 // The shared expert sits after the routed ranks: rank 8 on Qwen4, rank 6 on DeepSeek, where it has no gate.
 const SH=()=>source.topK
+// DeepSeek's recorded top-six coefficients include the model's output gain.
+// Preserve the exact coefficient for the FFN and never present it as a probability.
+const weightLabel=w=>ds()&&finite(w)?'×'+w.toFixed(4):percent(w)
 const weightOf=i=>i===SH()?ds()?1:gate('sharedGate'):selected().weights?.[layer]?.[i]
 const expName=i=>i===SH()?'Shared expert':route()[i]===undefined?'Rank '+(i+1):'Expert E'+pad(route()[i],3)
 const block=i=>i===SH()?[5.04,-2.66,0]:ds()?[4.18+i%2*1.83,1.74-Math.floor(i/2)*1.42,(i%2)*.32-.16]:[4.18+i%2*1.83,2.03-Math.floor(i/2)*1.12,(i%2)*.32-.16]

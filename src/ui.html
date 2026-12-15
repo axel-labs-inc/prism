@@ -26,7 +26,7 @@
 <div id="filmMeta"><img class="logo" alt="Axel Labs"><span>Axel Engine &nbsp; / &nbsp; Qwen4-35B-A3B-FP8</span></div><div id="caption"></div><div id="tip" hidden></div>
 </div>
 <aside><div id="inspect">
-<section class="lead"><div class="row"><small id="tokenMode">Selected token</small><span id="spec"></span></div>
+<section class="lead"><div class="row"><button id="find" aria-label="Find a token" title="Find a token (/)"><small id="tokenMode">Selected token</small><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6.8" cy="6.8" r="4.5"/><path d="M10.2 10.2l3.6 3.6"/></svg></button><span id="spec"></span></div>
 <div class="row"><div id="token"></div><output id="vocab"></output></div>
 <div class="row"><small id="resid">Residual activation</small><small id="samples">64 bins</small></div><div class="wave"></div>
 <div class="row"><small id="predHead">Next token</small><small>Probability</small></div><div id="predictions"></div></section>
@@ -48,6 +48,13 @@
 <input id="velocity" type="range" min="0" max="100" aria-label="Playback rate">
 <div class="row" id="rateset"></div><p id="rateNote"></p></div>
 <input id="file" type="file" accept=".json,application/json" hidden>
+<dialog id="finder" closedby="any" aria-labelledby="findTitle">
+<div class="row"><h2 id="findTitle">Find a token</h2><button class="tool close" title="Close"></button></div>
+<input id="findText" type="search" placeholder="Text, #step, id:1829 or E114" autocomplete="off" spellcheck="false" aria-label="Token text, step number, vocabulary ID or expert ID" autofocus>
+<div class="row" id="findTools"><output id="findCount" aria-live="polite"></output><div id="findSide" role="group" aria-label="Search by"><button id="findIn" aria-pressed="false">Read</button><button id="findOut" aria-pressed="true">Wrote</button></div><button id="findFull" aria-pressed="false" title="Only steps marked as spotlights in this recording">Spotlights</button></div>
+<div id="findResults" role="group" aria-label="Matching steps"></div>
+<div class="row" id="findFoot"><button id="findPrev" title="Previous results" aria-label="Previous results"></button><output id="findInfo"></output><button id="findNext" title="Next results" aria-label="Next results"></button></div>
+</dialog>
 <dialog id="connection" closedby="any" tabindex="-1"><div class="row"><h2>Traces &amp; live source</h2><button class="tool close" title="Close"></button></div>
 <p class="mono" id="origin"></p>
 <div class="models" id="models" role="group" aria-label="Model" hidden><button type="button" class="model" data-model="qwen"><b>Qwen4</b><small>35B-A3B · FP8</small></button><button type="button" class="model" data-model="deepseek"><b>DeepSeek V4.1</b><small>1214 · MXFP4</small></button></div>
@@ -85,6 +92,7 @@
 <p><span class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span>Switch views</p>
 <p><span class="k"><kbd>Space</kbd></span>Play or pause</p>
 <p><span class="k"><kbd aria-label="Left arrow"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8H3M7 3.5 2.5 8 7 12.5"/></svg></kbd><kbd aria-label="Right arrow"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10.5M9 3.5 13.5 8 9 12.5"/></svg></kbd></span>Step one token</p>
+<p><span class="k"><kbd>/</kbd></span>Find a token, step or expert</p>
 <p><span class="k"><kbd>C</kbd></span>Compare two tokens</p>
 <p><span class="k"><kbd>L</kbd></span>Logit lens</p>
 <p><span class="k"><kbd>G</kbd></span>Guided tour</p>

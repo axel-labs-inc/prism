@@ -40,9 +40,21 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     // v5 deep links: compare=<step>, expert=<id> (biography at the current layer), lens=1, tour=1.
     const cmp=query.get('compare'),ex=query.get('expert')
     if(rich3d()&&cmp&&/^\d+$/.test(cmp)&&rows[+cmp-1])compareWith(rows[+cmp-1])
+    if(compare&&query.get('match')==='1')openMatch()
     if(rich3d()&&ex&&/^\d+$/.test(ex)&&+ex<source.experts)openBio(layer,+ex)
     if(rich3d()&&query.get('lens')==='1'&&selected()?.logitLens)inspectPoint('lens',layer)
     if(ds()&&query.get('engram')&&/^\d+$/.test(query.get('engram')))openEngram(+query.get('engram')-1)
+    // The URL names native source coordinates. Do not invent missing taps.
+    const cell=query.get('cell')?.match(/^(\d+),(\d+)$/),channel=query.get('channel')
+    if(cell&&qwen()&&!isSparse()&&slice().surface&&+cell[1]<128&&+cell[2]<128){
+      dive('state');inspectPoint('surface',+cell[1]*128 + +cell[2])
+    }else if(channel&&/^\d+$/.test(channel)&&rich3d()&&+channel<arch().M&&slice().channels?.[route()[0]]){
+      dive('expert',0);inspectPoint('channels',+channel)
+    }
+    if(query.get('history')==='1'&&['surface','channels'].includes(scopeState?.type)){
+      drawScope()
+      if(field.measured)openSeries()
+    }
     if(query.get('tour')==='1')startTour()
   }
 })()

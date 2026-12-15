@@ -96,6 +96,7 @@ function enter(h){
 // Every hover teaches: a title, one plain sentence, the value for this token, then a quiet cue for what a click opens.
 function cueFor(h){
   const t=h.title??''
+  if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
   if(h.node!==undefined)return view===0?'Click to open the spec tree':'Click to inspect this branch'
@@ -241,7 +242,7 @@ function inputs(){
     if(d.track!==undefined)setLayer(+d.track)
     if(d.seq!==undefined){
       const i=rows.findIndex(r=>r.seq===+d.seq)
-      if(i>=0){if(e.shiftKey&&rich3d())compareWith(rows[i]);else{seek(i);if(compare&&scopeState?.type==='compare')renderSample()}}
+      if(i>=0){if(e.shiftKey&&rich3d())compareWith(rows[i]);else{bioPlay=null;seek(i)}}
     }
     if(d.id!==undefined){
       const j=route().indexOf(+d.id);chosen=+d.id;dirty()
@@ -261,7 +262,7 @@ function inputs(){
   click('compare',toggleCompare);click('guide',()=>tour?endTour():startTour())
   click('lensOpen',()=>inspectPoint('lens',indexLayer()))
   click('bioOpen',()=>{const e=focusId();openBio(indexLayer(),e>=0?e:route()[0])})
-  beamControls();tourControls()
+  beamControls();tourControls();finderControls()
   // One click from the empty Spec Tree into a recording with real trees, staying on Spec Tree so the tree blooms at once.
   all('[data-spec-preset]').forEach(b=>b.onclick=async()=>{await window.__loadPreset(b.dataset.specPreset,true);changeView(2)})
   click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));clearTip();frameTargets(false)});click('reset',reset)
@@ -369,7 +370,8 @@ function inputs(){
     if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()
-    if('1234'.includes(k)&&k.length===1)changeView(+k-1)
+    if(k==='/'&&!film)$('#find').click()
+    else if('1234'.includes(k)&&k.length===1)changeView(+k-1)
     else if(k==='t'&&rich3d())traceToken()
     else if(k==='c'&&rich3d()&&!film)toggleCompare()
     else if(k==='g'&&!film)tour?endTour():startTour()
@@ -404,4 +406,83 @@ function specEmpty(){
   let any=false
   for(const b of all('#specEmpty [data-spec-preset]')){b.hidden=!traceSlots.includes(b.dataset.specPreset);any||=!b.hidden}
   se.querySelector('.spec-acts').hidden=!any
+}
+
+// Freeze the search results, not the inference stream. Always resolve the original
+// record again at click time: a rolling buffer can reuse an index for another token.
+function finderControls(){
+  const panel=$('#finder'),input=$('#findText'),list=$('#findResults'),full=$('#findFull')
+  const prev=$('#findPrev'),next=$('#findNext'),page=7
+  let pool=[],matches=[],cursor=0,anchor,spot,layerAtOpen,byRead=false
+  const inputAt=i=>pool[i-1]?.seq===pool[i].seq-1?pool[i-1].text:pool[i].seq===1?source.promptTokens.at(-1):undefined
+  prev.innerHTML=icon('left');next.innerHTML=icon('right')
+  function render(){
+    const start=Math.floor(cursor/page)*page,end=Math.min(start+page,matches.length)
+    prev.disabled=start===0;next.disabled=end>=matches.length
+    const expert=/^e\d+$/i.test(input.value.trim())
+    txt('#findCount',matches.length+' '+(matches.length===1?'step':'steps')+(expert?' at L'+pad(layerAtOpen+1):''))
+    txt('#findInfo',matches.length?(start+1)+'–'+end+' of '+matches.length:'No matching steps')
+    list.innerHTML=matches.slice(start,end).map((i,j)=>{
+      const r=pool[i],k=j+start,tag=spot.has(i),active=anchor===r
+      const read=writes()?inputAt(i):null
+      const id=byRead?(pool[i-1]?.seq===r.seq-1?pool[i-1].id:null):r.id
+      const pair=writes()?'<span>'+rich(showText(read))+'</span>'+glyph('arrow'):''
+      const pin=rich3d()&&!active?'<button class="pinB" data-pin="'+k+'" title="Compare with step '+anchor.seq+'" aria-label="Compare step '+r.seq+' with step '+anchor.seq+'">'+glyph('compare')+'</button>':rich3d()?'<span class="anchorA" title="Compare with this step">A</span>':''
+      return '<div class="findRow" data-on="'+(cursor===k)+'"><button data-found="'+k+'" aria-current="'+active+'"><small>#'+pad(r.seq,2)+'</small><span class="findPair">'+pair+'<b>'+rich(tokenLabel(r))+'</b></span><small>'+(tag?'SPOT':id!=null?'ID '+id:'')+'</small></button>'+pin+'</div>'
+    }).join('')||'<p>Try part of a word, a step like #20, or an expert like E114.</p>'
+    list.scrollTop=0
+    list.querySelector('[data-on=true]')?.scrollIntoView({block:'nearest'})
+  }
+  function filter(initial=false){
+    const s=input.value.toLowerCase().trim(),step=s.match(/^#(\d+)$/),id=s.match(/^id:\s*(\d+)$/),expert=s.match(/^e(\d+)$/)
+    matches=[]
+    for(const [i,r] of pool.entries()){
+      if(full.getAttribute('aria-pressed')==='true'&&!spot.has(i))continue
+      const text=byRead?showText(inputAt(i)):tokenLabel(r),vocab=byRead?(pool[i-1]?.seq===r.seq-1?pool[i-1].id:null):r.id
+      if(step?r.seq===+step[1]:id?vocab===+id[1]:expert?r.routes[layerAtOpen]?.includes(+expert[1]):!s||text.toLowerCase().includes(s))matches.push(i)
+    }
+    cursor=initial?Math.max(0,matches.indexOf(pool.indexOf(anchor))):0
+    render()
+  }
+  function pick(k,pin){
+    const r=pool[matches[k]]
+    if(!r)return
+    const pos=rows.indexOf(r),a=rows.indexOf(anchor)
+    if(pos<0||pin&&a<0){txt('#findInfo','Step expired. Reopen search.');return}
+    panel.close()
+    bioPlay=null
+    if(pin&&r!==anchor&&rich3d()){seek(a);compareWith(r)}
+    else seek(pos)
+  }
+  $('#find').onclick=()=>{
+    if(!rows.length)return
+    if(tour)endTour()
+    pool=rows.slice();anchor=selected();layerAtOpen=layer
+    $('#findSide').hidden=!writes();setSide(false)
+    spot=new Set(sourceKind==='file'?source.spotlightSteps:[])
+    full.hidden=!spot.size;full.setAttribute('aria-pressed','false')
+    input.value='';panel.showModal();filter(true);input.focus()
+  }
+  panel.onclose=()=>{pool=[];matches=[];anchor=null;list.replaceChildren();input.value=''}
+  function setSide(read){
+    byRead=read
+    panel.classList.toggle('byRead',read)
+    $('#findIn').setAttribute('aria-pressed',read);$('#findOut').setAttribute('aria-pressed',!read)
+  }
+  $('#findIn').onclick=()=>{setSide(true);filter();input.focus()}
+  $('#findOut').onclick=()=>{setSide(false);filter();input.focus()}
+  input.oninput=()=>filter()
+  full.onclick=()=>{full.setAttribute('aria-pressed',full.getAttribute('aria-pressed')!=='true');filter();input.focus()}
+  prev.onclick=()=>{cursor=Math.max(0,cursor-page);render()}
+  next.onclick=()=>{cursor=Math.min(matches.length-1,cursor+page);render()}
+  list.onclick=e=>{
+    const b=e.target.closest('button')
+    if(b)pick(Number(b.dataset.found??b.dataset.pin),b.dataset.pin!=null||e.shiftKey)
+  }
+  input.onkeydown=e=>{
+    if(e.isComposing||!matches.length)return
+    if(e.key==='Enter'){e.preventDefault();pick(cursor,e.shiftKey);return}
+    const d={ArrowDown:1,ArrowUp:-1,PageUp:-page,PageDown:page}[e.key]
+    if(d){e.preventDefault();cursor=cap(cursor+d,0,matches.length-1);render()}
+  }
 }

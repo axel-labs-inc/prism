@@ -4,7 +4,7 @@
 
 Inspect real token flow, 128×128 Gated DeltaNet recurrent memory waves, 188.8 GiB Host-RAM Engram n-gram lookups, 4-stream Sinkhorn-20 Hyper-Connections, QSA and Sparse Indexer attention beams, all 256 or 384 pre-softmax router logits, signed SwiGLU neuron activations, real dequantized FP8 and MXFP4 weight tiles (`x × W`), 40-layer Logit Lens prediction evolution, side-by-side token route divergence, and expert biographies directly in the browser, live over SSE/HTTP or offline from recorded `tokens-v1` JSON traces.
 
-**Live demo (preloaded with 100% real RTX PRO 6000 Blackwell GPU tensors):** [axel-labs.com/prism](https://axel-labs.com/prism) ([Qwen4](https://axel-labs.com/prism) · [DeepSeek-V4.1-Flash-1214](https://axel-labs.com/prism?model=deepseek))
+**Interactive demo with RTX PRO 6000 Blackwell recordings** [axel-labs.com/prism](https://axel-labs.com/prism) ([Qwen4](https://axel-labs.com/prism) · [DeepSeek-V4.1-Flash-1214](https://axel-labs.com/prism?model=deepseek))
 
 ![Axel Prism 3D inference microscope running a real Qwen4-35B-A3B-FP8 Blackwell trace](docs/preview.jpg)
 
@@ -39,14 +39,20 @@ Or download the single-file zero-network HTML bundle directly from [GitHub Relea
 
 ---
 
-## What You Can Explore
+## Follow a token through the model
 
-- **Full-Microscope Real Silicon View (Zero Worked Examples):** Click any layer to unfold **Layer X-Ray**, dive into the real **3D GDN recurrent state wave** (`128×128` / `32×32`) with real decay `α` and write `β` gates, open the **256-expert Router** to see all 256 pre-softmax logits and the exact `#8` vs `#9` cutoff margin, inspect **512 signed SwiGLU channels**, and drill straight into real **32×32 FP8 weight tiles** (`W_gate`, `W_up`, `W_down`, `W_router`) with live `input x[col] × W[row, col] = contribution` arithmetic.
-- **Live QSA Attention Beams:** On every Sparse Attention layer (`L04, L08, ..., L40`), watch real attention beams arch directly across the token tape back to the exact prompt and earlier tokens the model attended to.
-- **40-Layer Logit Lens (`L`):** Drag down the 40-layer spine or open the full Logit Lens strip to watch the model's top-3 predicted next tokens evolve and lock in layer by layer.
-- **Side-by-Side Token Compare (`C`):** Compare any two tokens with a 40-layer **Twin-Stream Divergence Ribbon** (Token A in green, Token B in pink, shared experts in ivory, Jaccard overlap, and 1-click jump to sharpest divergence).
-- **Expert Biography:** Click any expert to see every token across the run that routed through it, ranked by routing weight, plus its most frequent co-firing partners.
-- **6-Stop Guided Tour (`G`):** Interactive walkthrough across the real GPU recording, exitable at any click.
+These examples open in the [hosted explorer](https://axel-labs.com/prism). To run the same version locally, use the source checkout above. The packaged releases keep their own versions.
+
+1. **Find a step.** Press `/` and search by text, step (`#20`), vocabulary ID (`id:1829`) or expert at the selected layer (`E114`). Where input history is available, switch between **Wrote** and **Read** to see when a token was generated and when the model processed it as input. Enter opens the step. Shift+Enter compares it with the one you started from.
+2. **[Match two routes at layer 18](https://axel-labs.com/prism?trace=pelican&step=81&layer=18&compare=80&match=1).** Follow a line between the two lists to see the same expert change rank and weight. Select it to see its history. Drag the layer spine to explore the other layers. The [DeepSeek example](https://axel-labs.com/prism?trace=deepseek&step=10&layer=15&compare=9&match=1) shows scaled routing weights as multipliers.
+3. **[Open the recurrent state wave](https://axel-labs.com/prism?trace=microscope&step=20&layer=18&micro=state).** Each height represents the mean of a 4×4 block. On steps with a full 128×128 capture, click a point to see all 16 values. Open **[Across steps](https://axel-labs.com/prism?trace=microscope&step=20&layer=18&cell=64,64&history=1)** to compare the same coordinate over time. Gaps mean the recording has no sample there.
+4. **[Track channel 133 of expert E161](https://axel-labs.com/prism?trace=microscope&step=20&layer=18&channel=133&history=1).** Select a measured step and reopen the channel. Prism follows the expert ID even if its routing slot changes.
+
+## More ways to explore
+
+- Press `G` for a guided tour or `C` to compare two steps across all layers.
+- Open **Layer X-Ray** in the Qwen4 microscope recording to inspect the router cutoff, signed SwiGLU activations and attention to earlier tokens. At captured weight tiles, inspect an individual input × weight contribution.
+- Press `L` to see the top three predictions at each layer. Open an expert’s **Biography** to see which steps used it and which other experts fired alongside it.
 
 ---
 

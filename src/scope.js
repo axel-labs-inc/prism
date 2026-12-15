@@ -1,5 +1,5 @@
 // The microscope preserves source coordinates. Unknown samples stay empty.
-let scopeState=null,scopeStack=[],field=null,heatBounds,draggingMap=false
+let scopeState=null,scopeStack=[],renderedScope=null,field=null,heatBounds,draggingMap=false
 const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||t==='mixer'&&ds()
 const axis=(label,n,id)=>{
   const start=oneBased(scopeState.type)?1:0
@@ -7,14 +7,22 @@ const axis=(label,n,id)=>{
 }
 function dismissScope(){
   if(!scopeState)return
-  scopeState=field=null;scopeStack=[];clearTip()
+  scopeState=renderedScope=field=null;scopeStack=[];clearTip()
   $('#scope').hidden=true;stage.classList.remove('studying');dirty()
 }
 function scopeBack(){
-  if(scopeStack.length){scopeState=scopeStack.pop();dirty()}
+  if(scopeStack.length){scopeState=scopeStack.pop();alignScope();dirty()}
   else dismissScope()
 }
 function alignScope(){
+  if(scopeState.type==='series'&&scopeState.meta.l!==layer&&scopeState.meta.type!=='residual'){
+    scopeBack()
+    return
+  }
+  if(scopeState.type==='bio'&&scopeState.meta.l!==layer){
+    scopeState.meta.l=layer;bioPlay=null
+    return
+  }
   if(['lens','compare'].includes(scopeState.type)){if(scopeState.type==='compare'&&scopeState.i!==layer)ribbonGlide={from:scopeState.i,t:performance.now()};scopeState.i=layer;return}
   if(['surface','pages'].includes(scopeState.type)&&!ds()){
     const type=isSparse()?'pages':'surface'
@@ -32,7 +40,11 @@ function inspectPoint(type,i=0,meta={},nested=false){
   $('#map').focus({preventScroll:true});dirty()
 }
 function openHit(h){
-  if(h.point)return inspectPoint(h.point,h.i)
+  if(h.point){
+    inspectPoint(h.point,h.i)
+    if(h.pooled){scopeState.mag=32;scopeState.locked=true}
+    return
+  }
   if(h.node!==undefined)return inspectPoint('tree',h.node)
   if(h.id!==undefined)return inspectPoint('routes',h.id)
   const t=h.title
@@ -63,7 +75,9 @@ function dataField(){
   const current='L'+pad(layer+1)+' · '+source.layers[layer]
   const status=provenance(true,'tensor')
   const result=(name,desc,width,height,get,origin=status,labels=['Row','Col'])=>({name,desc,width,height,get,origin,labels,current})
+  if(type==='series')return seriesField()
   if(type==='compare')return compareField()
+  if(type==='match')return matchField()
   if(type==='bio')return bioField()
   if(type==='lens')return lensField()
   if(type==='engram')return engramField()
@@ -130,12 +144,22 @@ function canvas2d(el){
 }
 function drawScope(){
   if(!scopeState)return
-  field=dataField()
+  renderedScope=scopeState;field=dataField()
   const f=field,ss=scopeState
   if(f.tile&&ss.tileKey!==f.tile){ss.tileKey=f.tile;ss.i=tileStart(f,ss.i);ss.mag=1}
   if(ss.type==='input'&&slice().inputVec&&!ss.fit){ss.fit=true;ss.mag=1;if(ss.i<0)ss.i=0}
   // Stepping between a full 128 × 128 state and a 32 × 32 block average keeps the same place in the plane.
-  if(ss.type==='surface'&&f.n){if(ss.n&&ss.n!==f.n&&ss.i>=0){const r=Math.floor(ss.i/ss.n),c=ss.i%ss.n,k=f.n/ss.n;ss.i=Math.floor(r*k)*f.n+Math.floor(c*k);ss.window=null;ss.mag=1}ss.n=f.n}
+  if(ss.type==='surface'&&f.n){
+    if(ss.n&&ss.n!==f.n&&ss.i>=0){
+      const r=Math.floor(ss.i/ss.n),c=ss.i%ss.n,k=f.n/ss.n
+      const mapped=Math.floor(r*k)*f.n+Math.floor(c*k)
+      // Keep sub-block offsets when the next step only has a 4×4 mean.
+      if(ss.n===128)ss.exact={id:ss.i,block:mapped}
+      ss.i=f.n===128&&ss.exact?.block===ss.i?ss.exact.id:mapped
+      ss.window=null;ss.mag=1
+    }
+    ss.n=f.n
+  }
   if(ss.i>=(f.count??f.width*f.height))ss.i=(f.count??f.width*f.height)-1
   if(ss.i<0)ss.i=f.found?.keys().next().value??0
   if(ss.type==='journey'&&flight&&playing&&!ss.locked)ss.i=Math.floor(ss.i/f.width)*f.width+layer
@@ -144,8 +168,9 @@ function drawScope(){
   txt('#proven',origin)
   $('#proven').dataset.kind=provKind(origin)
   $('#scope').dataset.view=f.custom?ss.type:''
-  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
+  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
   ss.title=f.name
+  $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
   const key=[ss.type,f.width,f.height,!!f.tile].join()
   if(axes.dataset.key!==key){
@@ -169,24 +194,59 @@ function renderSample(){
   const add=(action,label)=>links.push('<button data-action="'+action+'">'+esc(label)+glyph('out')+'</button>')
   $('#experiment').hidden=kind!=='surface'||f.measured
   $('#profile').hidden=f.profile===null
-  if(kind==='compare'){
+  if(kind==='series'){
+    const m=ss.meta,h=f.run[i],probe=compare?.b
+    txt('#context',f.current)
+    value=Number.isFinite(v)?signed(v):'No sample'
+    lines=['Step '+h.seq+'    '+stepPair(h)]
+    if(m.type==='channels'&&m.owner!=='shared'){
+      const slot=h.routes[m.l]?.indexOf(m.owner)
+      lines.push(slot===undefined?'Route unreported':slot<0?'Expert inactive':'Slot '+(slot+1)+'  ·  '+weightLabel(h.weights?.[m.l]?.[slot]))
+    }
+    if(probe&&probe!==h){
+      const b=measureAt(m,probe)
+      lines.push('Pinned B   '+signed(b))
+      if(Number.isFinite(v)&&Number.isFinite(b))lines.push('Difference from B   '+signed(v-b))
+    }
+    if(m.type==='surface'&&m.n===128)add('resolution',m.mean?'Exact cell':'4 × 4 mean')
+    if(Number.isFinite(v))add('revisit','Inspect step '+h.seq)
+  }else if(kind==='compare'){
     const x=f.d[i],a=f.a,b=f.b,only=(r,o)=>(r.routes[i]??[]).filter(e=>!o.routes[i]?.includes(e)).map(e=>'E'+pad(e,3)).join(' ')||'none'
     txt('#context','L'+pad(i+1)+' · '+source.layers[i]+'  /  A '+tokenLabel(a)+'  ·  B '+tokenLabel(b))
     value=x?'Jaccard '+(x.jaccard*100).toFixed(1)+'%':'Unreported'
-    if(x)lines=['Shared  '+x.shared.length+' of '+source.topK+(finite(x.delta)?'  ·  weight delta '+(x.delta*100).toFixed(1)+'%':''),'Both    '+(x.shared.map(e=>'E'+pad(e,3)).join(' ')||'none'),'A only  '+only(a,b),'B only  '+only(b,a)]
-    if(f.sharp&&f.sharp.l===i)lines.push('The sharpest split in this run')
+    if(x)lines=['Shared  '+x.shared.length+' of '+source.topK+(finite(x.delta)?'  ·  weight shift '+(x.delta*100).toFixed(1)+'%':''),'Both    '+(x.shared.map(e=>'E'+pad(e,3)).join(' ')||'none'),'A only  '+only(a,b),'B only  '+only(b,a)]
+    if(x)add('match','Match experts')
+    if(f.sharp&&f.sharp.l===i)lines.push('Lowest overlap for this pair')
     if(f.sharp&&f.sharp.l!==i)links.push('<button data-action="sharpest" class="pill">'+esc('Jump to sharpest divergence · L'+pad(f.sharp.l+1))+glyph('arrow')+'</button>')
     add('open3d','L'+pad(i+1)+' in 3D');add('swap','Swap A/B');add('endcompare','End compare')
+  }else if(kind==='match'){
+    const t=f.pair[i],both=f.ra&&f.rb
+    ss.id=t?.e
+    highlight()
+    txt('#context','L'+pad(layer+1)+' · '+source.layers[layer]+'  /  '+(both?f.both.length+' of '+source.topK+' shared':'Partial coverage'))
+    value=t?'E'+pad(t.e,3)+' · '+(both?t.left<0?'B only':t.right<0?'A only':'Both steps':'Partial'):'Unreported'
+    if(t){
+      const side=(j,w)=>j===undefined?'Unreported':j<0?'Outside top '+source.topK:'Slot '+(j+1)+'    '+weightLabel(w)
+      lines=['A   '+side(t.left,t.x),'B   '+side(t.right,t.y)]
+      if(finite(t.x)&&finite(t.y)){
+        const diff=t.x-t.y
+        lines.push('A − B    '+(diff>0?'+':'')+(ds()?diff.toFixed(4)+' gain':(100*diff).toFixed(2)+' pp'))
+      }
+      if(ds())lines.push('Top-six outputs include the 1.5× gain.')
+      add('matchbio','Follow E'+pad(t.e,3))
+      if(t.left>=0)add('matchexpert','Open expert')
+    }
+    add('swap','Swap A/B');add('endcompare','End compare')
   }else if(kind==='bio'){
     const b=f.b,h=b.hits[i]
     txt('#context',f.current+'  /  E'+pad(b.e,3))
-    value=b.hits.length+' / '+b.n+' tokens'
-    lines=['Fires on '+(b.n?(100*b.hits.length/b.n).toFixed(1):'0.0')+'% of '+(writes()?'steps':'tokens')+' at this layer']
-    if(b.hits.length)lines.push('Mean share '+percent(b.mean)+'  ·  Peak '+percent(b.hits[0].w)+' on '+tokenLabel(b.hits[0].r))
+    value=b.n?b.hits.length+' / '+b.n+' steps':'Unreported'
+    lines=b.n?['Fires on '+(100*b.hits.length/b.n).toFixed(1)+'% of reported steps']:[]
+    if(b.hits.length)lines.push((ds()?'Mean multiplier ':'Mean share ')+weightLabel(b.mean)+'  ·  Peak '+weightLabel(b.hits[0].w)+' on '+stepPair(b.hits[0].r))
     if(b.partners.length)lines.push('Fires with  '+b.partners.slice(0,3).map(([e,c])=>'E'+pad(e,3)+' '+c+'×').join('  '))
-    if(h){lines.push('#'+(i+1)+'  '+tokenLabel(h.r)+'  ·  #'+pad(h.r.token,4)+'  ·  slot '+(h.j+1)+'  ·  '+percent(h.w));if(h.i!==at)add('jump','Jump to '+tokenLabel(h.r).slice(0,14))}
+    if(h){lines.push('#'+(i+1)+'  '+stepPair(h.r)+'  ·  #'+pad(h.r.token,4)+'  ·  slot '+(h.j+1)+'  ·  '+weightLabel(h.w));if(h.i!==at)add('jump','Jump to '+tokenLabel(h.r).slice(0,14))}
     if(b.hits.length>1)add('bioplay',bioPlay?'Stop':'Play its tokens')
-    if(route().includes(b.e)&&layer===b.l)add('expert','Open expert')
+    if(h&&route().includes(b.e)&&layer===b.l&&h.r===selected())add('expert','Open expert')
   }else if(kind==='lens'){
     const row=f.L?.[i],k=crystal(f.L,f.final)
     txt('#context','L'+pad(i+1)+' · '+source.layers[i]+'  /  '+stepTitle())
@@ -217,11 +277,11 @@ function renderSample(){
   }else if(kind==='routes'&&f.v){
     const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch(),hasNext=K<E
     value='E'+pad(i,3)+' · '+(deep?'score ':'logit ')+f.v[i].toFixed(3)
-    lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+'  ·  share '+percent(r.weights?.[layer]?.[j]):'excluded'),
+    lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+(deep?'  ·  gain ':'  ·  share ')+weightLabel(r.weights?.[layer]?.[j]):'excluded'),
       deep?'Selection score (√softplus + bias)  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+(hasNext?'  ·  top '+K+' hold '+percent(f.mass[K-1]):''),
       hasNext?'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut):'All '+E+' experts routed']
     if(j<0&&hasNext)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
-    else if(deep)lines.push('Shares renormalize unbiased √softplus × 1.5')
+    else if(deep)lines.push('Output weights use normalized √softplus × 1.5')
     add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert')
     if(tileFor('router',undefined))add('router','W_router tile')
   }else if(f.tile){
@@ -245,14 +305,18 @@ function renderSample(){
   }else if(kind==='journey'){
     const id=r.routes[col]?.[row],w=r.weights?.[col]?.[row]
     txt('#context','L'+pad(col+1)+' · '+source.layers[col]+'   /   Slot '+(row+1))
-    value=id==null?'Unreported':'E'+pad(id,3)+(w===undefined?'':' · '+percent(w))
+    value=id==null?'Unreported':'E'+pad(id,3)+(w===undefined?'':' · '+weightLabel(w))
     const prev=rows[at]===r&&at?rows[at-1]:null,prior=prev?.routes[col]
-    lines=['Token '+stepTitle()+'  ·  '+r.routes.filter(Boolean).length+' layers reported']
+    lines=[(writes()?'Read → wrote  ':'Token ')+stepPair(r)+'  ·  '+r.routes.filter(Boolean).length+' layers reported']
     if(prior&&r.routes[col])lines.push(prior.filter(e=>r.routes[col].includes(e)).length+' of '+source.topK+' also routed on prior step')
     if(rich3d()&&id!=null){add('layer','Layer '+pad(col+1));add('winner','Expert '+pad(id,3));add('follow-id','Follow E'+pad(id,3))}
     if(!flight&&rich3d())add('follow','Trace token')
   }else if(kind==='surface'){
     lines=['S['+row+', '+col+'] · '+(f.measured?'Sample':'Example')]
+    if(f.n===128&&f.measured){
+      lines.push('4 × 4 mean  '+signed(f.grid32[(row>>2)*32+(col>>2)]))
+      add('block',ss.mag===32?'Full matrix':'Inspect 4 × 4')
+    }
     if(f.block)lines[0]='S̄['+row+', '+col+'] = mean of S['+4*row+'–'+(4*row+3)+', '+4*col+'–'+(4*col+3)+']'
     if(!f.measured){
       const decay=ss.trial?.decay??f.decay,write=ss.trial?.write??f.beta
@@ -266,12 +330,12 @@ function renderSample(){
   }else if(kind==='channels'){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
     if(!f.measured&&Number.isFinite(f.gate?.[i])&&Number.isFinite(f.up?.[i]))lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
-    lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':'Route share ')+percent(weightOf(rank)))
+    lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':ds()?'Output weight ':'Route share ')+weightLabel(weightOf(rank)))
     add('gate','W_gate');add('up','W_up');add('down','W_down')
   }else if(kind==='routes'||kind==='residency'){
     const tier=({G:'GPU',R:'Host RAM',N:'NVMe'})[stateOf(r)?.tiers[layer*source.experts+i]]
     const share=r.weights?.[layer]?.[j]
-    value='E'+pad(i,3)+' · '+(kind==='residency'?tier??'Unknown':j<0?route().length?'Inactive':'Unknown':share===undefined?'Selected':percent(share))
+    value='E'+pad(i,3)+' · '+(kind==='residency'?tier??'Unknown':j<0?route().length?'Inactive':'Unknown':share===undefined?'Selected':weightLabel(share))
     lines=[j<0?route().length?'Outside top '+source.topK:'No route':'Slot '+(j+1)+' of '+route().length+'  ·  '+signed(share), 'Logit  '+signed(slice().logits?.[i])+'    Tier  '+(tier??'—')]
     if(rich3d()){add('bio','Follow E'+pad(i,3));if(j>=0)add('expert','Open expert');add('router','Router weights')}
   }else if(kind==='tree'){
@@ -296,6 +360,7 @@ function renderSample(){
   }else if(kind==='pages')lines=['Slot '+i+' of 0–511',ds()?'Index top-k 512 of the shared KV':'4 entries per group']
   else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(rich3d())add('route','Token route')}
   else lines=['Stream '+(row+1)+' → '+(col+1)]
+  if((['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
   txt('#value',value)
   $('#value').style.color=f.custom?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
   if(!f.tile)$('#why').textContent=f.desc
@@ -311,7 +376,7 @@ function renderGrid(){
     const m=20;g.save();g.translate(m,m);field.draw(g,w-2*m,h-2*m,field);g.restore()
     field.hits=field.hits?.map(([a,b,c,d,k])=>[a+m,b+m,c+m,d+m,k])
     heatBounds=null
-    if(field.profile)field.profile(p,pw,ph)
+    if(field.profile&&pw&&ph)field.profile(p,pw,ph)
     return
   }
   const {width:cols,height:rows,get,name,found,count,tree}=field
@@ -320,7 +385,9 @@ function renderGrid(){
   const nx=Math.max(1,Math.ceil(cols/mag)),ny=Math.max(1,Math.ceil(rows/mag))
   const windowAt=(origin,v,size,n)=>origin!=null&&v>=origin&&v<origin+size?origin:cap(v-Math.floor(size/2),0,n-size)
   const prior=scopeState.window
-  const x0=windowAt(prior?.nx===nx?prior.x0:null,cx,nx,cols),y0=windowAt(prior?.ny===ny?prior.y0:null,cy,ny,rows)
+  const block=type==='surface'&&cols===128&&nx===4
+  const x0=block?cx-cx%4:windowAt(prior?.nx===nx?prior.x0:null,cx,nx,cols)
+  const y0=block?cy-cy%4:windowAt(prior?.ny===ny?prior.y0:null,cy,ny,rows)
   scopeState.window={x0,y0,nx,ny}
   const width=Math.min(w-40,(h-70)*cap(nx/ny,.86,2.1)),height=Math.min(h-70,(w-40)*cap(ny/nx,type==='journey'?.42:.52,1.12))
   const left=(w-width)/2,top=(h-height)/2
@@ -340,7 +407,11 @@ function renderGrid(){
     g.fillStyle=v===undefined?white:v<0||journey&&attnLayer(x)?pink:green
     g.globalAlpha=v===undefined?(x===cx||y===cy?.29:.105):.09+.91*Math.sqrt(a)
     g.fillRect(X(x)-dw/2,Y(y)-dh/2,dw,dh)
-    if(found&&v!==undefined&&xs>38&&ys>23){g.globalAlpha=1;g.font='11px "IBM Plex Mono",monospace';g.fillStyle='#0a0a0a';g.textAlign='center';fitText(g,signed(v),X(x),Y(y)+3,xs-4)}
+    if((found||block)&&v!==undefined&&xs>38&&ys>23){
+      const dark=g.globalAlpha>.55
+      g.globalAlpha=1;g.font='12px "IBM Plex Mono",monospace'
+      g.fillStyle=dark?'#0a0a0a':white;g.textAlign='center';fitText(g,signed(v),X(x),Y(y)+4,dw-5)
+    }
     if(journey&&xs>26&&ys>18){
       g.globalAlpha=1;g.font='11px "IBM Plex Mono",monospace';g.textAlign='center';g.fillStyle=a>.35?'#0a0a0a':white
       g.fillText(selected().routes[x]?.[y]??'–',X(x),Y(y)+4)
@@ -368,14 +439,16 @@ function renderGrid(){
     }
     if(found)for(const [k,v] of found)if(k%cols>=x0&&k%cols<x0+nx&&Math.floor(k/cols)>=y0&&Math.floor(k/cols)<y0+ny)mark(k%cols,Math.floor(k/cols),v)
   }
-  g.strokeStyle='#f3f0ea75';g.beginPath();g.moveTo(X(cx),top-5);g.lineTo(X(cx),top+height+5)
-  if(!tree&&ny>1){g.moveTo(left-5,Y(cy));g.lineTo(left+width+5,Y(cy))}
-  g.stroke()
+  if(!block){
+    g.strokeStyle='#f3f0ea75';g.beginPath();g.moveTo(X(cx),top-5);g.lineTo(X(cx),top+height+5)
+    if(!tree&&ny>1){g.moveTo(left-5,Y(cy));g.lineTo(left+width+5,Y(cy))}
+    g.stroke()
+  }
   const sw=tree?30:Math.max(9,dw+3),sh=tree?30:Math.max(9,dh+3)
   g.strokeStyle=white;g.lineWidth=1.6
   g.strokeRect(X(cx)-sw/2,Y(cy)-sh/2,sw,sh)
   g.font='12px "IBM Plex Mono", monospace';g.fillStyle=white;g.textAlign='left'
-  const title=field.title??name+'  /  '+rows+' × '+cols
+  const title=block?'Values '+y0+'–'+(y0+3)+'  /  Keys '+x0+'–'+(x0+3):field.title??name+'  /  '+rows+' × '+cols
   fitText(g,field.short&&g.measureText(title).width>width?field.short:title,left,top-17,width)
   const coord=field.coord?field.coord(i):found?'Rows '+y0+'–'+(y0+ny-1)+'  /  Cols '+x0+'–'+(x0+nx-1):journey?'L'+pad(cx+1)+'   Slot '+(cy+1):field.labels.length===1?field.labels[0]+' '+i:'['+cy+', '+cx+']'
   fitText(g,coord,left,top+height+26,width*.5)
@@ -403,12 +476,25 @@ function scopeControls(){
   $('#return').onclick=scopeBack
   const map=$('#map')
   function select(e,commit){
-    if(!field||!scopeState)return
+    if(!field||!scopeState||renderedScope!==scopeState)return
     if(field.hits){
-      const r=map.getBoundingClientRect(),k=hitAt(field.hits,e.clientX-r.left,e.clientY-r.top)
+      const r=map.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
+      let k=hitAt(field.hits,x,y)
+      if(k===undefined&&field.paths){
+        const g=map.getContext('2d')
+        g.save();g.resetTransform();g.lineWidth=12
+        k=field.paths.find(([path])=>g.isPointInStroke(path,x-20,y-20))?.[1]
+        g.restore()
+      }
       if(k===undefined)return
-      if(k!==scopeState.i){scopeState.i=k;renderSample()}
-      if(commit)field.activate?.(k)
+      if(k!==scopeState.i){
+        scopeState.i=k;renderSample()
+        if(scopeState.type==='routes')field.activate?.(k)
+      }
+      if(commit||e.buttons===1&&['compare','lens'].includes(scopeState.type)){
+        if(scopeState.type==='series')scopeState.locked=true
+        field.activate?.(k)
+      }
       return
     }
     if(!heatBounds)return
@@ -422,8 +508,17 @@ function scopeControls(){
     renderSample()
   }
   map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true);if(flight&&scopeState.type==='journey')pause()}
-  map.onpointermove=e=>{if(scopeState&&(draggingMap||scopeState.mag===1&&!scopeState.locked))select(e)}
-  map.onpointerup=()=>{draggingMap=false;if(scopeState)scopeState.locked=true}
+  map.onpointermove=e=>{if(scopeState&&(draggingMap||e.buttons===1||scopeState.mag===1&&(!scopeState.locked||['bio','match'].includes(scopeState.type))))select(e)}
+  map.onpointerup=e=>{
+    if(['compare','lens'].includes(scopeState?.type))select(e,true)
+    draggingMap=false;if(scopeState)scopeState.locked=true
+  }
+  map.onpointerleave=()=>{
+    if(scopeState?.type==='series'&&scopeState===renderedScope&&!draggingMap&&!scopeState.locked){
+      const k=field.run.indexOf(selected())
+      if(k>=0){scopeState.i=k;renderSample()}
+    }
+  }
   map.onlostpointercapture=()=>draggingMap=false
   function magnify(factor){
     const limit=Math.min(256,2**Math.floor(Math.log2(Math.max(field.width,field.height))))
@@ -433,21 +528,36 @@ function scopeControls(){
   map.ondblclick=()=>{if(!field.custom&&!field.tile)magnify(2)}
   map.onwheel=e=>{
     e.preventDefault()
+    if(scopeState?.type==='bio'){
+      const ss=scopeState,now=performance.now()
+      if(now-(ss.wheelTime??0)>180)ss.scroll=0
+      ss.wheelTime=now;ss.scroll=(ss.scroll||0)+e.deltaY*(e.deltaMode?24:1)
+      const steps=Math.trunc(ss.scroll/24);ss.scroll-=steps*24
+      if(steps){
+        ss.first=cap(ss.first+steps,0,Math.max(0,field.count-field.visible))
+        ss.i=cap(ss.i,ss.first,ss.first+field.visible-1)
+        renderSample()
+      }
+      return
+    }
     if(Math.abs(e.deltaY)<1||performance.now()<(map.lock??0))return
     map.lock=performance.now()+170
     if(e.deltaY>0&&scopeState.mag===1){scopeBack();return}
     if(!field.custom&&!field.tile)magnify(e.deltaY<0?2:.5)
   }
   map.onkeydown=e=>{
-    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width}[e.key]
+    if(e.key==='Enter'&&field.activate){
+      e.preventDefault();e.stopPropagation();field.activate(scopeState.i);return
+    }
+    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width,PageUp:-field.visible,PageDown:field.visible,Home:-field.count,End:field.count}[e.key]
     if(!d)return
     e.preventDefault();e.stopPropagation()
     scopeState.i=cap(scopeState.i+d,0,(field.count??field.width*field.height)-1);renderSample()
-    if(['compare','lens'].includes(scopeState.type))field.activate?.(scopeState.i)
+    if(['compare','lens','routes'].includes(scopeState.type))field.activate?.(scopeState.i)
   }
   $('#axes').onchange=e=>{
     const offset=+e.target.min,v=cap(Math.floor(+e.target.value),offset,+e.target.max)-offset
-    if(field.custom){scopeState.i=v;e.target.value=v+offset;renderSample();field.activate?.(v);return}
+    if(field.custom){scopeState.i=v;e.target.value=v+offset;renderSample();if(scopeState.type!=='match')field.activate?.(v);return}
     scopeState.i=e.target.id==='sample'?v:e.target.id==='rowIndex'?v*field.width+scopeState.i%field.width:Math.floor(scopeState.i/field.width)*field.width+v
     e.target.value=v+offset;renderSample()
   }
@@ -456,14 +566,26 @@ function scopeControls(){
     const action=e.target.closest('[data-action]')?.dataset.action
     if(!action)return
     const {type,i}=scopeState
-    if(action==='sharpest'){const l=field.sharp.l;ribbonGlide={from:i,t:performance.now()};scopeState.i=l;setLayer(l)}
+    if(action==='block'){scopeState.mag=scopeState.mag===32?1:32;scopeState.locked=true;renderSample()}
+    else if(action==='series')openSeries()
+    else if(action==='resolution'){
+      const m=scopeState.meta
+      m.mean=!m.mean;m.cache=new WeakMap();scopeState.locked=false;dirty()
+    }else if(action==='revisit'){
+      if(rows.includes(field.run[i])){field.activate(i);scopeBack()}
+      else toast('Step has left the rolling buffer')
+    }
+    else if(action==='match')openMatch(i)
+    else if(action==='matchbio')field.activate(i)
+    else if(action==='matchexpert'){const j=route().indexOf(scopeState.id);if(j>=0)dive('expert',j)}
+    else if(action==='sharpest'){const l=field.sharp.l;ribbonGlide={from:i,t:performance.now()};scopeState.i=l;setLayer(l)}
     else if(action==='open3d'){const l=i;dismissScope();setLayer(l,true)}
     else if(action==='layer3d'){const l=layer;dismissScope();setLayer(l,true)}
     else if(action.startsWith('engram'))openEngram(+action.slice(6))
-    else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare.b=a;seek(k)}}
+    else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare={b:a,read:readText(a)};seek(k)}else toast('Pinned step has left the live buffer')}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
-    else if(action==='bioplay'){bioPlay=bioPlay?null:{t:0};renderSample()}
+    else if(action==='bioplay'){pause();bioPlay=bioPlay?null:{t:0};renderSample()}
     else if(action==='bio')openBio(layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
     else if(action==='follow-id'){const n=field.width,id=selected().routes[i%n]?.[Math.floor(i/n)];openBio(i%n,id,true)}
     else if(action==='routes'){scopeBack();if(scopeState?.type!=='routes')inspectPoint('routes',Math.max(0,route()[0]??0),{},!!scopeState)}

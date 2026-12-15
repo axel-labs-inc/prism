@@ -10,11 +10,13 @@ function traceToken(){
   clearTip()
   if(flight){leaveFlight();pause();return}
   const r=selected()
-  flight={r,snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
+  bioPlay=null
+  flight={r,read:readText(r),snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
   if(view>1&&rich3d())changeView(0)
   document.body.classList.add('travel')
   $('#flight').hidden=false
-  html('#pinToken',rich(showText(r.text??'#'+r.token)))
+  html('#pinToken',rich(stepPair(r)))
+  $('#pinToken').title=(writes()?'Read → wrote · ':'')+stepPair(r)+' · Exit trace'
   html('#tracks',source.layers.map((k,i)=>'<button data-track="'+i+'" aria-label="Layer '+(i+1)+'" title="'+esc(layerName(i,true))+'" style="--hue:'+(r.routes[i]?attnLayer(i)?'var(--pink)':'var(--green)':'#544f49')+'"></button>').join(''))
   markLayer(Math.floor(flight.progress))
   pause(reduced);dirty()
@@ -42,7 +44,7 @@ function travelHUD(){
   $('#follow').hidden=!rich3d()
   txt('#follow',flight?'Exit trace':'Trace token')
   $('#follow').setAttribute('aria-pressed',!!flight)
-  txt('#tokenMode',flight?'Tracing token':'Selected token')
+  txt('#tokenMode',writes()?(flight?'Tracing output':'Output token'):(flight?'Tracing token':'Selected token'))
   txt('#pace',paceLabel())
   slider.step=flight?.001:1
   slider.setAttribute('aria-label',flight?'Layer position':'Token position')

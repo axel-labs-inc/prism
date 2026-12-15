@@ -118,9 +118,9 @@
 #tip .cue:before{content:"";width:5px;height:5px;border-radius:1px;background:var(--text);opacity:.6}
 
 /* Custom microscope views own the whole field; the readout keeps its column. */
-#scope[data-view=compare] #field,#scope[data-view=lens] #field,#scope[data-view=bio] #field,#scope[data-view=routes] #field{grid-template-columns:minmax(0,1.75fr) minmax(285px,1fr)}
+#scope[data-view=match] #field,#scope[data-view=compare] #field,#scope[data-view=lens] #field,#scope[data-view=bio] #field,#scope[data-view=routes] #field{grid-template-columns:minmax(0,1.75fr) minmax(285px,1fr)}
 #scope[data-view] #map{cursor:pointer}
-#scope:is([data-view=compare],[data-view=lens],[data-view=bio]) #quantity{font-size:clamp(24px,2.1vw,38px)}
+#scope:is([data-view=compare],[data-view=match],[data-view=lens],[data-view=bio]) #quantity{font-size:clamp(24px,2.1vw,38px)}
 #further .pill{background:var(--bone);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 18px -10px rgba(0,0,0,.8)}
 #further .pill:hover{background:#fffdf8;color:var(--ink)}
 #further .pill .g{color:var(--ink)}
@@ -225,3 +225,97 @@
 /* Short desktops: keep every inspector section whole instead of clipping the run log at the edge. */
 @media(min-width:941px) and (max-height:960px){#predictions .prob:nth-child(n+5){display:none}#lensRows{margin-top:4px}#inspect section.obs{min-height:52px}#log{min-height:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}}
 @media(min-width:941px) and (max-height:820px){#scope[data-view=compare] #profile{display:none}#scope:is([data-view=compare],[data-view=bio]) #why{font-size:13.5px}#readout{padding-block:6px}#quantity{margin:8px 0}#why{font-size:14px;line-height:1.45;margin:10px 0}#profile{height:42px}#calc{line-height:1.6}#axes{margin:12px 0}#predictions .prob:nth-child(n+4),#lensRows .prob:nth-child(n+3){display:none}#inspect{padding-top:15px;padding-bottom:12px}}
+
+/* Keep the two paths readable at phone and split-window widths. */
+#scope[data-view=match] #axes,#scope[data-view=series] #axes {display:none}
+#scope[data-view=match] #calc span {padding:0;text-indent:0}
+#scope:is([data-view=compare],[data-view=bio],[data-view=match]) #calc b{white-space:pre-wrap;overflow-wrap:anywhere}
+#scope:is([data-view=compare],[data-view=bio],[data-view=match]) #map:focus-visible{outline:1px solid #f3f0ea70;outline-offset:2px;border-radius:12px}
+#scope[data-view=compare] #profile{display:none}
+#scope[data-view=compare] #further button{padding:7px 9px}
+#scope[data-view=compare] [data-action=match]{background:#9fd27a22;color:var(--green)}
+#scope[data-view=compare] [data-action=sharpest]{order:2}
+@media(max-width:940px){
+  #stage.studying:has(#scope[data-view=match]),#stage.studying:has(#scope[data-view=series]){height:880px}
+  #scope[data-view=match] #maparea,#scope[data-view=series] #maparea{height:416px;flex:none}
+  #stage.studying:has(#scope[data-view=compare]){height:888px}
+  #scope[data-view=compare] #maparea{height:362px;flex:none}
+}
+
+
+#find{padding:4px 6px;margin:-4px -6px;display:inline-flex;align-items:center;gap:6px;color:var(--soft);border-radius:8px}
+#find:hover,#finder button:hover:not(:disabled),#finder #findFull[aria-pressed=true]{background:#f3f0ea12;color:var(--green)}
+#finder{width:min(94vw,520px);padding:22px;overflow:auto}
+#finder #findText{font:400 15px var(--mono);height:46px;margin:6px 0 10px}
+#finder #findTools,#finder #findFoot{min-height:34px;color:var(--soft)}
+#findFull,#findFoot button,.pinB{border-radius:9px;background:#f3f0ea0b;padding:7px 10px;font-size:13px}
+#findFoot button,.pinB{height:34px;width:34px;padding:8px;display:grid;place-items:center}
+#findFoot button:disabled{opacity:.32;cursor:auto}
+#finder output{font-size:12px}
+#findResults{margin:10px -6px;max-height:min(43dvh,366px);overflow:auto;overscroll-behavior:contain}
+.findRow{display:flex;align-items:center;padding:3px 6px 3px 0;border-radius:12px;gap:5px}
+.findRow[data-on=true]{background:#f3f0ea0e}
+.findRow [data-found]{padding:12px 10px;display:grid;grid-template-columns:44px 1fr 70px;gap:10px;align-items:center;flex:1;min-width:0;text-align:left;border-radius:10px}
+.findRow [data-found][aria-current=true] b{color:var(--green)}
+.findRow small{font-size:11px;letter-spacing:.02em}
+.findRow small:last-child{text-align:right}
+#finder .pinB{color:var(--pink)}
+#finder .pinB:hover{background:#f2a6c81a}
+#finder svg{width:16px;height:16px}
+.findPair{display:flex;align-items:center;min-width:0;gap:10px;font:400 14px var(--mono)}
+.findPair b,.findPair span{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.findPair b{font-weight:500}
+.findPair span{color:var(--soft);width:40%}
+.findPair .g{color:var(--soft);flex:none}
+@media(max-width:540px){
+  #finder{padding:16px}
+  #finder #findText{font-size:16px}
+  .findPair{font-size:13px;gap:6px}
+  .findRow [data-found]{grid-template-columns:38px 1fr;gap:6px;padding-inline:6px}
+  .findRow small:last-child{display:none}
+  #finder output{font-size:11px}
+}
+
+#findSide{margin-left:auto;border-radius:10px;background:#0a0a0a88;padding:3px;display:flex}
+#findSide button{padding:5px 9px;font-size:13px;border-radius:8px;color:var(--soft)}
+#findSide [aria-pressed=true]{color:var(--text);background:#f3f0ea1a}
+.anchorA{width:34px;text-align:center;color:var(--green);font:500 12px var(--mono)}
+.byRead .findPair span{color:var(--text)}
+.byRead .findPair b{color:var(--soft)}
+.byRead .findRow [data-found][aria-current=true] span span{color:var(--green)}
+.byRead .findRow [data-found][aria-current=true] b{color:var(--soft)}
+@media(max-width:460px){
+  #findTools{gap:5px}
+  #findTools button{font-size:12px;padding-inline:6px}
+  #finder #findCount{font-size:10.5px}
+}
+
+/* Budget by the real space inside the inspector, including the hosted site's footer. */
+@media(min-width:941px){
+  #inspect{container:inspector / size}
+  @container inspector (max-height:815px){
+    #inspect section+section{margin-top:16px}
+    #bank{margin-top:7px}
+    #weights{gap:1px}
+    #layers{margin:7px 0 5px}
+    #predictions{margin-top:6px;gap:3px}
+    #token{margin-bottom:8px}
+    .wave{height:32px;margin:6px 0 10px}
+    #inspect section.obs{min-height:74px}
+    #log{margin-top:6px;line-height:1.72}
+  }
+  @container inspector (max-height:700px){
+    #inspect section+section{margin-top:11px}
+    #inspect .lead .row:first-child{margin-bottom:3px}
+    #token{font-size:24px;margin-bottom:5px}
+    .wave{height:26px;margin:5px 0 7px}
+    #predictions{gap:1px}
+    #layers{height:26px;margin:4px 0}
+    #weights{gap:0}
+    #cells{max-width:146px}
+    .weight{padding-block:1px}
+    #lensRows{margin-top:3px;gap:1px}
+    #bank{margin-top:4px}
+    #inspect section.obs{min-height:56px}
+  }
+}
