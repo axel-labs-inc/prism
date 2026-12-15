@@ -75,10 +75,10 @@ function nearestPoint(x,y){
   const m=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).elements
   let best=100,hit
   for(const pt of fieldPoints){
-    const [a,b,c]=pt.p
-    const dx=(m[0]*a+m[4]*b+m[8]*c+m[12]+1)*stageSize.w/2-x
+    const [a,b,c]=pt.p,iw=1/(m[3]*a+m[7]*b+m[11]*c+m[15])
+    const dx=((m[0]*a+m[4]*b+m[8]*c+m[12])*iw+1)*stageSize.w/2-x
     if(dx*dx>best)continue
-    const dy=(1-m[1]*a-m[5]*b-m[9]*c-m[13])*stageSize.h/2-y
+    const dy=(1-(m[1]*a+m[5]*b+m[9]*c+m[13])*iw)*stageSize.h/2-y
     if(dx*dx+dy*dy<best){hit=pt;best=dx*dx+dy*dy}
   }
   if(!hit)return

@@ -6955,10 +6955,14 @@ function camera(){
   const scale=Math.min(fw*(small?.96:.95)/sx,fh*(film?.72:small?.72:.76)/sy)*zoom
   stageSize.scale=scale
   const shift=fh*(film?.072:view===1?small?.043:.062:.039),cx=fw/2+panX,cy=inset.t+fh/2+shift+panY
-  cam.left=-cx/scale;cam.right=(w-cx)/scale
-  cam.top=cy/scale;cam.bottom=(cy-h)/scale
-  cam.position.set(-60*sin(yaw)*cos(tilt),60*sin(tilt),60*cos(yaw)*cos(tilt))
-  cam.lookAt(0,0,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  // Subtle telephoto perspective anchored at the origin plane (z_eye = -D): preserves exact (scale, cx, cy)
+  // while gently tapering distant layers so long stacks never trigger the orthographic reverse-perspective illusion.
+  const D=54,near=2,far=220,k=near/(D*scale)
+  cam.isPerspectiveCamera=true;cam.isOrthographicCamera=false;cam.near=near;cam.far=far
+  cam.projectionMatrix.makePerspective(-cx*k,(w-cx)*k,cy*k,(cy-h)*k,near,far)
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+  cam.position.set(-D*sin(yaw)*cos(tilt),D*sin(tilt),D*cos(yaw)*cos(tilt))
+  cam.lookAt(0,0,0);cam.updateMatrixWorld()
   uniforms.px.value=ratio;uniforms.magnify.value=cap(scale/42,.44,2.65)*(view===0&&pose===1?.49:1)
 }
 function drawText(){
@@ -7729,10 +7733,10 @@ function nearestPoint(x,y){
   const m=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).elements
   let best=100,hit
   for(const pt of fieldPoints){
-    const [a,b,c]=pt.p
-    const dx=(m[0]*a+m[4]*b+m[8]*c+m[12]+1)*stageSize.w/2-x
+    const [a,b,c]=pt.p,iw=1/(m[3]*a+m[7]*b+m[11]*c+m[15])
+    const dx=((m[0]*a+m[4]*b+m[8]*c+m[12])*iw+1)*stageSize.w/2-x
     if(dx*dx>best)continue
-    const dy=(1-m[1]*a-m[5]*b-m[9]*c-m[13])*stageSize.h/2-y
+    const dy=(1-(m[1]*a+m[5]*b+m[9]*c+m[13])*iw)*stageSize.h/2-y
     if(dx*dx+dy*dy<best){hit=pt;best=dx*dx+dy*dy}
   }
   if(!hit)return
