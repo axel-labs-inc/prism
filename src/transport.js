@@ -78,7 +78,9 @@ function toast(s){
 function dirty(){changed=true;redraw=true}
 function pause(on=true){
   if(!on)bioPlay=null
+  const wasPlaying=playing
   playing=!on
+  if(playing!==wasPlaying&&(tour||scopeState?.type==='surface'))dirty()
   lastTick=0
   bufferLabel()
   html('#play',icon(playing?'pause':'play'))
@@ -92,7 +94,7 @@ function seek(i,stop=true){
   runClock=timeOrigin()
   dirty()
 }
-function resetInsights(){if($('#finder').open)$('#finder').close();compare=null;bioCache=null;bioPlay=null;beamKey='';syncCompare?.()}
+function resetInsights(){if(tour)closeTourCard();if($('#finder').open)$('#finder').close();compare=null;bioCache=null;bioPlay=null;beamKey='';syncCompare?.()}
 function fillDemo(){
   leaveFlight();resetLog();resetInsights()
   sourceKind='demo';source=simSource();transport='';fileData=null;stepAcc=0;document.body.classList.remove('observed')
@@ -281,7 +283,7 @@ function tick(ms){
         if(runClock>=400000){at=Math.min(rows.length-1,at+1);runClock=0}
       }else while(at<rows.length-1&&rows[at+1].tUs<=runClock)at++
     }
-    if(current!==at){dirty();if(tour)renderTourCard(false)}
+    if(current!==at)dirty()
     if(current===at&&at===rows.length-1&&speed==='1'){
       if(sourceKind==='demo')seek(32,false)
       else if(sourceKind==='file'){seek(0,false);stepAcc=0}

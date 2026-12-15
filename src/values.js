@@ -13,6 +13,15 @@ function dense(s){
   denseCache.set(s,d)
   return d
 }
+// In motion compare the same 4 × 4 region on each step of a mixed-resolution run.
+// Keep full-only recordings and worked examples at their original resolution.
+function poolStateInMotion(a){
+  if(!playing||!a.measured||a.block)return false
+  return rows.some(r=>{
+    const s=r.slices?.[layer]
+    return s?.surface32&&!s.surface&&(s.head??0)===head
+  })
+}
 function statePlane(){
   const r=selected()
   if(waveCache?.r===r&&waveCache.l===layer&&waveCache.h===head)return waveCache
@@ -90,7 +99,7 @@ function nearestPoint(x,y){
     const metric=(a.measured?provenance(true,'state'):'Worked example')+' · mean '+signed(a.grid32[row*32+col])
     return {p,i,point:kind,title:'State block ['+row+', '+col+']',dims:'4 × 4 mean · V head '+pad(head+1),
       desc:'This height summarizes values '+(4*row)+'–'+(4*row+3)+' against keys '+(4*col)+'–'+(4*col+3)+'.',
-      metric,pooled:!a.block}
+      metric,pooled:!a.block&&!poolStateInMotion(a)}
   }
   return {p,i,point:kind,title:coordName(kind,i),dims:kind==='channels'?expName(rank)+' · SiLU(gate) × up':'512 selected groups',
     desc:kind==='channels'?'A signed feature contributes to the down projection.':'A budget slot holds a group of keys and values.',

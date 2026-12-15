@@ -34,6 +34,8 @@ function inspectPoint(type,i=0,meta={},nested=false){
   else if(scopeState)scopeStack.push(scopeState)
   clearTip();bioPlay=null
   scopeState={type,i,meta,mag:['gate','up','down','input','router'].includes(type)?32:1}
+  // Picks use the native capture coordinates, even when playback shows the pooled sheet.
+  if(type==='surface')scopeState.n=statePlane().n
   // A lens or ribbon opened on a layer moves the whole page there, so spine and inspector agree.
   if(['lens','compare'].includes(type)&&i>=0&&i!==layer)markLayer(i)
   $('#scope').hidden=false;stage.classList.add('studying')
@@ -92,9 +94,10 @@ function dataField(){
   }
   if(type==='example')return result('One dot product','A weight multiplies one input feature. Summing those products gives one output before the activation. Change a weight to see its effect in this four-input example.',4,1,i=>scopeState.x[i]*scopeState.w[i],'Worked example',['Input'])
   if(type==='surface'){
-    const a=statePlane()
+    const plane=statePlane()
+    const a=poolStateInMotion(plane)?{...plane,block:true,n:32,values:plane.grid32}:plane
     const fn=ssExperiment(a)
-    return {...result('Recurrent state',a.block?'Each cell is the mean of a 4 × 4 block of the 128 × 128 state. One entry links a key coordinate to a value coordinate; the write gate scales the mismatch between the new value and memory’s prediction.':'Each entry connects one key coordinate to one value coordinate. The write gate scales the mismatch between the proposed value and memory’s prediction.',a.n,a.n,fn,a.measured?status+(a.block?' · 32×32 block-avg':' · 128×128'):'Worked example',a.block?['Value block','Key block']:['Value','Key']),...a}
+    return {...result('Recurrent state',a.block?'Each cell averages a 4 × 4 region of the 128 × 128 state. Playback keeps these regions aligned. Pause on a full sample to inspect individual values.':'Each entry connects one key coordinate to one value coordinate. The write gate scales the mismatch between the proposed value and memory’s prediction.',a.n,a.n,fn,a.measured?status+(a.block?' · 32×32 block-avg':' · 128×128'):'Worked example',a.block?['Value block','Key block']:['Value','Key']),...a}
   }
   if(type==='channels'){
     const a=channels()
@@ -154,9 +157,10 @@ function drawScope(){
       const r=Math.floor(ss.i/ss.n),c=ss.i%ss.n,k=f.n/ss.n
       const mapped=Math.floor(r*k)*f.n+Math.floor(c*k)
       // Keep sub-block offsets when the next step only has a 4×4 mean.
-      if(ss.n===128)ss.exact={id:ss.i,block:mapped}
-      ss.i=f.n===128&&ss.exact?.block===ss.i?ss.exact.id:mapped
-      ss.window=null;ss.mag=1
+      if(ss.n===128)ss.exact={id:ss.i,block:mapped,mag:ss.mag}
+      const restore=f.n===128&&ss.exact?.block===ss.i
+      ss.i=restore?ss.exact.id:mapped
+      ss.window=null;ss.mag=restore?ss.exact.mag:1
     }
     ss.n=f.n
   }

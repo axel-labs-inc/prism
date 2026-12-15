@@ -12,34 +12,65 @@ function tourTile(){
   for(const l of [...order,...many(source.layers.length,i=>i)]){const s=r?.slices?.[l];if(s?.tiles?.some(t=>t.matrix==='gate'&&t.expert===r.routes[l]?.[0]))return l}
   return -1
 }
-const quote=s=>'“'+showText(s??'').trim()+'”'
+// Keep explanations readable as tokens change. Only these two measurements and the token update.
+function overviewFacts(){
+  const r=selected()
+  return ['Step','#'+r.seq,'Layers routed',r.routes.filter(Boolean).length+' / '+source.layers.length]
+}
+function routerFacts(){
+  const c=cutoff(),n=source.topK
+  if(!c)return ['First route',route()[0]==null?'—':'E'+pad(route()[0],3),'Score gap','Unreported']
+  const e=c.order[0],out=c.order[n]
+  return ['Top score','E'+pad(e,3)+'   '+fmt(c.v[e]),'Gap to #'+(n+1),'E'+pad(out,3)+'   '+(c.tied?'Q8 tie':fmt(c.gap,3))]
+}
+function stateFacts(){
+  if(!statePlane().measured)return ['State','Example','Head',pad(head+1)]
+  return ['Decay α',fmt(gate('alpha'),4),'Write β',fmt(gate('beta'),4)]
+}
+function attentionFacts(){
+  const t=beamTargets(layer),a=t?.attn?.find(x=>x.w===t.max)
+  if(!a)return ['Attention','Unreported','Weight','—']
+  return ['Strongest read',showText(t.label(a.pos)),'Weight',fmt(100*a.w,1)+'%']
+}
+function weightFacts(){
+  const e=route()[0],t=tileFor('gate',e)
+  const name=e==null?'—':'E'+pad(e,3)
+  // A tile exists only on spotlight steps. Keep a continuous channel readout during playback.
+  if(playing||!t){
+    const v=slice().channels?.[e]
+    if(!v)return ['Expert',name,'Peak channel','Unreported']
+    let peak=0
+    for(let j=1;j<v.length;j++)if(Math.abs(v[j])>Math.abs(v[peak]))peak=j
+    return ['Expert',name,'Peak channel','#'+peak+'  '+fmt(v[peak],4)]
+  }
+  const f=tileField('gate',t),i=scopeState?.type==='gate'&&scopeState.tileKey===t?scopeState.i:best(f)
+  return [name+' · weight',f.coord(i),'Input × weight',fmt(f.term(i),5)]
+}
+function compareFacts(){
+  if(!compare)return ['Compare','Press C','Shared','—']
+  const s=sharpest(divergence(selected(),compare.b))
+  return ['Pinned token',tokenLabel(compare.b),s?'Least overlap':'Overlap',s?'L'+pad(s.l+1)+'   '+s.shared.length+' / '+source.topK:'—']
+}
+function engramFacts(){
+  const e=slice().engram
+  if(!e)return ['Lookup','Unreported','Gate','—']
+  const g=e.ngrams.slice().sort((a,b)=>(b.norm??0)-(a.norm??0))[0]
+  return ['Top lookup',showText(g?.text),'Gate',fmt(e.gate*100,1)+'%']
+}
+
 const tourStops=[
-  {title:'The 40-layer hybrid machine',go(){setLayer(17);changeView(0);destYaw+=.1;destTilt+=.03},
-    body(){const r=selected();return 'Every token flows left to right through 40 layers. Thirty Gated DeltaNet layers keep a fixed-size recurrent memory, and ten sparse-attention layers, drawn in pink, look back at exact earlier tokens. The green fibers are the eight experts '+(writes()?'each layer really used to write '+quote(r.text):quote(r.text)+' really used at each layer')+'.'}},
+  {title:'Qwen4 in 40 layers',go(){setLayer(17);changeView(0);destYaw+=.1;destTilt+=.03},
+    body:'Thirty layers update a fixed memory. The ten pink layers look back at earlier tokens. Green paths show the experts used.',facts:overviewFacts},
   {title:'256 experts, 8 chosen',go(){setLayer(17);dive('router')},
-    body(){
-      const s=slice(),v=s.logits
-      if(!v)return 'At every layer a router scores all 256 experts and only the top 8 open. This trace records the eight winning shares, so the excluded scores are drawn as a schematic profile.'
-      const c=cutoff(),o=c.order
-      return 'At L18'+(writes()?', while writing '+quote(selected().text)+', the router scored all 256 experts.':' the router scored all 256 experts for '+quote(selected().text)+'.')+' Only the top 8 open. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #9, E'+pad(o[8],3)+(c.tied?', tied #8 at Q8 resolution; the engine’s FP32 logits left it out.':', missed the cutoff by '+c.gap.toFixed(3)+'.')
-    }},
-  {title:'Inside recurrent memory',go(){setLayer(17);dive('state');destYaw-=.06},
-    body(){
-      const a=statePlane(),al=gate('alpha'),be=gate('beta')
-      return (a.measured?'This surface is one head’s '+(a.block?'state, averaged into 32 × 32 blocks,':'full 128 × 128 state')+' after reading '+quote(readText()??selected().text)+'.':'Without a recorded state this surface is a labelled worked example.')+
-        (finite(al)?' Decay α = '+al.toFixed(2)+' keeps most of the past; write β = '+fmt(be)+' scales the new key–value correction.':' Decay keeps most of the past; the write gate scales each correction.')+' The memory never grows, whatever the context length.'
-    }},
-  {title:'Global attention looking back',go(){
+    body:'The router scores every expert. The gap between eighth and ninth shows how close the last slot was.',facts:routerFacts},
+  {title:'Recurrent memory',go(){setLayer(17);dive('state');destYaw-=.06},
+    body:'Each head updates a 128 × 128 memory. Decay keeps part of the previous state. The write gate scales the correction.',facts:stateFacts},
+  {title:'Looking back',go(){
       const l=source.layers.findIndex((k,i)=>k==='QSA'&&i>=19&&selected().slices?.[i]?.attn)
       setLayer(l<0?19:l);changeView(1);destYaw+=.08
     },
-    body(){
-      const t=beamTargets(layer)
-      if(!t)return 'Every fourth layer attends exactly to earlier tokens. This trace has no recorded attention, so no beams are drawn.'
-      const a=t.attn[0]
-      return 'Every fourth layer reads exact earlier tokens instead of a summary. The pink beams over the token strip are this token’s real attention at L'+pad(layer+1)+': '+(a.w*100).toFixed(1)+'% goes to '+quote(t.label(a.pos))+'. Hover any beam for its weight.'
-    }},
-  {title:'Single neuron to FP8 weight',go(){
+    body:'The pink beams connect this token to earlier ones. The strongest beam shows where attention put the most weight.',facts:attentionFacts},
+  {title:'Inside an FP8 expert',go(){
       let l=tourTile()
       if(l<0){const k=tourStep();if(k!==at)seek(k,false);l=tourTile()}
       if(l<0){dive('expert',0);return}
@@ -54,18 +85,8 @@ const tourStops=[
         renderTourCard()
       },reduced?0:900)
     },
-    body(){
-      let t=tileFor('gate',route()[0]),iv=slice().inputVec
-      if(!t){
-        const r0=rows[tourStep()],s0=r0&&dense(r0.slices?.[layer])
-        t=s0?.tiles?.find(x=>x.matrix==='gate'&&x.expert===r0.routes[layer]?.[0])
-        iv=s0?.inputVec
-      }
-      if(!t)return 'An expert turns 2,048 inputs into 512 SwiGLU channels. Each gate channel is a dot product of the input with one weight row. This trace carries no weight tile, so the matrix view stays a labelled example.'
-      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=iv?.[C]
-      return 'E'+pad(t.expert,3)+' turns 2,048 inputs into 512 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one FP8 weight row. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Click W_gate to inspect every cell.'
-    }},
-  {title:'Compare tokens, follow experts',go(){
+    body:'Each of the 512 gates takes a weighted sum of inputs. Its output controls how much of one channel passes through.',facts:weightFacts},
+  {title:'Compare two tokens',go(){
       dismissScope();changeView(0)
       // Pick the partner whose route differs most from this token's, among nearby tokens.
       let b=null,low=2
@@ -76,17 +97,13 @@ const tourStops=[
       }
       compareWith(b??rows[at>0?at-1:at+1]);dismissScope();destYaw-=.05
     },
-    body(){
-      if(!compare)return 'Press C to compare two tokens, or follow any expert to read every token it handled.'
-      const d=divergence(selected(),compare.b),s=sharpest(d)
-      return 'Green is '+quote(selected().text)+', pink is '+quote(compare.b.text)+' and ivory marks the experts both used. '+(s?'Their routes split hardest at L'+pad(s.l+1)+'. ':'')+'Press C to compare any two tokens, Shift-click the strip to pick one, or Follow an expert to read every token it handled.'
-    }}
+    body:'Green and pink show the two routes. Ivory marks shared experts. Shift-click a token to change the comparison.',facts:compareFacts}
 ]
 // DeepSeek-V4.1-Flash · six stops: backbone, Engram, shared KV + indexer, 384/6 router, MXFP4 tile, compare.
 const deepTourStops=[
-  {title:'DeepSeek-V4.1-Flash, end to end',go(){setLayer(14);changeView(0);destYaw+=.1;destTilt+=.03},
-    body(){const r=selected(),{kv,engram}=arch();return 'Every token flows through 40 layers while four Hyper-Connection streams run underneath, blended at each layer by a Sinkhorn mixer. Only four layers write keys and values, the pink plates at '+kv.map(l=>'L'+pad(l+1)).join(', ')+'. Every other layer reads that shared cache through a 128-token window or the sparse indexer rings. Two Engram banks wait in host RAM below '+engram.map(l=>'L'+pad(l+1)).join(' and ')+'. The green fibers are the six experts each layer '+(writes()?'used to write '+quote(r.text)+'.':'chose for '+quote(r.text)+'.')}},
-  {title:'Engram: knowledge in host RAM',go(){
+  {title:'DeepSeek-V4.1-Flash',go(){setLayer(14);changeView(0);destYaw+=.1;destTilt+=.03},
+    body:'Four streams cross 40 layers. Pink layers use a sparse index. Green paths show the six experts each layer chose.',facts:overviewFacts},
+  {title:'Engram memory',go(){
       // Land on the spotlight step and bank where the Engram gate opens widest, so the rest of the guide keeps full tensors.
       let top=null
       const spots=(source.spotlightSteps??[]).filter(k=>rows[k]),pool=spots.length?spots:rows.map((_,k)=>k)
@@ -95,36 +112,16 @@ const deepTourStops=[
       const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
       setLayer(l);changeView(1);openEngram(l)
     },
-    body(){
-      const e=slice().engram
-      if(!e)return 'Engram hashes the latest 2-, 3- and 4-grams into a 384M-row table in host RAM. This step recorded no lookup.'
-      const g=e.ngrams.slice().sort((a,b)=>(b.norm??0)-(a.norm??0))[0]
-      // Compare with the fully recorded step where this bank's gate is narrowest, typically a punctuation boundary.
-      let lo=null
-      for(const k of source.spotlightSteps??[]){const v=rows[k]?.slices?.[layer]?.engram?.gate;if(finite(v)&&(!lo||v<lo.g))lo={k,g:v}}
-      const bi=lo&&rows[lo.k].slices[layer].engram.ngrams?.find(n=>n.n===2)?.text
-      const spike=lo&&bi&&lo.k!==at&&lo.g>0&&e.gate/lo.g>=2?' That is '+(e.gate/lo.g).toFixed(1)+'× its gate on the 2-gram '+quote(bi)+' at step '+(lo.k+1)+'.':''
-      return 'At L'+pad(layer+1)+' the tokens before '+quote(selected().text)+' hash into '+e.ngrams.length+' n-grams. '+(g?quote(g.text)+' lands on row '+(Number.isSafeInteger(g.hash)?g.hash.toLocaleString('en-US'):'—')+' of 384M. ':'')+'Eight heads read the fetched rows and the gate lets '+(e.gate*100).toFixed(1)+'% join the residual.'+spike+' '+ENGRAM_LINE
-    }},
-  {title:'Four KV sources, sparse reads',go(){
+    body:'Short token sequences select rows in host RAM. The gate controls how much of that memory enters the next layer.',facts:engramFacts},
+  {title:'Shared KV cache',go(){
       dismissScope()
       const l=arch().indexLayers.filter(i=>!source.layers[i].startsWith('KVS')).find(i=>selected().slices?.[i]?.attn)??arch().indexLayers.find(i=>selected().slices?.[i]?.attn)??24
       setLayer(l);changeView(1);destYaw+=.08
     },
-    body(){
-      const t=beamTargets(layer),src=arch().kv.filter(x=>x<=layer).at(-1)
-      if(!t)return 'Only four layers write keys and values; the rest read that shared cache. This trace has no recorded attention here, so no beams are drawn.'
-      const a=t.attn[0]
-      return 'Only four layers write keys and values. L'+pad(layer+1)+' reads the cache written at L'+pad((src??layer)+1)+' through its sparse indexer, which keeps the best 512 groups out of up to a million tokens. The pink beams over the token strip are this token’s real reads: '+(a.w*100).toFixed(1)+'% goes to '+quote(t.label(a.pos))+'. Hover any beam for its weight.'
-    }},
+    body:'Four layers write keys and values. The indexer picks up to 512 groups to read. Pink beams show the attention weights.',facts:attentionFacts},
   {title:'384 experts, 6 chosen',go(){setLayer(14);dive('router')},
-    body(){
-      const s=slice(),v=s.logits
-      if(!v)return 'At every layer a router scores all 384 experts and only the top 6 open. This step records only the winning shares, so the excluded scores are drawn as a schematic profile.'
-      const c=cutoff(),o=c.order
-      return 'At L'+pad(layer+1)+' the router scored all 384 experts for '+quote(selected().text)+' with sqrtsoftplus plus a noaux_tc bias, opening only the top 6; recorded shares renormalize the unbiased affinities × 1.5 beside an always-on shared expert. The winner, E'+pad(o[0],3)+', scored '+v[o[0]].toFixed(2)+'. The runner-up at #7, E'+pad(o[6],3)+(c.tied?', tied #6 at Q8 resolution.':', missed by '+c.gap.toFixed(3)+'.')
-    }},
-  {title:'One channel to an MXFP4 weight',go(){
+    body:'A bias helps pick six experts. Their output weights use the unbiased scores. A shared expert runs every time.',facts:routerFacts},
+  {title:'Inside an MXFP4 expert',go(){
       let l=tourTile()
       if(l<0){const k=tourStep();if(k!==at)seek(k,false);l=tourTile()}
       if(l<0){dive('expert',0);return}
@@ -139,17 +136,7 @@ const deepTourStops=[
         renderTourCard()
       },reduced?0:900)
     },
-    body(){
-      let t=tileFor('gate',route()[0]),iv=slice().inputVec
-      if(!t){
-        const r0=rows[tourStep()],s0=r0&&dense(r0.slices?.[layer])
-        t=s0?.tiles?.find(x=>x.matrix==='gate'&&x.expert===r0.routes[layer]?.[0])
-        iv=s0?.inputVec
-      }
-      if(!t)return 'An expert turns 5,120 inputs into 2,304 SwiGLU channels. Each gate channel is a dot product of the input with one MXFP4 weight row. This step carries no weight tile, so the matrix view stays a labelled example.'
-      const f=tileField('gate',t),k=scopeState?.type==='gate'&&scopeState.tileKey?scopeState.i:best(f),R=t.row0+Math.floor(k/t.cols),C=t.col0+k%t.cols,x=iv?.[C]
-      return 'E'+pad(t.expert,3)+' turns 5,120 inputs into 2,304 SwiGLU channels. Gate channel '+R+' is a dot product of the input with one MXFP4 weight row, four bits per weight with a shared scale per 32. One real term: x['+C+'] '+fmt(x,4)+' × W['+R+', '+C+'] '+f.get(k).toFixed(4)+' = '+(f.term(k)??0).toFixed(5)+'. Click W_gate to inspect every cell.'
-    }},
+    body:'Each of 2,304 gates takes a weighted sum of inputs. Groups of 32 four-bit weights share a scale.',facts:weightFacts},
   tourStops[5]
 ]
 const stops=()=>ds()?deepTourStops:tourStops
@@ -177,24 +164,38 @@ function goStop(i){
   frameTargets(false)
   renderTourCard(true)
 }
-function renderTourCard(fresh){
+function renderTourCard(fresh=false){
   if(!tour)return
-  const i=tour.i,all_=stops(),s=all_[i],card=$('#tour')
-  txt('#tourStep','Guide · '+(i+1)+' / '+all_.length)
-  txt('#tourTitle',s.title)
-  // Bodies read live state, so they are evaluated after the stop has moved the scene.
-  html('#tourBody',rich(s.body()))
-  txt('#tourNext',i===all_.length-1?'Done':'Next')
-  all('#tourDots i').forEach((d,k)=>d.setAttribute('aria-current',k===i))
-  card.dataset.stop=i
-  if(fresh&&!reduced){card.classList.remove('swap');void card.offsetWidth;card.classList.add('swap')}
+  const i=tour.i,steps=stops(),s=steps[i],card=$('#tour')
+  if(fresh){
+    txt('#tourStep','Guide · '+(i+1)+' / '+steps.length)
+    txt('#tourTitle',s.title)
+    txt('#tourBody',s.body)
+    txt('#tourNext',i===steps.length-1?'Done':'Next')
+    all('#tourDots i').forEach((d,k)=>d.setAttribute('aria-current',k===i))
+    card.dataset.stop=i
+    if(!reduced){card.classList.remove('swap');void card.offsetWidth;card.classList.add('swap')}
+  }
+  const values=s.facts()
+  all('#tourFacts > *').forEach((el,k)=>{
+    const text=String(values[k])
+    if(el.textContent!==text){el.textContent=text;el.title=text}
+  })
+  const token=$('#tourToken')
+  token.textContent='L'+pad(layer+1)+'  '+tokenLabel(selected())
+  token.title=token.textContent
+  tour.row=selected();tour.layer=layer;tour.head=head;tour.other=compare?.b;tour.playing=playing
 }
-function endTour(){
-  if(!tour)return
+
+function closeTourCard(){
   clearTimeout(tourTimer)
   tour=null
   document.body.classList.remove('touring')
   $('#tour').hidden=true
+}
+function endTour(){
+  if(!tour)return
+  closeTourCard()
   dismissScope();endCompare();changeView(0);aim()
   frameTargets(false)
 }

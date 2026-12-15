@@ -1,4 +1,5 @@
 function rebuild(){
+  if(tour&&(tour.row!==selected()||tour.layer!==layer||tour.head!==head||tour.other!==compare?.b||tour.playing!==playing))renderTourCard()
   if(scopeState){heading();inspector();drawScope();specEmpty();changed=false;return}
   fieldPoints=[]
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
