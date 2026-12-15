@@ -118,6 +118,7 @@ function recording(){
   const v12={...(hiddenSize!==undefined?{hiddenSize}:{}),...(moeIntermediate!==undefined?{moeIntermediate}:{}),...(hcMult!==undefined?{hcMult}:{}),...(kvSources?{kvSources}:{}),...(indexLayers?{indexLayers}:{}),...(engramLayers?{engramLayers}:{}),...(compressBoundary!==undefined?{compressBoundary}:{}),...(dsparkLayers?{dsparkLayers}:{})}
   const data={version:1,kind:'model',format:'tokens-v1',truth:'RECORDED TRACE',originTruth:truth,hardware,rev,mode,boot_id,model,layers,experts,topK,...v12,
     source:sourceKind==='demo'?'Prism deterministic simulator':'Prism '+mode+' telemetry',scope:'One boot. Token-local routes, optional reported samples and snapshots. '+truth,
+    ...(source.embeddings?{embeddings:source.embeddings}:{}),...(source.promptLastId!=null?{promptLastId:source.promptLastId}:{}),
     cursor:{step:at,layer,expert:chosen},...(promptTokens?{promptTokens}:{}),steps,events:events.filter(e=>e.tUs>=steps[0].tUs&&e.tUs<=steps.at(-1).tUs),states:{}}
   for(const r of steps)if(r.stateHash)data.states[r.stateHash]=stateOf(r)
   return validateAtlas(data)
@@ -181,6 +182,19 @@ function ingest(raw,c,via){
   if(!fresh)requireThat(d.route_seq===c.since||add.length,'missing rows')
   const snapshot=d.states??(!fresh&&states.get(d.states_hash))
   if(!fresh&&d.states&&states.has(d.states_hash))requireThat(states.get(d.states_hash).tiers===d.states.tiers,'hash collision')
+  // Validate before mutating the current boot. A row is immutable for a checkpoint.
+  const table=!fresh?source.embeddings:null,incoming=d.embeddings
+  if(!fresh){
+    if(table||incoming||d.promptLastId!=null||source.promptLastId!=null){
+      const width=d.hiddenSize??(isDeepSeek(d)?5120:2048)
+      requireThat(width===arch().H&&d.promptLastId===source.promptLastId,'input shape changed')
+    }
+    if(incoming&&table){
+      requireThat(['checkpoint','revision','tensor','rowCount'].every(k=>table[k]===incoming[k]),'checkpoint changed')
+      for(const [id,row] of Object.entries(incoming.rows))
+        requireThat(!Object.hasOwn(table.rows,id)||table.rows[id]===row,'embedding changed')
+    }
+  }
   const jump=fresh||!inspectPress&&!flight&&playing&&speed==='live'
   if(fresh){
     leaveFlight();resetLog();resetInsights();document.body.classList.toggle('observed',!add.some(x=>x.probs));if(c.boot)toast('Server restarted · new buffer')
@@ -191,6 +205,11 @@ function ingest(raw,c,via){
     speed=$('#speed').value='live';pause(false)
     layer=Math.min(17,d.layers.length-1);chosen=-1
     tiers=d.mode==='nvme-3tier'||!rich3d()
+  }
+  if(!fresh&&incoming){
+    if(table)Object.assign(table.rows,incoming.rows)
+    else source.embeddings=incoming
+    if(scopeState?.type==='lookup'&&Object.keys(incoming.rows).length)dirty()
   }
   if(snapshot){
     if(!add.length&&c.hash!==d.states_hash&&!rows.some(r=>r.stateHash===c.hash))states.delete(c.hash)
@@ -210,6 +229,12 @@ function ingest(raw,c,via){
     rows.splice(0,count);at=Math.max(0,at-count)
     const retained=new Set(rows.map(r=>r.stateHash))
     for(const k of states.keys())if(k!==d.states_hash&&!retained.has(k))states.delete(k)
+  }
+  if(source.embeddings&&(incoming||rows.length===2048&&add.length)){
+    const keep=new Set(rows.map(r=>r.id))
+    if(rows[0]?.seq===1)keep.add(source.promptLastId)
+    if(flight)keep.add(flight.inputId)
+    for(const id in source.embeddings.rows)if(!keep.has(+id))delete source.embeddings.rows[id]
   }
   Object.assign(c,{since:d.route_seq,ev:d.event_seq,hash:snapshot?d.states_hash:''})
   if(transport!==via)dirty()

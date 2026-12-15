@@ -341,6 +341,7 @@ function inputs(){
         const b64=bundled[p.url.split('/').pop().split('.')[0]],zipped=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
         data=await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
         }
+        attachTable(key,data)
         validateAtlas(data)
         traceCache.set(p.url,data)
       }

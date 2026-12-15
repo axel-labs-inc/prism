@@ -18,7 +18,7 @@
 <div id="field"><div id="maparea"><canvas id="map" tabindex="0" aria-label="Sample grid. Move with arrow keys."></canvas></div>
 <div id="readout"><small id="context"></small><h2 id="quantity"></h2><output id="value"></output><p id="why"></p>
 <canvas id="profile" aria-label="Cross section"></canvas>
-<div class="row" id="axes"></div><div id="calc"></div><div id="experiment" hidden>
+<div class="row" id="axes"></div><div id="coordBox" hidden><label>Coordinate <input id="coord" type="number" min="0" inputmode="numeric"></label><output id="coordWeight" for="coord"></output></div><div id="calc"></div><div id="experiment" hidden>
 <label>Decay α<input id="decay" type="range" min="0" max="1" step=".001"><output></output></label>
 <label>Write β<input id="write" type="range" min="0" max="1" step=".001"><output></output></label>
 </div><div id="further"></div></div></div></section>
@@ -99,6 +99,6 @@
 <p><span class="k"><kbd>I</kbd></span>Cinema mode</p>
 <p><span class="k"><kbd>R</kbd></span>Reset camera</p>
 <p><span class="k"><kbd>Esc</kbd></span>Back one level</p>
-<p class="note">Press T to trace one token. Shift-click a token on the strip to compare it with the selected one. Select a sparse-attention layer to see its attention beams over the strip. Use Biography to read every token an expert handled. Use Route map to see every recorded decision at once. Pinch or Control-scroll to magnify around the cursor. Shift-drag to pan. Drag or scroll the spine to change layers. Select a point to inspect its coordinates, then use the arrow keys. Scroll Observations to review earlier tokens. Drop Prism v1 JSON anywhere. Open the speed control and select Live to catch up. Green underlines mark draft acceptance. Pink marks a target token. Playback samples up to 30 historical paths for dense windows. Each fiber connects the same route rank across layers. The connecting curves and pulse speeds are schematic.</p></dialog>
+<p class="note">Select the input token to explore its embedding. Use the arrow keys to browse rows and weights. Press T to trace one token. Shift-click a token on the strip to compare it with the selected one. Select a sparse-attention layer to see its attention beams over the strip. Use Biography to read every token an expert handled. Use Route map to see every recorded decision at once. Pinch or Control-scroll to magnify around the cursor. Shift-drag to pan. Drag or scroll the spine to change layers. Select a point to inspect its coordinates, then use the arrow keys. Scroll Observations to review earlier tokens. Drop Prism v1 JSON anywhere. Open the speed control and select Live to catch up. Green underlines mark draft acceptance. Pink marks a target token. Playback samples up to 30 historical paths for dense windows. Each fiber connects the same route rank across layers. The connecting curves and pulse speeds are schematic.</p></dialog>
 <div id="notice" role="status" hidden></div>
 <div id="tour" hidden role="dialog" aria-labelledby="tourTitle"><div class="row"><small id="tourStep"></small><span id="tourDots"></span></div><h2 id="tourTitle"></h2><p id="tourBody"></p><div id="tourFacts"><small></small><span></span><small></small><span></span></div><div class="row"><span id="tourToken"></span><button id="tourSkip">Skip</button><button id="tourNext" class="bone">Next</button></div></div>

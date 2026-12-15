@@ -70,6 +70,7 @@ function compareWith(row){
   dirty()
 }
 function toggleCompare(){
+  if(scopeState?.type==='lookup'){scopeState.i=scopeState.i===3?0:3;dirty();return}
   if(compare){endCompare();return}
   compareWith(rows[at>0?at-1:at+1])
 }
@@ -82,7 +83,7 @@ function endCompare(){
 }
 function syncCompare(){
   const b=$('#compare')
-  if(b){b.setAttribute('aria-pressed',!!compare);b.hidden=!rich3d()}
+  if(b){b.setAttribute('aria-pressed',!!compare||scopeState?.type==='lookup'&&scopeState.i===3);b.hidden=!rich3d()}
 }
 
 // ---------- Expert biography · every token one expert handled ----------
@@ -955,80 +956,4 @@ function drawReuse(g,w,h,f){
     label('First token',.87,.37,IVORY,.25)
     label('Only the new suffix needs prefill',.5,.94,GREEN,.96)
   }
-}
-
-// The token position and the vocabulary ID are different coordinates. On a read/write
-// trace the lookup belongs to the previous output. A prompt string alone gives no ID.
-function lookupToken(r=selected(),index=rows.indexOf(r)){
-  if(!writes())return {text:r?.text,id:r?.id}
-  const prev=rows[index-1]
-  return {text:readText(r),id:prev&&prev.seq+1===r.seq?prev.id:undefined}
-}
-function lookupField(){
-  const r=selected(),atStep=rows.indexOf(r),token=lookupToken(r,atStep),{H,Hn}=arch()
-  const row=token.id??'?',label=showText(token.text??(token.id==null?'—':'ID '+token.id)),channels=source.hcMult??4
-  const sections=[
-    {name:'Token',title:writes()?'Input token':'Selected token',value:label,
-     desc:writes()?'This step reads the highlighted piece of text and writes the next token. Its vocabulary ID selects a row of the embedding table.':'The tokenizer assigns this piece of text a vocabulary ID. The model uses that number to look up its vector each time the token occurs.',
-     facts:[token.id==null?'Vocabulary ID unavailable':'Vocabulary ID   '+token.id,writes()?'Wrote   '+tokenLabel(r):'Position   '+r.token]},
-    {name:'Table row',title:'Embedding lookup',value:'E['+row+', :]',
-     desc:'The table stores one learned vector per vocabulary ID. Reading across this row gives '+Hn+' coordinates. The trace omits the embedding weights, so the diagram shows their positions.',
-     facts:['Vector width   '+Hn,'Last coordinate   E['+row+', '+(H-1)+']']},
-    {name:'Streams',title:'Residual streams',value:channels+' × '+Hn,
-     desc:'The embedding feeds '+channels+' parallel streams for the same token. Layers read a mixture of these streams and write updates back into them.',
-     facts:[source.layers.length+' layers  ·  '+source.topK+' routed experts per layer','One token  ·  '+channels+' streams']}
-  ]
-  return {name:'Embedding lookup',sections,custom:true,draw:drawLookup,profile:null,labels:['Stage'],width:1,height:3,count:3,get:()=>undefined,
-    origin:(simulation()?'Simulated token':sourceKind==='net'?'Streamed token':'Recorded token')+' · Schematic lookup',
-    current:'Step '+r.seq,r,atStep,token,channels}
-}
-function drawLookup(g,w,h,f){
-  if(w<=0||h<=0)return
-  const hits=f.hits=[],i=scopeState.i,compact=w<440,n=compact?3:5,cw=w/n,mid=Math.floor(n/2),cx=w/2
-  const H=Math.min(h,Math.max(310,w*.92)),top=(h-H)/2,y=t=>top+t*H
-  const text=(s,x,t,color=IVORY,size=12,max=w)=>ink(g,s,x,y(t),{base:'middle',align:'center',size,color,max})
-  const line=(x1,t1,x2,t2,c,alpha=1)=>{
-    const m=y((t1+t2)/2)
-    g.strokeStyle=c;g.globalAlpha=alpha;g.beginPath();g.moveTo(x1,y(t1));g.bezierCurveTo(x1,m,x2,m,x2,y(t2));g.stroke();g.globalAlpha=1
-  }
-  const token=f.token,id=token.id??'?',active=k=>k===i?GREEN:IVORY
-  text(writes()?'INPUT TOKEN   /   STEP '+f.r.seq:'TOKEN   /   STEP '+f.r.seq,cx,.035,SOFT,11)
-  for(let j=-mid;j<=mid;j++){
-    const x=cx+j*cw,k=f.atStep+j,r=j?rows[k]:f.r
-    if(!r||j&&f.atStep<0)continue
-    const v=j?lookupToken(r,k):token
-    g.fillStyle=j?'#f3f0ea0a':GREEN+'25'
-    roundRect(g,x-cw*.48,y(.127)-17,cw*.96,34,8)
-    text(showText(v.text??(v.id!=null?'#'+v.id:'—')),x,.127,j?SOFT:GREEN,j?13:16,cw*.87)
-    hits.push([x-cw*.49,y(.127)-20,x+cw*.49,y(.127)+20,j?{step:r}:0])
-  }
-  line(cx,.127+17/H,cx,.20,GREEN)
-  text(token.id==null?'ID unavailable':'ID '+id,cx,.24,active(0),14)
-  hits.push([cx-74,y(.19),cx+74,y(.29),0])
-  const left=w*.23,right=w*.97,col=(right-left)/7
-  line(cx,.28,left-10,.335,GREEN,.8);line(left-10,.335,left-10,.505,GREEN,.8)
-  line(left-10,.505,left,.505,GREEN,.8)
-  text('Embedding table',left+(right-left)/2,.335,SOFT,11,w*.59)
-  for(let r=-3;r<=3;r++){
-    const t=.505+r*.037
-    if(!r)continue
-    for(let j=0;j<28;j++){
-      g.fillStyle=IVORY+(Math.abs(r)===3?'10':'21')
-      g.fillRect(left+(right-left)*j/28,y(t)-H*.012,(right-left)/28-1,H*.024)
-    }
-  }
-  text('E['+id+']',left*.43,.505,GREEN,12,left*.82)
-  g.fillStyle=GREEN+'22';roundRect(g,left,y(.505)-H*.021,right-left,H*.042,4)
-  g.strokeStyle=active(1);g.stroke()
-  for(let j=0;j<7;j++)text(j===3?'…':String(j<3?j:arch().H-7+j),left+col*(j+.5),.505,GREEN,compact?9:11,col*.95)
-  hits.push([0,y(.31),w,y(.65),1])
-  text(arch().Hn+' coordinates',left+(right-left)/2,.675,SOFT,11)
-  for(let s=0;s<f.channels;s++){
-    const x=w*(s+.5)/f.channels
-    for(let j=-4;j<=4;j++)line(cx+j*col*.49,.70,x+j*w*.016,.845,GREEN,j===0?.95:.33)
-    g.fillStyle=active(2)
-    for(let j=-5;j<=5;j++)g.fillRect(x+w*j*.015,y(.85),w*.011,H*.04)
-    text('S'+(s+1),x,.938,active(2),12)
-  }
-  hits.push([0,y(.70),w,y(1),2])
 }

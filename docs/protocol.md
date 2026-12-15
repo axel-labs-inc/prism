@@ -125,3 +125,47 @@ Never block your inference/CUDA-graph hot path:
 2. While leased, enqueue an owned copy of committed token IDs and already-available routes on the host completion callback.
 3. Serialize JSON deltas on a separate 20 Hz publisher thread, dropping slow clients rather than backpressuring decode.
 4. For deep microscope tensor captures (GDN states, QSA attention, FP8 tiles, logit lens), run an opt-in instrumented capture pass offline and export a validated `tokens-v1` JSON recording.
+
+## 6. Optional embedding rows
+
+An embedding is a learned vector indexed by vocabulary ID. During ordinary inference the row stays fixed. The computation after lookup depends on the surrounding context. The **Checkpoint · BF16** badge identifies values taken from a checkpoint. The recorded run supplies the routes and, where available, residual norms. The stream diagram illustrates the initial fan-out. It does not measure intermediate stream coordinates.
+
+### Presets and attribution
+
+The viewer ships a small subset of two BF16 embedding tensors in [embedding-rows.js](../src/embedding-rows.js). Each table includes its model license and a notice identifying the source. The files under `traces/` retain their original bytes. The viewer joins rows to known presets by preset name, boot ID, model and revision. Exports include the attached subset. User imports and live producers supply their own rows.
+
+| Checkpoint | Tensor | Shape | Rows included | License |
+| --- | --- | --- | ---: | --- |
+| [Qwen4-35B-A3B-FP8 at 4d35041f](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/4d35041fcd017a5608bd83bb65388757919d029c) | `model.language_model.embed_tokens.weight` | 248,320 × 2,048 | 297 | Apache 2.0 |
+| [DeepSeek-V4.1-Flash-1214 at 1589ebaa](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/1589ebaad349c28fa53ee02584ff0b48c1728522) | `embed.weight` | 129,280 × 5,120 | 33 | MIT |
+
+For a trace with `promptTokens`, a step writes its own `id`. Its input is the previous contiguous step’s output, or the last prompt token at sequence 1. The two microscope presets supply that final prompt ID from a unique tokenizer match. For older captures without this convention, **Selected token** looks up the reported token ID as a reference. It makes no claim about which earlier input produced that output.
+
+The overview groups adjacent coordinates. Each stripe uses the signed weight with the greatest magnitude in its group. Brightness scales within each row. The bars show positive and negative peaks separately. **Table row** shows every coordinate in order, starting at zero. **Compare** scales both profiles together and computes cosine similarity over the full vectors. Missing rows or zero norms leave the cosine unavailable. The layer chart counts the intersection of routed expert IDs at the same layer. In **Streams**, residual heights use log(1 + norm) and the readout gives the untransformed norm. When only routing weights are available, the chart shows the largest weight divided by the sum of routed weights.
+
+### Wire format
+
+The following fields are optional at the top level of a `tokens-v1` recording or live delta.
+
+- `promptLastId` is the vocabulary ID of the final entry of `promptTokens`. Keep it consistent during one boot. Omit it if unknown.
+- `embeddings` contains `checkpoint`, `revision` and `tensor` (nonempty strings), `encoding` (`"bf16le"`), `rowCount` (the full vocabulary size), and `rows` (an object keyed by decimal vocabulary IDs). An ID must be less than `rowCount`. Each value is standard base64 of exactly `2 * hiddenSize` bytes of contiguous little-endian BF16. Values must be finite. Declare `hiddenSize` for custom widths. A table may contain at most 4,096 rows and 16,777,216 coordinates.
+
+Live deltas can omit previously sent rows. Keep the checkpoint and each row immutable for a boot. Include rows for the retained window on a fresh connection or reset. After a gap Prism leaves a missing input unknown. A producer can omit the entire extension without affecting playback.
+
+### Python producer
+
+In the source checkout, configure an existing `PrismTap` before the first token. For a local, contiguous BF16 tensor, use the file descriptor of the open shard and the absolute offset of the tensor’s first byte. Keep the descriptor open while serving. Obtain the offset and dimensions from the shard header for your exact revision.
+
+```python
+import os
+
+def attach_rows(tap, fd, offset, width, vocab_size, checkpoint, revision, tensor, prompt_last_id=None):
+    stride = 2 * width
+    tap.set_embedding_source(
+        checkpoint=checkpoint, revision=revision, tensor=tensor,
+        row_count=vocab_size, prompt_last_id=prompt_last_id,
+        read_bf16=lambda token_id: os.pread(fd, stride, offset + token_id * stride),
+    )
+```
+
+Supply the vocabulary ID through `push_token(token_id=..., ...)`. Subscriber requests trigger reads. A bounded cache reuses rows across requests and clients. The default tap allows cross-origin reads, and exports contain the supplied weights. Enable this only for weights and tokens you intend to share. Use an isolated local viewer or restrict access to trusted clients.

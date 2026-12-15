@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import base64
-from collections import deque
-from collections.abc import Sequence
+from collections import OrderedDict, deque
+from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
@@ -125,8 +125,64 @@ class PrismTap:
         self._stats: dict[str, Any] = {"tokS": 0.0, "acceptedLen": 1.0, "roundMs": 0.0, "draftKV": 0}
         self._states_hash = "0"
         self._states: dict[str, str] | None = None
+        self._embedding_source: dict[str, Any] | None = None
+        self._embedding_reader: Callable[[int], bytes] | None = None
+        self._embedding_cache: OrderedDict[int, str] = OrderedDict()
+        self._embedding_lock = threading.Lock()
         self._subscribers = 0
         self._poll_lease_until = 0.0
+
+    def set_embedding_source(
+        self, *, checkpoint: str, revision: str, tensor: str, row_count: int,
+        read_bf16: Callable[[int], bytes], prompt_last_id: int | None = None,
+    ) -> None:
+        """Opt in before the first token. Read one unmodified little-endian BF16 row
+        from local CPU storage by vocabulary ID. Reads run on the subscriber thread.
+        Only enable this for weights you intend to share with connected viewers.
+        """
+        if not all(isinstance(s, str) and 0 < len(s) <= 1024 for s in (checkpoint, revision, tensor)):
+            raise ValueError("Missing embedding source")
+        if type(row_count) is not int or not 0 < row_count <= (1 << 53) - 1 or not callable(read_bf16):
+            raise ValueError("Invalid row count or reader")
+        if prompt_last_id is not None and (
+            not self.identity.get("promptTokens") or type(prompt_last_id) is not int or not 0 <= prompt_last_id < row_count
+        ):
+            raise ValueError("Expected a last prompt token and its vocabulary ID")
+        with self._lock:
+            if self._route_seq or self._embedding_source is not None:
+                raise RuntimeError("Choose one embedding source before recording")
+            if prompt_last_id is not None:
+                self.identity["promptLastId"] = prompt_last_id
+            self._embedding_reader = read_bf16
+            self._embedding_source = {
+                "checkpoint": checkpoint, "revision": revision, "tensor": tensor,
+                "rowCount": row_count, "encoding": "bf16le",
+            }
+
+    def _embedding_rows(self, ids: set[int]) -> dict[str, str]:
+        source = self._embedding_source
+        reader = self._embedding_reader
+        assert source and reader
+        default_width = 5120 if self.identity["model"].startswith("DeepSeek-V4.1-Flash") else 2048
+        width = self.identity.get("hiddenSize", default_width)
+        result = {}
+        # Separate lock from push_token. Slow disk reads cannot block the producer.
+        with self._embedding_lock:
+            for token_id in sorted(ids):
+                if not 0 <= token_id < source["rowCount"]:
+                    continue
+                if token_id not in self._embedding_cache:
+                    buf = reader(token_id)
+                    if len(buf) != 2 * width or any(
+                        (v & 0x7F80) == 0x7F80 for (v,) in struct.iter_unpack("<H", buf)
+                    ):
+                        raise ValueError(f"Invalid BF16 row {token_id}")
+                    self._embedding_cache[token_id] = base64.b64encode(buf).decode("ascii")
+                    if len(self._embedding_cache) > min(2048, 16777216 // width):
+                        self._embedding_cache.popitem(last=False)
+                self._embedding_cache.move_to_end(token_id)
+                result[str(token_id)] = self._embedding_cache[token_id]
+        return result
 
     @property
     def active(self) -> bool:
@@ -273,7 +329,17 @@ class PrismTap:
             }
             if self._states is not None and (reset or states_hash != self._states_hash):
                 payload["states"] = self._states
-            return payload, self._route_seq, self._event_seq, self._states_hash
+            source = self._embedding_source
+            if source is not None:
+                ids = {r["id"] for r in out_routes if "id" in r}
+                if out_routes and out_routes[0]["seq"] == 1 and "promptLastId" in self.identity:
+                    ids.add(self.identity["promptLastId"])
+                if not reset and since and ids:
+                    # A reconnect without a cursor needs a full window, including cached IDs.
+                    ids.difference_update(r["id"] for r in self._routes if r["seq"] <= since and "id" in r)
+        if source is not None and ids:
+            payload["embeddings"] = {**source, "rows": self._embedding_rows(ids)}
+        return payload, payload["route_seq"], payload["event_seq"], payload["states_hash"]
 
     def serve_forever(self, host: str = "127.0.0.1", port: int = 8001) -> ThreadingHTTPServer:
         """Create and return the ThreadingHTTPServer exposing /v1/prism/{stream,poll}."""

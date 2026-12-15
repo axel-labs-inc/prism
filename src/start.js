@@ -55,9 +55,15 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
       drawScope()
       if(field.measured)openSeries()
     }
-    const lookup=['token','row','streams'].indexOf(query.get('lookup'))
+    const lookup=['token','row','streams','compare'].indexOf(query.get('lookup'))
     const reuse=['cold','state','warm'].indexOf(query.get('reuse'))
-    if(lookup>=0&&rich3d()){changeView(0);inspectPoint('lookup',lookup)}
+    if(lookup>=0&&rich3d()){
+      const ref=compare?.b
+      if(compare)endCompare()
+      changeView(0);inspectPoint('lookup',lookup)
+      if(ref)scopeState.ref=ref
+      if(query.has('coord')&&/^\d+$/.test(query.get('coord')))scopeState.coord=cap(+query.get('coord'),0,arch().H-1)
+    }
     else if(reuse>=0&&qwen()){tiers=false;changeView(3);inspectPoint('receipt',reuse)}
     if(query.get('tour')==='1')startTour()
   }

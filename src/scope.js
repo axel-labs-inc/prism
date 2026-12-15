@@ -11,7 +11,12 @@ function dismissScope(){
   $('#scope').hidden=true;stage.classList.remove('studying');dirty()
 }
 function scopeBack(){
-  if(scopeStack.length){scopeState=scopeStack.pop();alignScope();dirty()}
+  if(scopeStack.length){
+    const child=scopeState
+    scopeState=scopeStack.pop()
+    if(child.type==='compare'&&scopeState.type==='lookup')endCompare()
+    alignScope();dirty()
+  }
   else dismissScope()
 }
 function alignScope(){
@@ -223,6 +228,8 @@ function drawScope(){
   const origin=f.origin
   txt('#proven',origin)
   $('#proven').dataset.kind=provKind(origin)
+  const table=ss.type==='lookup'&&source.embeddings
+  $('#proven').title=table?[table.checkpoint,table.revision,table.tensor].join(' · '):''
   $('#scope').dataset.view=f.custom?ss.type:''
   html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
   ss.title=f.sections?.[ss.i]?.title??f.name
@@ -405,12 +412,8 @@ function renderSample(){
     lines=['Path  '+chain.join(' → '),'Verdict  '+(t.verdicts?.[i]??'Unreported')]
     if(t.parents?.[i]>=0)add('parent','Parent')
   }else if(kind==='lookup'){
-    const d=f.sections[i]
-    txt('#quantity',d.title);txt('#context',f.current+'  /  '+arch().short)
-    value=d.value;lines=d.facts;f.desc=d.desc
-    add('map-route','Route map')
-    if(!flight)add('follow','Trace token')
-    if(i===2&&rich3d())add('first','Open L01')
+    const info=lookupReadout(f,ss,add)
+    value=info.value;lines=info.lines
   }else if(kind==='receipt'){
     const d=reuseSteps[i]
     txt('#quantity',d.name);txt('#context','RTX PRO 6000   /   '+d.unit)
@@ -437,7 +440,7 @@ function renderSample(){
     all('#axes [data-turn]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.turn===i)))
   }
   txt('#value',value)
-  $('#value').style.color=kind==='receipt'?reuseSteps[i].color:f.custom?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
+  $('#value').style.color=kind==='receipt'?reuseSteps[i].color:kind==='lookup'&&i===3?'var(--green)':f.custom?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
   if(!f.tile)$('#why').textContent=f.desc
   // A line wraps only at its · separators, so a phrase like “top 8 hold 12.13%” never splits.
   html('#calc',lines.map(l=>'<span>'+(l.includes('  ·  ')?l.split('  ·  ').map(s=>'<b>'+esc(s)+'</b>').join('  ·  '):esc(l))+'</span>').join(''))
@@ -563,6 +566,7 @@ function scopeControls(){
   const map=$('#map')
   function select(e,commit){
     if(!field||!scopeState||renderedScope!==scopeState)return
+    if(scopeState.type==='lookup'){lookupPick(e,commit);return}
     if(field.hits){
       const r=map.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
       let k=hitAt(field.hits,x,y)
@@ -598,6 +602,7 @@ function scopeControls(){
   }
   map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true);if(flight&&scopeState?.type==='journey')pause()}
   map.onpointermove=e=>{
+    if(scopeState?.type==='lookup'&&scopeState===renderedScope){lookupPick(e,false);return}
     if(field?.sections&&scopeState===renderedScope){
       const b=map.getBoundingClientRect(),k=hitAt(field.hits,e.clientX-b.left,e.clientY-b.top)
       map.style.cursor=k===undefined?'default':'pointer'
@@ -611,6 +616,7 @@ function scopeControls(){
     draggingMap=false;if(scopeState)scopeState.locked=true
   }
   map.onpointerleave=()=>{
+    if(scopeState?.type==='lookup'&&scopeState===renderedScope&&scopeState.hover!=null){scopeState.hover=null;renderSample()}
     if(scopeState?.type==='series'&&scopeState===renderedScope&&!draggingMap&&!scopeState.locked){
       const k=field.run.indexOf(selected())
       if(k>=0){scopeState.i=k;renderSample()}
@@ -625,6 +631,10 @@ function scopeControls(){
   map.ondblclick=()=>{if(!field.custom&&!field.tile)magnify(2)}
   map.onwheel=e=>{
     e.preventDefault()
+    if(scopeState?.type==='lookup'&&scopeState===renderedScope&&scopeState.i===0){
+      if(Math.abs(e.deltaY)>0&&performance.now()>=(map.lock??0)){map.lock=performance.now()+115;lookupScroll(Math.sign(e.deltaY))}
+      return
+    }
     if(scopeState?.type==='bio'){
       const ss=scopeState,now=performance.now()
       if(now-(ss.wheelTime??0)>180)ss.scroll=0
@@ -642,7 +652,15 @@ function scopeControls(){
     if(e.deltaY>0&&scopeState.mag===1){scopeBack();return}
     if(!field.custom&&!field.tile)magnify(e.deltaY<0?2:.5)
   }
+  $('#coord').oninput=e=>{
+    if(scopeState?.type!=='lookup'||!e.target.value)return
+    scopeState.hover=null;scopeState.coord=cap(Math.trunc(+e.target.value),0,arch().H-1)
+    renderSample()
+  }
+  $('#coord').onchange=e=>{if(scopeState?.type==='lookup')e.target.value=scopeState.coord??0}
+  $('#coord').onblur=e=>{if(scopeState?.type==='lookup')e.target.value=scopeState.coord??0}
   map.onkeydown=e=>{
+    if(scopeState?.type==='lookup'&&scopeState===renderedScope&&lookupKeys(e)){e.preventDefault();e.stopPropagation();return}
     if(e.key==='Enter'&&field.activate){
       e.preventDefault();e.stopPropagation();field.activate(scopeState.i);return
     }
@@ -665,6 +683,7 @@ function scopeControls(){
     const action=e.target.closest('[data-action]')?.dataset.action
     if(!action||e.target.closest('button')?.disabled)return
     const {type,i}=scopeState
+    if(type==='lookup'&&lookupAction(action))return
     if(field.sample&&['capture','channel','routes','bio'].includes(action)){
       const k=rows.indexOf(field.sample)
       if(k<0)return

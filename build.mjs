@@ -26,6 +26,8 @@ const code = [
   'values.js',
   'scope.js',
   'insight.js',
+  'embedding-rows.js',
+  'lookup.js',
   'tour.js',
   'start.js',
 ]

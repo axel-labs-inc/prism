@@ -251,7 +251,7 @@
 #scope[data-view=routes] #calc{min-height:4lh}
 #scope[data-view=match] #calc{min-height:3lh}
 #scope:is([data-view=receipt],[data-view=lookup]) #axes button{font-weight:500}
-#scope[data-view=lookup] #value{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--green)}
+#scope[data-view=lookup] #value{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #scope[data-view=lookup] #calc span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:941px){
   #scope:is([data-view=receipt],[data-view=lookup]) #why{min-height:5lh}
@@ -350,4 +350,45 @@
     #bank{margin-top:4px}
     #inspect section.obs{min-height:56px}
   }
+}
+#coordBox{display:none}
+#scope[data-view=lookup] #coordBox:not([hidden]){display:flex;align-items:center;gap:9px;flex-wrap:wrap;font:12px var(--mono)}
+#coordBox input{width:65px;color:var(--text);padding:7px;font:13px var(--mono);background:#252422;border:none;border-radius:8px}
+#coordWeight{user-select:text}
+#scope[data-view=lookup] #axes button{font-size:12px;padding-inline:4px;white-space:nowrap}
+#scope[data-view=lookup] #further button{font-size:12px;padding:8px}
+#scope[data-view=lookup] #quantity{font-size:clamp(24px,2.14vw,40px)}
+#scope[data-view=lookup] #coordBox:not([hidden])+#calc{min-height:0}
+
+/* Keep the transport and stage selectors at the same height as values change. */
+#scope[data-view=lookup] #coordBox:not([hidden]){min-height:64.8px;align-content:center}
+#scope[data-view=lookup] #further{align-content:flex-start;min-height:38px}
+#scope[data-view=lookup] #why{min-height:4lh}
+#scope[data-view=lookup] #quantity{white-space:nowrap}
+#scope[data-view=lookup] #calc{min-height:3lh}
+@media (min-width:941px) and (max-width:1260px){
+  #scope[data-view=lookup] #further button{padding-inline:5px;font-size:11.5px}
+  #scope[data-view=lookup] #further .g{display:none}
+  #scope[data-view=lookup] #why{min-height:5lh}
+}
+@media(max-width:940px){
+  #stage.studying:has(#scope[data-view=lookup]){height:754px}
+  #scope[data-view=lookup] #maparea{height:324px;flex:none}
+  #scope[data-view=lookup] #readout{display:flex;flex-direction:column}
+  #scope[data-view=lookup] #axes{order:-2;margin:6px 0 10px}
+  #scope[data-view=lookup] #context{order:-1}
+  #scope[data-view=lookup] #coordBox:not([hidden]){order:0;min-height:36px}
+  #scope[data-view=lookup] #why{margin:8px 0;min-height:3lh;order:1}
+  #scope[data-view=lookup] #calc{min-height:2.1lh;order:2}
+  #scope[data-view=lookup] #further{order:3;margin-top:8px}
+  #scope[data-view=lookup] #further .g{display:none}
+  #scope[data-view=lookup] #further button{padding:7px;font-size:11.5px}
+}
+
+
+@media(min-width:941px) and (max-height:820px){#scope[data-view=lookup] #coordBox:not([hidden]){min-height:57.6px}}
+@media(max-width:430px){
+  #scope[data-view=lookup] #axes button{font-size:11px}
+  #scope[data-view=lookup] #readout{padding-inline:1px}
+  #scope[data-view=lookup] #coordBox{font-size:11px}
 }

@@ -11,7 +11,7 @@ function traceToken(){
   if(flight){leaveFlight();pause();return}
   const r=selected()
   bioPlay=null
-  flight={r,read:readText(r),snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
+  flight={r,inputId:lookupToken(r).id,read:readText(r),snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
   if(view>1&&rich3d())changeView(0)
   document.body.classList.add('travel')
   $('#flight').hidden=false

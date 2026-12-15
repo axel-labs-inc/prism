@@ -50,7 +50,9 @@ These examples open in the [hosted explorer](https://axel-labs.com/prism). To ru
 
 ## More ways to explore
 
-- **[See how a token selects an embedding row](https://axel-labs.com/prism?trace=microscope&step=20&lookup=row).** At step 20, the model reads “ each” (ID 1754) and writes “ color.” Select another token in the diagram to see which row it uses. The table shows coordinate indices because the recording omits the embedding weights. Choose **Streams** to follow the lookup into the model.
+- **[Follow “due” into the model](https://axel-labs.com/prism?trace=microscope&step=15&lookup=token).** Step 15 reads “ due” (ID 4016) and writes “ to”. The table stays fixed as tokens change. Click the highlighted row to [inspect coordinate 1812](https://axel-labs.com/prism?trace=microscope&step=15&lookup=row&coord=1812). Pick another cell or use the arrow keys, then press Play to track the same coordinate. **Streams → Trace layers** follows this step through all 40 layers.
+- **[Same token, different contexts](https://axel-labs.com/prism?trace=microscope&step=16&compare=22&lookup=compare&layer=18).** Steps 16 and 22 both read “ to”. Their starting vectors match exactly, yet they share just four of eight routed experts at layer 18. Drag across the chart to compare layers. Choose another token to change A while B stays pinned, or open **Routes** to inspect the experts.
+- **[Inspect a DeepSeek embedding](https://axel-labs.com/prism?trace=deepseek&step=10&lookup=row&coord=5119).** The grid unfolds all 5,120 weights. The five presets pair recorded steps with [BF16 rows from pinned checkpoints](docs/protocol.md#6-optional-embedding-rows). Custom traces can provide their own rows. Missing values stay unavailable.
 - **[Explore GPU state reuse](https://axel-labs.com/prism?trace=pelican&reuse=state).** Switch between cold prefill, retained memory and warm append. M23 measured two different turns in a separate run. Clicking a layer in the diagram opens that layer in your selected trace.
 
 - Press `G` for a guided tour or `C` to compare two steps across all layers.

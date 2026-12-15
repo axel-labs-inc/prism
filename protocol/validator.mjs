@@ -119,6 +119,34 @@ export function isDeepSeek(d){
   return /^DeepSeek-V4\.1-Flash/.test(d?.model??'') && d.experts===384 && d.topK===6 && list(d.layers,40,k=>deepseekKinds.includes(k))
 }
 export const isRich3D = d => isQwen(d) || isDeepSeek(d)
+// Sparse lookup rows are little-endian BF16, one entry per vocabulary ID.
+// A sign extension or numeric cast here would destroy the stored bit pattern.
+export function decodeEmbedding(encoded,width){
+  requireThat(natural(width)&&width>0&&width<=32768&&typeof encoded==='string'&&
+    encoded.length===4*Math.ceil(width*2/3)&&B64.test(encoded),'embedding size')
+  const s=atob(encoded)
+  requireThat(s.length===width*2,'embedding width')
+  const bits=new Uint32Array(width)
+  for(let i=0;i<width;i++){
+    const u=s.charCodeAt(2*i)|(s.charCodeAt(2*i+1)<<8)
+    requireThat((u&0x7f80)!==0x7f80,'non-finite embedding')
+    bits[i]=u<<16
+  }
+  return new Float32Array(bits.buffer)
+}
+function embeddingOK(d){
+  const t=d.embeddings
+  if(d.promptLastId!==undefined)requireThat(d.promptTokens?.length&&natural(d.promptLastId)&&(!t||d.promptLastId<t.rowCount),'last prompt ID')
+  if(t===undefined)return
+  requireThat(t?.encoding==='bf16le'&&str(t.checkpoint)&&str(t.revision)&&str(t.tensor)&&natural(t.rowCount)&&t.rowCount>0&&
+    t.rows&&typeof t.rows==='object'&&!Array.isArray(t.rows),'embedding table')
+  const keys=Object.keys(t.rows),width=d.hiddenSize??(isDeepSeek(d)?5120:2048)
+  requireThat(keys.length<=4096&&keys.length*width<=16777216,'embedding capacity')
+  for(const k of keys){
+    requireThat(natural(+k)&&String(+k)===k&&+k<t.rowCount,'embedding ID')
+    decodeEmbedding(t.rows[k],width)
+  }
+}
 function topology(d){
   requireThat(str(d.model)&&Array.isArray(d.layers)&&d.layers.length>0&&d.layers.length<=256&&d.layers.every(str)
     &&natural(d.experts)&&d.experts<=65536&&natural(d.topK)&&d.topK>0&&d.topK<=Math.min(64,d.experts),'topology')
@@ -236,6 +264,7 @@ export function validateDelta(d){
   requireThat(d&&[d.boot_id,d.mode,d.model,d.rev,d.hardware].every(str)&&['LIVE ENGINE','SIMULATED LIVE'].includes(d.truth),'source identity')
   const shape={...qwenShape,...d}
   topology(shape)
+  embeddingOK(shape)
   requireThat(isQwen(shape)||d.layers&&d.experts&&d.topK,'declare model topology')
   statsOK(d.stats)
   if(d.promptTokens!==undefined)requireThat(Array.isArray(d.promptTokens)&&d.promptTokens.length<=4096&&d.promptTokens.every(word),'prompt tokens')
@@ -260,6 +289,7 @@ export function validateDelta(d){
 }
 function validateRecording(d){
   topology(d)
+  embeddingOK(d)
   requireThat(d.truth==='RECORDED TRACE'&&['SIMULATED LIVE','LIVE ENGINE'].includes(d.originTruth)&&str(d.boot_id)&&str(d.mode),'recording origin')
   requireThat(d.steps.length<=2048,'recording capacity')
   ordered(d.steps,d.steps.at(-1).seq)
