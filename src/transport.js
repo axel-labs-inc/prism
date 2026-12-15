@@ -48,7 +48,7 @@ document.body.classList.toggle('film',film)
 let view=0,layer=17,hoverLayer=-1,hoverExpert=-1,chosen=-1,pose=0,tiers=false,nodes=8,trail=5
 const switches={fibers:true,tree:true,labels:true}
 let source=simSource(),rows=[],events=[],states=new Map(),at=0,playing=!reduced,speed='step8',sourceKind='demo',transport='',fileData=null,stepAcc=0,activePreset='',presetLabel=''
-let pointerOnTape=false,changed=true,redraw=true,topologyKey='',lastTick=0,runClock=0,toastTimer,connection=null
+let inspectPress=null,pointerOnTape=false,changed=true,redraw=true,topologyKey='',lastTick=0,runClock=0,toastTimer,connection=null
 const selected=()=>flight?.r??rows[at],indexLayer=()=>flight||view===1||hoverLayer<0||scopeState?layer:hoverLayer,focusId=()=>hoverExpert>=0?hoverExpert:chosen
 const qwen=()=>isQwen(source),rich3d=()=>isRich3D(source),ds=()=>isDeepSeek(source),timeOrigin=()=>selected()?.tUs??0
 // One architecture profile per loaded model. The scene, lenses and copy read shapes from here, never from literals.
@@ -80,7 +80,7 @@ function pause(on=true){
   if(!on)bioPlay=null
   const wasPlaying=playing
   playing=!on
-  if(playing!==wasPlaying&&(tour||scopeState?.type==='surface'))dirty()
+  if(playing!==wasPlaying&&(tour||scopeState))dirty()
   lastTick=0
   bufferLabel()
   html('#play',icon(playing?'pause':'play'))
@@ -181,7 +181,7 @@ function ingest(raw,c,via){
   if(!fresh)requireThat(d.route_seq===c.since||add.length,'missing rows')
   const snapshot=d.states??(!fresh&&states.get(d.states_hash))
   if(!fresh&&d.states&&states.has(d.states_hash))requireThat(states.get(d.states_hash).tiers===d.states.tiers,'hash collision')
-  const jump=fresh||!flight&&playing&&speed==='live'
+  const jump=fresh||!inspectPress&&!flight&&playing&&speed==='live'
   if(fresh){
     leaveFlight();resetLog();resetInsights();document.body.classList.toggle('observed',!add.some(x=>x.probs));if(c.boot)toast('Server restarted · new buffer')
     sourceKind='net';fileData=null;topologyKey=''
@@ -266,6 +266,7 @@ function connect(base){
 }
 const STEP_RATES={step4:4,step8:8}
 function tick(ms){
+  if(inspectPress){lastTick=ms;return}
   if(flight){routeTime(lastTick?cap((ms-lastTick)/1000,0,.25):0);lastTick=ms;return}
   if(lastTick&&playing&&speed!=='live'){
     const dt=Math.max(0,ms-lastTick)
@@ -357,7 +358,18 @@ function inspector(){
   txt('#resid',activePreset&&sourceKind==='file'?'L40 residual':'Residual activation')
   txt('#samples',r.vector?'64 bins':'Unavailable')
   const peak=r.vector?Math.max(.001,...r.vector.map(Math.abs)):1
-  html('.wave',r.vector?.map((x,i)=>'<i role="button" tabindex="0" data-bin="'+i+'" title="Bin '+i+' · '+x+'" style="height:'+cap(Math.abs(x)*100/peak,6,100)+'%;background:'+(x<-.62?'#f2a6c8':x>.55?'#9fd27a':'#e4dfd6')+'"></i>').join('')||'—')
+  // A bin and a rank keep their DOM identity as the values underneath them change.
+  const wave=$('.wave'),bins=r.vector?.length??0
+  if(!bins){if(wave.textContent!=='—')wave.textContent='—'}
+  else{
+    if(wave.childElementCount!==bins)wave.innerHTML=many(bins,i=>'<button type="button" data-bin="'+i+'"></button>').join('')
+    r.vector.forEach((x,i)=>{
+      const b=wave.children[i]
+      b.title='Bin '+i+' · '+x
+      b.style.setProperty('--amplitude',cap(Math.abs(x)*100/peak,6,100)+'%')
+      b.style.color=x<-.62?'#f2a6c8':x>.55?'#9fd27a':'#e4dfd6'
+    })
+  }
   html('#predHead',writes()&&r.probs?'After '+rich(showText(readText(r)??'')):'Next token')
   html('#predictions',r.probs?.slice(0,5).map(p=>'<div class="prob"><span>'+rich(showText(p.text))+'</span>'+bar(p.p)+'</div>').join('')||'<small>Unavailable</small>')
   const occ=stateOf(r)?.tiers
@@ -366,7 +378,19 @@ function inspector(){
     b.style.setProperty('--cell',({G:'#495643',R:'#593d4c',N:'#373430'})[k]??'#45433f')
     b.classList.toggle('hot',ids.includes(i))
   })
-  html('#weights',ids.map((id,j)=>'<button class="weight" data-id="'+id+'"><span>E'+pad(id,3)+'</span>'+bar(w?.[j],weightLabel(w?.[j]))+'</button>').join('')||'<small>Route unavailable</small>')
+  const weights=$('#weights')
+  if(!ids.length){if(!weights.querySelector('small'))weights.innerHTML='<small>Route unavailable</small>'}
+  else{
+    if(weights.childElementCount!==ids.length||!weights.firstElementChild.matches('button'))weights.innerHTML=many(ids.length,()=>'<button class="weight"><span></span><div class="bar"><i></i></div><output></output></button>').join('')
+    ids.forEach((id,j)=>{
+      const b=weights.children[j]
+      b.dataset.id=id
+      b.firstElementChild.textContent='E'+pad(id,3)
+      b.children[1].firstElementChild.style.width=cap(w?.[j]??0)*100+'%'
+      b.lastElementChild.textContent=weightLabel(w?.[j])
+      if(b.matches(':hover'))hoverExpert=id
+    })
+  }
   highlight()
   const accepted=t.verdicts?.filter(x=>x==='accepted').length,pruned=t.verdicts?.filter(x=>x==='pruned').length
   html('#treeStats',accepted===undefined?'Unavailable':'<span class="green">'+accepted+' accepted</span> · <span class="rose">'+pruned+' pruned</span>')

@@ -20,7 +20,7 @@ function zoomHeading(){
   const q=isSparse(),id=rank===SH()?'shared':route()[rank],n=stageSize.w<600
   stage.dataset.level=view===1?(micro?'3':'2'):'1'
   stage.dataset.micro=micro||''
-  const path=view===1?'<button data-view="0">'+arch().short+'</button>'+glyph('right')+(micro?'<button data-view="1">'+esc(layerName(layer,n))+'</button>'+glyph('right')+'<span>'+esc(microName())+'</span>':'<span>Layer '+pad(layer+1)+' / 40</span>'):''
+  const path=view===1?'<button data-view="0">'+arch().short+'</button>'+glyph('right')+(micro?'<button data-view="1">'+esc(layerName(layer,n))+'</button>'+glyph('right')+'<span>'+esc(microName())+'</span>':'<span>Layer '+pad(layer+1)+' / 40</span>'):view>1&&rich3d()?'<button class="backbone" data-view="0" aria-label="Back to Backbone">'+glyph('left')+'Backbone</button>':''
   if(crumbKey!==path){
       if(path&&micro==='expert'&&$('#crumb [data-view="1"]')&&$('#crumb span')){txt('#crumb span',microName());txt('#crumb [data-view="1"]',layerName(layer,n))}
       else html('#crumb',path)

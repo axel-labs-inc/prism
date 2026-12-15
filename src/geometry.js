@@ -246,7 +246,8 @@ function backbone(){
     if(!(j%6)){pulse(a.concat(b.slice(1)),G,4,j/54);pulse(d,A,4,j/54)}
   }
   lens(left,G,11);lens(right,A,10)
-  pick(left,[1,1,1],{title:'Input token',desc:'The tokenizer assigns a vocabulary ID to this piece of text.',metric:showText(readText()??'')})
+  const lookup=lookupToken()
+  pick(left,[1,1,1],{title:'Input token',desc:'The vocabulary ID selects one learned row in the embedding table.',metric:showText(lookup.text)+(lookup.id==null?'':' · ID '+lookup.id)})
   pick(right,[1,1,1],{title:'Output token',desc:'The next recorded step can differ from the highest-scoring prediction.',metric:showText(rows[at+1]?.text)})
   if(flight&&switches.fibers){
     // Merge into the residual at every boundary. No direct expert-to-expert transfer.

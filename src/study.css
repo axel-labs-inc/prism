@@ -16,8 +16,12 @@
 #log button{width:100%;font:inherit;text-align:left;line-height:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;border-radius:5px}
 #log button:hover{color:var(--green)}
 #clock{font:400 10.5px var(--mono);text-transform:uppercase;letter-spacing:.08em}
-.wave i{cursor:crosshair}
-.wave i:hover{outline:2px solid var(--text)}
+.wave button{display:grid;align-items:center;flex:1;height:100%;min-width:0;padding:0;cursor:crosshair}
+.wave button:before{content:"";height:var(--amplitude);border-radius:1px;background:currentColor}
+.wave button:is(:hover,:focus-visible):before{outline:2px solid var(--text)}
+#crumb .backbone{display:flex;align-items:center;gap:5px}
+#crumb .backbone .g{width:13px;height:13px;color:inherit}
+#crumb .backbone:hover{background:#f3f0ea15}
 #flight{display:flex;align-items:center;gap:15px;height:38px;padding-inline:6px}
 #tracks{height:34px;flex:1;display:flex;position:relative;align-items:center}
 #tracks:after{content:"";position:absolute;width:2px;height:100%;background:var(--text);left:var(--progress);pointer-events:none;border-radius:1px}
@@ -236,6 +240,25 @@
 @media(min-width:941px) and (max-height:820px){#scope[data-view=compare] #profile{display:none}#scope:is([data-view=compare],[data-view=bio]) #why{font-size:13.5px}#readout{padding-block:6px}#quantity{margin:8px 0}#why{font-size:14px;line-height:1.45;margin:10px 0}#profile{height:42px}#calc{line-height:1.6}#axes{margin:12px 0}#predictions .prob:nth-child(n+4),#lensRows .prob:nth-child(n+3){display:none}#inspect{padding-top:15px;padding-bottom:12px}}
 
 /* Keep the two paths readable at phone and split-window widths. */
+#scope:is([data-view=receipt],[data-view=lookup]) #axes{display:flex;gap:3px;flex-wrap:wrap}
+#scope:is([data-view=receipt],[data-view=lookup]) #axes button{margin:0;flex:1;padding:9px 6px;font-size:12px}
+#scope:is([data-view=receipt],[data-view=lookup]) #axes [aria-pressed=true]{background:var(--text);color:var(--ink)}
+#scope:is([data-view=receipt],[data-view=lookup]) #calc span{padding:0;text-indent:0}
+#scope:is([data-view=receipt],[data-view=lookup]) #map{cursor:default}
+#scope:is([data-view=receipt],[data-view=lookup]) #map:focus-visible{outline:1px solid #f3f0ea55;border-radius:12px}
+
+#further button:disabled{opacity:.54;color:var(--body);cursor:default;background:rgba(243,240,234,.075)}
+#scope[data-view=routes] #calc{min-height:4lh}
+#scope[data-view=match] #calc{min-height:3lh}
+#scope:is([data-view=receipt],[data-view=lookup]) #axes button{font-weight:500}
+#scope[data-view=lookup] #value{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--green)}
+#scope[data-view=lookup] #calc span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(min-width:941px){
+  #scope:is([data-view=receipt],[data-view=lookup]) #why{min-height:5lh}
+  #scope:is([data-view=receipt],[data-view=lookup]) #calc{min-height:3lh}
+  #scope:is([data-view=receipt],[data-view=lookup]) #further{min-height:32px}
+}
+
 #scope[data-view=match] #axes,#scope[data-view=series] #axes {display:none}
 #scope[data-view=match] #calc span {padding:0;text-indent:0}
 #scope:is([data-view=compare],[data-view=bio],[data-view=match]) #calc b{white-space:pre-wrap;overflow-wrap:anywhere}

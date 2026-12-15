@@ -109,6 +109,7 @@ function cueFor(h){
   if(h.engram!==undefined||t==='Engram lookup')return 'Click to open the Engram microscope'
   if(micro&&h.id!==undefined)return 'Click to inspect E'+pad(h.id,3)
   if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'Click to open the weight matrix'}
+  if(t==='Input token'||t?.startsWith('Embedding'))return 'Inspect the embedding lookup'
   if(t==='Input vector')return 'Click to read the '+arch().Hn+' inputs'
   if(t==='SiLU(gate) ⊙ up')return 'Click to read '+arch().Mn+' channels'
   if(t==='Stream mixer'||t==='HC write'||/^HC stream/.test(t))return ds()?'Click to read the Sinkhorn mixer':'Click to read the mixer'
@@ -116,6 +117,9 @@ function cueFor(h){
   if(/Recurrent state|Decay|Write gate|Readout/.test(t))return 'Click to open the state microscope'
   if(/Indexer|Selected KV|Context groups/.test(t))return 'Click to read the selected groups'
   if(/Router/.test(t))return 'Click to read the router'
+  if(view===3&&ds()&&h.tier!==undefined)return ['Open Engram lookups','Inspect routed experts','Open the shared KV source'][h.tier]
+  if(view===3&&tiers&&h.tier!==undefined)return 'Inspect '+h.title+' residency'
+  if(view===3&&!tiers&&!ds()&&h.tier!==undefined)return ['Inspect cold prefill','Inspect retained memory','Inspect warm append'][h.tier]
   return view===3?'Click to inspect':'Click to read its shape'
 }
 function tipContent(h){
@@ -125,6 +129,15 @@ function tipContent(h){
 
 function rayHit(e){
   if(transition)return
+  // The floating label is redrawn on every token. Hit-test it from the stable
+  // stage so the text itself, as well as the lens beneath it, opens the lookup.
+  if(view===0&&switches.labels){
+    const box=$('.tag.input')?.getBoundingClientRect()
+    if(box&&e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom+16){
+      const port=picks.find(m=>m.userData.title==='Input token')
+      if(port)return {...port.userData,p:port.position.toArray()}
+    }
+  }
   const b=gl.getBoundingClientRect()
   ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam)
   const pt=nearestPoint(e.clientX-b.left,e.clientY-b.top)
@@ -160,6 +173,18 @@ function inputs(){
   const releaseTape=()=>{if(pointerOnTape){pointerOnTape=false;dirty()}}
   window.addEventListener('pointerup',releaseTape)
   window.addEventListener('pointercancel',releaseTape)
+  // Resolve a press against the displayed step, even across a slow click. Ingestion stays open.
+  document.addEventListener('pointerdown',e=>{
+    if(e.button===0&&e.isPrimary&&e.target.closest('#weights button,#further button,#log [data-log]'))inspectPress={pointer:e.pointerId}
+  },true)
+  const releaseInspect=e=>{
+    if(!inspectPress||e.type!=='blur'&&e.pointerId!==inspectPress.pointer)return
+    inspectPress=null;lastTick=0
+    if(sourceKind==='net'&&playing&&speed==='live'&&!flight)requestAnimationFrame(()=>{
+      if(sourceKind==='net'&&playing&&speed==='live'&&!flight&&!inspectPress){at=rows.length-1;dirty()}
+    })
+  }
+  for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,releaseInspect)
   const pointers=new Map()
   let distance=0
   gl.onpointerdown=e=>{
@@ -227,7 +252,7 @@ function inputs(){
   $('#layers').onpointerover=e=>{const b=e.target.closest('[data-layer]');if(b&&spineDrag===null){hoverLayer=+b.dataset.layer;dirty()}}
   $('#layers').onpointerleave=clearTip
   $('#layers').ondblclick=e=>{const b=e.target.closest('[data-layer]');if(b)setLayer(+b.dataset.layer,true)}
-  $('#bank').onpointerover=e=>{const b=e.target.closest('[data-id]');if(b){hoverExpert=+b.dataset.id;dirty()}}
+  $('#bank').onpointerover=e=>{const b=e.target.closest('[data-id]');if(b&&hoverExpert!==+b.dataset.id){hoverExpert=+b.dataset.id;dirty()}}
   $('#bank').onpointerleave=clearTip
   const click=(id,fn)=>$('#'+id).onclick=fn
   document.addEventListener('click',e=>{
@@ -367,7 +392,7 @@ function inputs(){
   window.onkeydown=e=>{
     if($('#rates').matches(':popover-open'))return
     if(scopeState&&document.activeElement===gl&&e.key==='Enter')return
-    if(e.target.dataset.bin!==undefined&&e.key==='Enter'){e.target.click();return}
+    if(e.target.matches('button[data-bin],button[data-turn]')&&['Enter',' '].includes(e.key))return
     if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()

@@ -50,8 +50,11 @@ These examples open in the [hosted explorer](https://axel-labs.com/prism). To ru
 
 ## More ways to explore
 
+- **[See how a token selects an embedding row](https://axel-labs.com/prism?trace=microscope&step=20&lookup=row).** At step 20, the model reads “ each” (ID 1754) and writes “ color.” Select another token in the diagram to see which row it uses. The table shows coordinate indices because the recording omits the embedding weights. Choose **Streams** to follow the lookup into the model.
+- **[Explore GPU state reuse](https://axel-labs.com/prism?trace=pelican&reuse=state).** Switch between cold prefill, retained memory and warm append. M23 measured two different turns in a separate run. Clicking a layer in the diagram opens that layer in your selected trace.
+
 - Press `G` for a guided tour or `C` to compare two steps across all layers.
-- Open **Layer X-Ray** in the Qwen4 microscope recording to inspect the router cutoff, signed SwiGLU activations and attention to earlier tokens. At captured weight tiles, inspect an individual input × weight contribution.
+- Open **Layer X-Ray** in the Qwen4 microscope recording to inspect the router cutoff, signed SwiGLU activations and attention to earlier tokens. At captured weight tiles, inspect an individual input × weight contribution. When playback crosses a gap between captures, **Held step** identifies the source of both operands. **Inspect sample** takes you to that step.
 - Press `L` to see the top three predictions at each layer. Open an expert’s **Biography** to see which steps used it and which other experts fired alongside it.
 
 ---

@@ -55,6 +55,10 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
       drawScope()
       if(field.measured)openSeries()
     }
+    const lookup=['token','row','streams'].indexOf(query.get('lookup'))
+    const reuse=['cold','state','warm'].indexOf(query.get('reuse'))
+    if(lookup>=0&&rich3d()){changeView(0);inspectPoint('lookup',lookup)}
+    else if(reuse>=0&&qwen()){tiers=false;changeView(3);inspectPoint('receipt',reuse)}
     if(query.get('tour')==='1')startTour()
   }
 })()

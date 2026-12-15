@@ -596,12 +596,12 @@ function drawLogits(g,w,h,f){
   const sel=X(rankOf.get(scopeState.i))
   g.strokeStyle=IVORY;g.beginPath();g.moveTo(sel,sy-4);g.lineTo(sel,sy+sh+4);g.stroke()
 }
-function tileField(type,t){
-  const owner=type==='router'?undefined:t.expert,s=slice(),x=s.inputVec,h=type==='down'?s.channels?.[owner]:null
+function tileField(type,t,s=slice()){
+  const owner=type==='router'?undefined:t.expert,x=s.inputVec,h=type==='down'?s.channels?.[owner]:null
   const term=k=>{const r=Math.floor(k/t.cols),c=k%t.cols,col=t.col0+c,input=type==='down'?h?.[col]:x?.[col];return finite(Math.abs(input))?input*t.data[k]:undefined}
   const {Hn,Mn}=arch()
   return {name:'W_'+type,desc:{gate:'This weight multiplies one input feature. The '+Hn+' products in its row add up to one gate value, which SiLU turns into a soft on/off switch.',up:'This weight multiplies one input feature. The '+Hn+' products in its row add up to one candidate feature that the gate then scales.',down:'This weight carries one SwiGLU channel into one coordinate of the residual update. Each output row sums '+Mn+' such terms.',router:'This weight lets one input feature vote for one expert. The '+Hn+' votes in a row add up to that expert’s router logit.'}[type],
-    width:t.cols,height:t.rows,get:k=>t.data[k],origin:provenance(true,'tensor'),labels:['Row','Col'],tile:t,type,term,owner,
+    width:t.cols,height:t.rows,get:k=>t.data[k],origin:provenance(true,'tensor'),labels:['Row','Col'],tile:t,type,term,owner,s,
     current:'L'+pad(layer+1)+' · '+source.layers[layer],
     title:'W_'+type+(owner===undefined?'':' · '+(owner==='shared'?'shared':'E'+pad(owner,3)))+'  /  rows '+t.row0+'–'+(t.row0+t.rows-1)+' · cols '+t.col0+'–'+(t.col0+t.cols-1),
     short:'W_'+type+(owner===undefined?'':' · '+(owner==='shared'?'shared':'E'+pad(owner,3)))+' · ['+t.row0+'–'+(t.row0+t.rows-1)+', '+t.col0+'–'+(t.col0+t.cols-1)+']',
@@ -613,7 +613,9 @@ function tileStart(f,abs){
   const t=f.tile,dims=dimsOf(source)[f.type]
   if(abs>=0){
     const r=Math.floor(abs/dims[1]),c=abs%dims[1]
-    if(f.type==='down'){if(c>=t.col0&&c<t.col0+t.cols)return Math.floor(t.rows/2)*t.cols+c-t.col0}
+    if(f.type==='down'){
+      if(c>=t.col0&&c<t.col0+t.cols)return (r>=t.row0&&r<t.row0+t.rows?r-t.row0:Math.floor(t.rows/2))*t.cols+c-t.col0
+    }
     else if(r>=t.row0&&r<t.row0+t.rows)return (r-t.row0)*t.cols+(c>=t.col0&&c<t.col0+t.cols?c-t.col0:best(f,r-t.row0))
   }
   return best(f)
@@ -863,4 +865,170 @@ function drawSeries(g,w,h,f){
   ink(g,'#'+run[0].seq,0,h-9,{color:SOFT,size:11})
   ink(g,samples.length+' / '+count+' SAMPLED',w/2,h-9,{align:'center',size:11})
   ink(g,'#'+run.at(-1).seq,w,h-9,{align:'right',color:SOFT,size:11})
+}
+
+// M23 is a separate benchmark. Timings belong to turns, cached length to the shared prefix.
+// Show the mechanism schematically and keep the measured quantities in their own units.
+const reuseSteps=[
+  {name:'Cold prefill',value:'128.614 s',unit:'Time to first token',color:PINK,
+   why:'The first turn starts with an empty cache. The GPU processes the prompt through all 40 layers, building memory as it goes. The clock stops at the first output token.',
+   facts:['Cold turn   128,614 ms','Warm turn       96.20 ms']},
+  {name:'KV + GDN state',value:'511,055',unit:'Cached tokens',color:IVORY,
+   why:'Sparse attention keeps keys and values for earlier tokens. Gated DeltaNet folds the sequence into a fixed-size state. The GPU keeps both so the next turn can resume.',
+   facts:['30 recurrent layers  ·  10 sparse layers','Peak VRAM   69,095 MiB across 256 samples']},
+  {name:'Warm append',value:'96.20 ms',unit:'Time to first token',color:GREEN,
+   why:'The tool result extends the same prompt. The GPU reads the saved state and prefills only the new input. The first token arrives in 96.20 ms on this later turn.',
+   facts:['Prefix reused   511,055 tokens','Cold / warm     1,337× across turns']}
+]
+function drawReuse(g,w,h,f){
+  if(w<10||h<10)return
+  const i=scopeState.i,small=w<420,H=Math.min(h,w*.86),hits=f.hits=[]
+  const y=p=>h*.5+(p-.5)*H,x=p=>p*w
+  function label(s,a,b,c=IVORY,max=.34,size=small?10:12){
+    ink(g,s,x(a),y(b),{color:c,size,align:'center',base:'middle',max:w*max})
+  }
+  function dot(a,b,c,r=2){
+    g.fillStyle=c;g.beginPath();g.arc(x(a),y(b),r,0,Math.PI*2);g.fill()
+  }
+  function link(a,b,c,d,color,strength=.5){
+    const mid=x((a+c)/2)
+    g.strokeStyle=color;g.globalAlpha=strength;g.beginPath();g.moveTo(x(a),y(b))
+    g.bezierCurveTo(mid,y(b),mid,y(d),x(c),y(d));g.stroke();g.globalAlpha=1
+  }
+  function sheet(a,b,wide,tall,c,n){
+    for(let j=n-1;j>=0;j--){
+      g.save();g.translate(x(a+.008*j),y(b-.022*j));g.transform(1,-.11,.28,1,0,0)
+      const W=wide*w,T=tall*H
+      g.beginPath();g.roundRect(-W/2,-T/2,W,T,3)
+      g.fillStyle=INK;g.fill();g.fillStyle=c+'1b';g.fill();g.strokeStyle=c+'aa';g.stroke()
+      g.fillStyle=c+'bd'
+      for(let k=1;k<16;k++)for(let r=1;r<8;r++)g.fillRect(W*(k/16-.5),T*(r/8-.5),1.25,1.25)
+      g.restore()
+    }
+  }
+  function target(a,b,c,d,k){hits.push([x(a),y(b),x(c),y(d),k])}
+  const canExplore=qwen()
+  label('QWEN4   /   SCHEMATIC',.5,.04,SOFT,.9,10.5)
+  if(i===0){
+    label('Prompt',.12,.24,PINK,.22);label('40 layers',.5,.19);label('Saved state',.875,.26,IVORY,.24)
+    for(let j=0;j<24;j++){
+      const t=j/23
+      link(.15,.35+t*.33,.31,.28+t*.47,PINK,.45)
+      link(.69,.28+t*.47,.86,.45+t*.16,IVORY,.35)
+    }
+    sheet(.10,.55,.13,.21,PINK,5)
+    for(let k=0;k<40;k++){
+      const c=k%4===3?PINK:GREEN,a=.31+k*.38/39
+      if(canExplore)target(a-.0049,.28,a+.0049,.75,{layer:k})
+      link(a,.28,a,.75,c,.47);dot(a,.28,c,1);dot(a,.75,c,1)
+      for(let t=0;t<8;t++)dot(a,.36+t*.043,IVORY+'99',.65)
+    }
+    sheet(.85,.56,.16,.16,IVORY,4)
+    target(.73,.19,1,.77,1)
+    label('L01',.31,.81,SOFT,.16);label('L40',.69,.81,SOFT,.16)
+    label('Empty cache → full prompt → first token',.5,.94,PINK,.98)
+  }else if(i===1){
+    label('Layers 01–40',.5,.15)
+    for(let k=0;k<40;k++){
+      const a=.035+k*.93/39,q=k%4===3,c=q?PINK:GREEN
+      if(canExplore)target(a-.0119,.19,a+.0119,.36,{layer:k})
+      link(a,.29,q?.74:.23,.59,c,.32)
+      g.fillStyle=c;g.fillRect(x(a)-w*.007,y(.22),w*.014,H*.07)
+    }
+    if(canExplore){target(.01,.51,.465,1,{layer:17});target(.53,.51,.99,1,{layer:19})}
+    sheet(.21,.73,.29,.18,GREEN,3);sheet(.71,.73,.29,.18,PINK,6)
+    label('30 × Gated DeltaNet',.23,.88,GREEN,.46);label('10 × Sparse attention',.74,.88,PINK,.48)
+    label('Recurrent state',.23,.95,SOFT,.45);label('Key / value cache',.74,.95,SOFT,.45)
+  }else{
+    label('Saved state',.19,.15,IVORY,.34);label('Tool result',.19,.61,GREEN,.34)
+    for(let k=0;k<14;k++){
+      const p=k/13
+      link(.26,.25+p*.15,.56,.41+p*.08,IVORY,.45)
+      link(.26,.71+p*.1,.56,.51+p*.08,GREEN,.68)
+      link(.6,.4+p*.20,.93,.50,GREEN,.62)
+    }
+    sheet(.17,.36,.23,.14,IVORY,4);target(0,.06,.38,.49,1)
+    for(let k=0;k<7;k++)dot(.09+k*.024,.76,GREEN,small?1.9:3)
+    sheet(.565,.52,.095,.265,GREEN,2)
+    label('Append',.58,.74,GREEN,.27)
+    g.shadowBlur=14;g.shadowColor=GREEN;dot(.93,.5,GREEN,5);g.shadowBlur=0;dot(.93,.5,IVORY,2.5)
+    label('First token',.87,.37,IVORY,.25)
+    label('Only the new suffix needs prefill',.5,.94,GREEN,.96)
+  }
+}
+
+// The token position and the vocabulary ID are different coordinates. On a read/write
+// trace the lookup belongs to the previous output. A prompt string alone gives no ID.
+function lookupToken(r=selected(),index=rows.indexOf(r)){
+  if(!writes())return {text:r?.text,id:r?.id}
+  const prev=rows[index-1]
+  return {text:readText(r),id:prev&&prev.seq+1===r.seq?prev.id:undefined}
+}
+function lookupField(){
+  const r=selected(),atStep=rows.indexOf(r),token=lookupToken(r,atStep),{H,Hn}=arch()
+  const row=token.id??'?',label=showText(token.text??(token.id==null?'—':'ID '+token.id)),channels=source.hcMult??4
+  const sections=[
+    {name:'Token',title:writes()?'Input token':'Selected token',value:label,
+     desc:writes()?'This step reads the highlighted piece of text and writes the next token. Its vocabulary ID selects a row of the embedding table.':'The tokenizer assigns this piece of text a vocabulary ID. The model uses that number to look up its vector each time the token occurs.',
+     facts:[token.id==null?'Vocabulary ID unavailable':'Vocabulary ID   '+token.id,writes()?'Wrote   '+tokenLabel(r):'Position   '+r.token]},
+    {name:'Table row',title:'Embedding lookup',value:'E['+row+', :]',
+     desc:'The table stores one learned vector per vocabulary ID. Reading across this row gives '+Hn+' coordinates. The trace omits the embedding weights, so the diagram shows their positions.',
+     facts:['Vector width   '+Hn,'Last coordinate   E['+row+', '+(H-1)+']']},
+    {name:'Streams',title:'Residual streams',value:channels+' × '+Hn,
+     desc:'The embedding feeds '+channels+' parallel streams for the same token. Layers read a mixture of these streams and write updates back into them.',
+     facts:[source.layers.length+' layers  ·  '+source.topK+' routed experts per layer','One token  ·  '+channels+' streams']}
+  ]
+  return {name:'Embedding lookup',sections,custom:true,draw:drawLookup,profile:null,labels:['Stage'],width:1,height:3,count:3,get:()=>undefined,
+    origin:(simulation()?'Simulated token':sourceKind==='net'?'Streamed token':'Recorded token')+' · Schematic lookup',
+    current:'Step '+r.seq,r,atStep,token,channels}
+}
+function drawLookup(g,w,h,f){
+  if(w<=0||h<=0)return
+  const hits=f.hits=[],i=scopeState.i,compact=w<440,n=compact?3:5,cw=w/n,mid=Math.floor(n/2),cx=w/2
+  const H=Math.min(h,Math.max(310,w*.92)),top=(h-H)/2,y=t=>top+t*H
+  const text=(s,x,t,color=IVORY,size=12,max=w)=>ink(g,s,x,y(t),{base:'middle',align:'center',size,color,max})
+  const line=(x1,t1,x2,t2,c,alpha=1)=>{
+    const m=y((t1+t2)/2)
+    g.strokeStyle=c;g.globalAlpha=alpha;g.beginPath();g.moveTo(x1,y(t1));g.bezierCurveTo(x1,m,x2,m,x2,y(t2));g.stroke();g.globalAlpha=1
+  }
+  const token=f.token,id=token.id??'?',active=k=>k===i?GREEN:IVORY
+  text(writes()?'INPUT TOKEN   /   STEP '+f.r.seq:'TOKEN   /   STEP '+f.r.seq,cx,.035,SOFT,11)
+  for(let j=-mid;j<=mid;j++){
+    const x=cx+j*cw,k=f.atStep+j,r=j?rows[k]:f.r
+    if(!r||j&&f.atStep<0)continue
+    const v=j?lookupToken(r,k):token
+    g.fillStyle=j?'#f3f0ea0a':GREEN+'25'
+    roundRect(g,x-cw*.48,y(.127)-17,cw*.96,34,8)
+    text(showText(v.text??(v.id!=null?'#'+v.id:'—')),x,.127,j?SOFT:GREEN,j?13:16,cw*.87)
+    hits.push([x-cw*.49,y(.127)-20,x+cw*.49,y(.127)+20,j?{step:r}:0])
+  }
+  line(cx,.127+17/H,cx,.20,GREEN)
+  text(token.id==null?'ID unavailable':'ID '+id,cx,.24,active(0),14)
+  hits.push([cx-74,y(.19),cx+74,y(.29),0])
+  const left=w*.23,right=w*.97,col=(right-left)/7
+  line(cx,.28,left-10,.335,GREEN,.8);line(left-10,.335,left-10,.505,GREEN,.8)
+  line(left-10,.505,left,.505,GREEN,.8)
+  text('Embedding table',left+(right-left)/2,.335,SOFT,11,w*.59)
+  for(let r=-3;r<=3;r++){
+    const t=.505+r*.037
+    if(!r)continue
+    for(let j=0;j<28;j++){
+      g.fillStyle=IVORY+(Math.abs(r)===3?'10':'21')
+      g.fillRect(left+(right-left)*j/28,y(t)-H*.012,(right-left)/28-1,H*.024)
+    }
+  }
+  text('E['+id+']',left*.43,.505,GREEN,12,left*.82)
+  g.fillStyle=GREEN+'22';roundRect(g,left,y(.505)-H*.021,right-left,H*.042,4)
+  g.strokeStyle=active(1);g.stroke()
+  for(let j=0;j<7;j++)text(j===3?'…':String(j<3?j:arch().H-7+j),left+col*(j+.5),.505,GREEN,compact?9:11,col*.95)
+  hits.push([0,y(.31),w,y(.65),1])
+  text(arch().Hn+' coordinates',left+(right-left)/2,.675,SOFT,11)
+  for(let s=0;s<f.channels;s++){
+    const x=w*(s+.5)/f.channels
+    for(let j=-4;j<=4;j++)line(cx+j*col*.49,.70,x+j*w*.016,.845,GREEN,j===0?.95:.33)
+    g.fillStyle=active(2)
+    for(let j=-5;j<=5;j++)g.fillRect(x+w*j*.015,y(.85),w*.011,H*.04)
+    text('S'+(s+1),x,.938,active(2),12)
+  }
+  hits.push([0,y(.70),w,y(1),2])
 }
