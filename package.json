@@ -8,7 +8,7 @@
     "node": ">=20.11.0"
   },
   "bin": {
-    "axel-prism": "./bin/axel-prism.mjs"
+    "axel-prism": "bin/axel-prism.mjs"
   },
   "exports": {
     ".": "./protocol/validator.mjs",
@@ -49,7 +49,7 @@
   "homepage": "https://axel-labs.com/prism",
   "repository": {
     "type": "git",
-    "url": "https://github.com/axel-labs-inc/prism.git"
+    "url": "git+https://github.com/axel-labs-inc/prism.git"
   },
   "bugs": {
     "url": "https://github.com/axel-labs-inc/prism/issues"

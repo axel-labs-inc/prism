@@ -14,21 +14,28 @@ Inspect real token flow, 128×128 Gated DeltaNet recurrent memory waves, 188.8 G
 
 ## 5-Second Quickstart
 
-Zero build step, zero npm dependencies. Requires Node 22+ (or any static file server):
+Zero dependencies. Requires Node 20+:
 
 ```sh
-git clone https://github.com/axel-labs-inc/prism.git
-cd prism
-node server.mjs
-# Open http://127.0.0.1:8000
+npx axel-prism --open
+# Opens http://127.0.0.1:8000 (use --model deepseek to open directly to DeepSeek-V4.1-Flash-1214)
 ```
 
 Want to stream live simulated SSE telemetry immediately?
 
 ```sh
-node server.mjs --mock
-# Open http://127.0.0.1:8000/?live=http://127.0.0.1:8000
+npx axel-prism --mock --open
 ```
+
+Prefer hacking on the source or running 100% offline with all five Blackwell traces already on disk?
+
+```sh
+git clone https://github.com/axel-labs-inc/prism.git
+cd prism
+node server.mjs
+```
+
+Or download the single-file zero-network HTML bundle directly from [GitHub Releases (`v1.2.0`)](https://github.com/axel-labs-inc/prism/releases/tag/v1.2.0).
 
 ---
 
