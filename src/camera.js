@@ -67,7 +67,7 @@ function options(){
   const tree=activeTree()
   const n=tree.parents?.length||0
   const set=[
-    ['Iso','Axial','Exploded'].map((s,i)=>btn(s,'pose',i,pose)).join(''),
+    ['Iso','Axial','Exploded',...(fourUp?[stageSize.w<600?'Streams':'4 Streams']:[])].map((s,i)=>btn(s,'pose',i,pose)).join(''),
     '<button data-jump="-1" aria-label="Previous layer">'+icon('left')+'</button><span class="mono">L'+pad(layer+1)+' · '+source.layers[layer]+'</span><button data-jump="1" aria-label="Next layer">'+icon('right')+'</button>',
     (sourceKind==='demo'?'<label class="mono"> N <select aria-label="Tree nodes" id="count">'+many(13,i=>'<option '+(nodes===i+4?'selected':'')+'>'+(i+4)+'</option>').join('')+'</select></label>':'')+
       '<span class="mono"> '+(!n?'No tree reported':!simulation()?'Reported topology · N = '+n:n>8?'DFS · N > 8 illustrative':'Heavy-child-last DFS · ≤ 2 snapshots')+' </span>',
@@ -118,7 +118,7 @@ function size(){
 }
 function aim(){
   const narrow=stageSize.w<600
-  const [y,t]=view===0?[[narrow?.71:.63,narrow?.415:.32],[1.49,.07],[.7,.46]][pose]:[[0,0],[micro==='router'?.32:micro==='state'?.33:.48,micro==='state'?.49:micro==='router'?.095:.232],[.2,.19],[.32,.5]][view]
+  const [y,t]=view===0?[[narrow?.71:.63,narrow?.415:.32],[1.49,.07],[.7,.46],[.72,.1]][pose]:[[0,0],[micro==='router'?.32:micro==='state'?.33:.48,micro==='state'?.49:micro==='router'?.095:.232],[.2,.19],[.32,.5]][view]
   destYaw=y;destTilt=t;destZoom=1;toX=toY=0
 }
 function camera(){
@@ -128,17 +128,20 @@ function camera(){
   const sy=view===2?10.4:view===3?11.4:view===0&&pose===1?7.2:mix(11.65,10,u)
   const fw=w-inset.r,fh=h-inset.t-inset.b
   const scale=Math.min(fw*(small?.96:.95)/sx,fh*(film?.72:small?.72:.76)/sy)*zoom
-  stageSize.scale=scale
-  const shift=fh*(film?.072:view===1?small?.043:.062:.039),cx=fw/2+panX,cy=inset.t+fh/2+shift+panY
-  // Subtle telephoto perspective anchored at the origin plane (z_eye = -D): preserves exact (scale, cx, cy)
+  const shift=fh*(film?.072:view===1?small?.043:.062:.039)
+  let cx=fw/2+panX,cy=inset.t+fh/2+shift+panY,D=54,tg=[0,0,0],sc=scale
+  // The 4-stream stage takes over the framing by weight: look-at target, distance and scale all blend toward it.
+  if(stageCam){const c=stageCamera(scale,cx,cy);cx=c.cx;cy=c.cy;D=c.D;tg=c.T;sc=c.scale}
+  stageSize.scale=sc
+  // Subtle telephoto perspective anchored at the target plane (z_eye = -D): preserves exact (scale, cx, cy)
   // while gently tapering distant layers so long stacks never trigger the orthographic reverse-perspective illusion.
-  const D=54,near=2,far=220,k=near/(D*scale)
+  const near=2,far=220,k=near/(D*sc)
   cam.isPerspectiveCamera=true;cam.isOrthographicCamera=false;cam.near=near;cam.far=far
   cam.projectionMatrix.makePerspective(-cx*k,(w-cx)*k,cy*k,(cy-h)*k,near,far)
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
-  cam.position.set(-D*sin(yaw)*cos(tilt),D*sin(tilt),D*cos(yaw)*cos(tilt))
-  cam.lookAt(0,0,0);cam.updateMatrixWorld()
-  uniforms.px.value=ratio;uniforms.magnify.value=cap(scale/42,.44,2.65)*(view===0&&pose===1?.49:1)
+  cam.position.set(tg[0]-D*sin(yaw)*cos(tilt),tg[1]+D*sin(tilt),tg[2]+D*cos(yaw)*cos(tilt))
+  cam.lookAt(...tg);cam.updateMatrixWorld()
+  uniforms.px.value=ratio;uniforms.magnify.value=cap(sc/42,.44,2.65)*(view===0&&pose===1?.49:1)
 }
 function drawText(){
   const {w,h,scale}=stageSize,x1=w-inset.r,y0=inset.t,y1=h-inset.b,fh=y1-y0
@@ -146,17 +149,18 @@ function drawText(){
   if(!film){
     const detail=zoom>1.4
     stage.classList.toggle('magnified',detail)
-    $('#resetZoom').hidden=Math.abs(zoom-1)<.03&&Math.abs(panX)+Math.abs(panY)<1
+    $('#resetZoom').hidden=orbitCap||Math.abs(zoom-1)<.03&&Math.abs(panX)+Math.abs(panY)<1
     txt('#resetZoom',zoom.toFixed(1)+'× · Fit')
   }
   const sb=stage.getBoundingClientRect(),rg=document.createRange()
-  const hud=film?[]:['#crumb','h1','#subtitle','#microbar','.tele','#legend','#options','#beamTip'].map(s=>{
+  const hud=film?[]:['#crumb','h1','#subtitle','#microbar','.tele','#legend','#options','#beamTip','#keyCap'].map(s=>{
     const e=$(s);if(!e||!e.offsetWidth||e.hidden)return null
     if(s==='h1'||s==='#subtitle'||s==='#crumb')rg.selectNodeContents(e)
     const r=(s==='h1'||s==='#subtitle'||s==='#crumb'?rg:e).getBoundingClientRect()
     return r.width?[r.left-sb.left-14,r.top-sb.top-6,r.right-sb.left+14,r.bottom-sb.top+6]:null
   }).filter(Boolean)
-  if(switches.labels){
+  // Expanded Verify takes the frame: the scene's labels step back while it is open.
+  if(switches.labels&&!(fourUp&&vcOpen>.15)){
     for(const {p,s,c,dx,dy,role} of labels){
       const [x,y]=project(p),color=cssColor(c),u=film?w*.0125:w<600?9:role==="part"?13:12
       const half=Math.max(...s.split('\n').map(t=>t.length))*u*.308+(role?u:2),hh=u*(role==="share"?.63:role==="part"?.67:role==="bank"?1.8:role?1.05:.78)

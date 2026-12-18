@@ -129,6 +129,8 @@ function bioStep(){
 // ---------- QSA attention beams over the token tape ----------
 function beamLayer(){
   if(flight||view>1||scopeState||!rows.length||film)return -1
+  // The lookback arcs are an attention close-up: they surface only once an attention or state view is open.
+  if(micro!=='state')return -1
   // Beams follow the selected layer only: a hover sweep across the stack never pops the beam bar or moves the tape.
   const l=layer
   return attnLayer(l)&&selected()?.slices?.[l]?.attn?.length?l:-1

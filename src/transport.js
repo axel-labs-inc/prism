@@ -43,8 +43,8 @@ for(const el of all('.close')){el.setAttribute('aria-label','Close');el.innerHTM
 const rich=s=>esc(s).replaceAll('→',glyph('arrow')).replaceAll('↵',glyph('ret')).replaceAll('⇥',glyph('tab'))
 const ruled=s=>rich(s).replace(/\s+\/\s+/g,'<i class="sep"><span class="sr"> / </span></i>')
 $('#filmMeta img').src=$('header img').src
-const query=new URLSearchParams((()=>{try{return window.top.location.search||location.search}catch{return location.search}})()),film=query.get('capture')==='1',reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
-document.body.classList.toggle('film',film)
+const query=new URLSearchParams((()=>{try{return window.top.location.search||location.search}catch{return location.search}})()),capture=query.get('capture')==='1',orbitCap=capture&&/^deepseek-?4$/i.test(query.get('trace')||''),film=capture&&!orbitCap,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+document.body.classList.toggle('film',film);document.body.classList.toggle('orbitcap',orbitCap)
 let view=0,layer=17,hoverLayer=-1,hoverExpert=-1,chosen=-1,pose=0,tiers=false,nodes=8,trail=5
 const switches={fibers:true,tree:true,labels:true}
 let source=simSource(),rows=[],events=[],states=new Map(),at=0,playing=!reduced,speed='step8',sourceKind='demo',transport='',fileData=null,stepAcc=0,activePreset='',presetLabel=''
@@ -70,7 +70,7 @@ const stateOf=r=>flight?.r===r&&r?flight.snapshot:states.get(r?.stateHash)
 const simulation=()=>source.truth==='SIMULATED LIVE'||source.originTruth==='SIMULATED LIVE'
 const activeTree=()=>sourceKind==='demo'?simTree(selected().seq,nodes):selected()
 function toast(s){
-  if(film)return
+  if(film||orbitCap)return
   const n=$('#notice')
   txt('#notice',s);n.classList.remove('leaving');n.hidden=false;clearTimeout(toastTimer)
   toastTimer=setTimeout(()=>{n.classList.add('leaving');toastTimer=setTimeout(()=>{n.hidden=true;n.classList.remove('leaving')},reduced?0:270)},3600)
@@ -97,7 +97,7 @@ function seek(i,stop=true){
 function resetInsights(){if(tour)closeTourCard();if($('#finder').open)$('#finder').close();compare=null;bioCache=null;bioPlay=null;beamKey='';syncCompare?.()}
 function fillDemo(){
   leaveFlight();resetLog();resetInsights()
-  sourceKind='demo';source=simSource();transport='';fileData=null;stepAcc=0;document.body.classList.remove('observed')
+  leaveStreams();sourceKind='demo';source=simSource();transport='';fileData=null;stepAcc=0;document.body.classList.remove('observed')
   rows=many(320,i=>({...simRoute(i+1),stateHash:((i>>5)+1).toString(16)}))
   states=new Map(many(10,i=>[(i+1).toString(16),simState(i)]));events=[]
   speed=$('#speed').value='1'
@@ -135,6 +135,7 @@ function download(){
 function loadTrace(data,custom=false){
   validateAtlas(data)
   requireThat(data.kind==='model'&&data.truth==='RECORDED TRACE','choose a recorded model trace')
+  leaveStreams()
   topology(data)
   let next=data.steps,first=Math.min(17,data.layers.length-1),cursor=0,probe=-1
   if(data.format==='tokens-v1'&&data.cursor){cursor=data.cursor.step;first=data.cursor.layer;probe=data.cursor.expert}
@@ -249,6 +250,7 @@ function ingest(raw,c,via){
   txt('#sourceText',via+' · '+(d.mode==='nvme-3tier'?'NVMe':'Stream'))
 }
 function connect(base){
+  leaveStreams()
   const u=new URL(base)
   window.cancelPreset?.();activePreset='';presetLabel='';window.syncPresets?.()
   requireThat(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password,'enter an HTTP server origin')
@@ -368,13 +370,15 @@ function inspector(){
   txt('#truth',live&&transport==='Offline'?'OFFLINE · '+source.truth:source.truth+(source.originTruth==='SIMULATED LIVE'?' · SIMULATED':''))
   $('#truth').className='badge '+(live&&!sim&&transport!=='Offline'?'live':sim?'':'file')
   // A full-microscope capture's speed is the instrumented tensor-dump rate, never the engine's decode speed: say so.
-  const inst=activePreset==='microscope'||activePreset==='deepseek'||/microscope/i.test(source.scope||''),rl=$('#rateLabel')
+  const inst=activePreset==='microscope'||activePreset==='deepseek'||activePreset==='deepseek4'||/microscope/i.test(source.scope||''),rl=$('#rateLabel')
   if(rl){rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?ds()?'Instrumented full-tensor dump rate across all 40 layers, not DeepSeek-V4.1-Flash decode speed':'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#rate',fmt(s.tokS,1));txt('#al',fmt(s.acceptedLen));txt('#round',fmt(s.roundMs,1))
   txt('#kv',s.draftKV===undefined?'—':s.draftKV+' B')
   const sample=(flight&&rows[at]!==r?[r]:rows.slice(Math.max(0,at-31),at+1)).map(x=>x.stats?.tokS),valid=sample.filter(finite)
   const lo=Math.min(...valid),hi=Math.max(...valid)
   $('#spark').setAttribute('d',sample.map((y,i)=>finite(y)?((i&&finite(sample[i-1])?'L':'M')+i*2.1+' '+(19-(y-lo)/Math.max(.01,hi-lo)*16)):'').join(' '))
+  // Two recordings, two labels: the microscope is 1× PRO 6000; the 4-stream stage's pill reads the C=4 run on 4× PRO 6000.
+  if(fourUp){txt('#truth','Recorded trace · 1× PRO 6000');if(c4PillOn())c4Pill(stageClock);else microPill()}
   if(film)return
   layoutInspector()
   html('#token',rich(showText(r.text??'#'+r.token)));$('#token').title=JSON.stringify(r.text??r.token)

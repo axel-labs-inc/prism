@@ -29,6 +29,7 @@ const code = [
   'embedding-rows.js',
   'lookup.js',
   'tour.js',
+  'streams.js',
   'start.js',
 ]
   .map(read)
@@ -44,6 +45,9 @@ const files = {
 const present = Object.keys(files).filter((k) => fs.existsSync(`traces/${files[k]}.json`))
 // Packaged installs fetch verified official traces on demand if ./traces/ is absent.
 const traces = present.length ? present : Object.keys(files)
+// DeepSeek-V4.1-Flash (4 Streams) pairs the DeepSeek microscope with a separate C=4 multi-stream recording.
+const c4File = 'traces/deepseek_v41_c4_streams.json'
+if (traces.includes('deepseek') && fs.existsSync(c4File)) traces.push('deepseek4')
 
 const fonts =
   '<link rel="preconnect" href="https://fonts.googleapis.com">' +
@@ -72,7 +76,8 @@ console.log(`Built index.html (${(webHtml.length / 1024).toFixed(1)} KB)`)
 
 if (offline) {
   const pack = {}
-  for (const k of traces) {
+  if (traces.includes('deepseek4')) pack.deepseek_v41_c4_streams = gzipSync(fs.readFileSync(c4File)).toString('base64')
+  for (const k of traces.filter((k) => files[k])) {
     const p = `traces/${files[k]}.json`
     const trace = fs.readFileSync(p)
     validateAtlas(JSON.parse(trace))

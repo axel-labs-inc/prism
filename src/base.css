@@ -464,3 +464,50 @@ a.tool{text-decoration:none}
 .divider{height:1px;background:rgba(255,255,255,.08);margin:14px 0 12px}
 #ledger a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(159,210,122,.32)}
 #ledger a:hover{border-bottom-color:var(--accent)}
+
+/* ?capture=1&trace=deepseek4 · every frame is a function of the seek time: no CSS clocks, no caret, no hover. */
+.orbitcap *,.orbitcap *::before,.orbitcap *::after{transition:none!important;animation:none!important;caret-color:transparent}
+.orbitcap{cursor:none}
+/* Calm inspector: probabilities and the logit lens fold away until asked for. */
+body:not(.more) #inspect .fold,body:not(.more) #lensSec{display:none!important}
+.fold-toggle{display:block;margin:12px 0 0;padding:4px 0;background:none;border:0;font:400 10.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);cursor:pointer;transition:color 220ms var(--out)}
+.fold-toggle:hover,.fold-toggle:focus-visible{color:var(--ink)}
+body.more .fold-toggle{margin-bottom:8px}
+/* Film closing hold: receipts and the lockup, centred under the fan on a soft scrim. */
+#c4Close{position:absolute;left:0;right:0;bottom:0;height:44%;z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6.4vh;gap:1.25vh;text-align:center;
+  background:radial-gradient(90% 100% at 50% 100%,rgba(10,10,10,.92) 0%,rgba(10,10,10,.7) 42%,rgba(10,10,10,0) 80%)}
+#c4Close .truth{display:flex;align-items:center;gap:.6em;font:400 .76vw/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+#c4Close .truth::before{content:'';width:.5em;height:.5em;border-radius:1px;background:currentColor}
+#c4Close .big{font:500 5vw/1 var(--sans);letter-spacing:-.04em;color:var(--ivory);font-variant-numeric:tabular-nums}
+#c4Close .big small{font:400 .3em/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#d6d1c7;margin-left:.45em}
+#c4Close .line{font:400 .82vw/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#d6d1c7}
+#c4Close .lock{display:flex;align-items:center;gap:.9vw;margin-top:2.2vh;opacity:.88}
+#c4Close .lock img{width:7.6vw;display:block}
+#c4Close .lock i{width:1px;height:1.3vw;background:rgba(243,240,234,.32);transform:rotate(20deg)}
+#c4Close .lock span{font:500 1.36vw/1 var(--sans);letter-spacing:-.03em;color:var(--ivory)}
+/* Expanded Verify in the explorer: the heading and legend step back while the card holds the frame. */
+#heading,#legend{transition:opacity .32s var(--out)}
+body.verifying #heading,body.verifying #legend{opacity:0;pointer-events:none}
+
+/* Expanded Verify: the tree's words float in the stage, one span per node, pixel-snapped by the renderer. */
+#vtags{position:absolute;inset:0;z-index:1;pointer-events:none}
+#vtags span{position:absolute;white-space:pre;transform:translate(-50%,-50%);font:400 clamp(12px,.8vw,16px)/1 var(--mono);color:var(--ivory);text-shadow:0 1px 6px #000,0 0 16px #000,0 0 3px #000;font-variant-numeric:tabular-nums}
+#vtags .g{color:var(--green)}
+#vtags .r{color:#d8648c}
+#vtags .t{font-weight:500}
+#vtags .col{font-size:clamp(9.5px,.56vw,11px);letter-spacing:.14em;text-transform:uppercase;color:#d6d1c7;opacity:.6}
+#vtags .kick{font-size:clamp(9.5px,.56vw,11px);letter-spacing:.14em;text-transform:uppercase;color:#d6d1c7}
+#vtags .n{font:500 clamp(13px,.9vw,17px)/1 var(--sans);letter-spacing:-.02em;color:var(--ivory)}
+#vtags .al{font-size:clamp(10px,.62vw,12px);letter-spacing:.12em;color:var(--green)}
+#vtags .l{transform:translate(0,-50%)}
+#vtags .rt{transform:translate(-100%,-50%)}
+/* Film captions: Keynote-style editorial lines in the heading's place; the film shows no explorer chrome at all. */
+#keyCap{display:none;position:absolute;z-index:3;top:calc(var(--head) + 80px);left:calc(var(--pad) + 4px);pointer-events:none}
+#keyCap .kline{position:absolute;left:0;top:0;white-space:nowrap;opacity:0}
+#keyCap b{display:block;font:500 clamp(30px,2.45vw,47px)/1.06 var(--sans);letter-spacing:-.035em;color:var(--ivory)}
+#keyCap span{display:block;margin-top:.7vw;font:400 clamp(13px,.98vw,19px)/1.35 var(--sans);letter-spacing:-.005em;color:#d6d1c7}
+.orbitcap #keyCap{display:block}
+/* The film's playback-speed readout: one fixed-width cell beside the truth badge, ivory while slowed, green at 1×. */
+#pbM{display:none}.orbitcap #pbM{display:flex}
+#pb{min-width:27ch;white-space:nowrap;text-transform:uppercase;font-variant-numeric:tabular-nums;font-size:16px;font-weight:500}
+.orbitcap nav,.orbitcap header .tools,.orbitcap aside,.orbitcap footer,.orbitcap #options,.orbitcap #legend,.orbitcap #heading,.orbitcap #resetZoom,.orbitcap #tip{display:none!important}

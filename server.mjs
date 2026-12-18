@@ -27,6 +27,7 @@ const CACHE_DIR = resolve(process.env.AXEL_PRISM_CACHE || join(homedir(), '.cach
 const KNOWN_TRACES = {
   'microscope.json': 'a098bbea73aad25583074a6c443c66a0a95499958faacbb4fa1f3186dd8b7100',
   'deepseek_v41.json': '81e05ce885d8e33b3816b5af8c68f2dc0ffdd8312ce3a494b7ed5e15b036c0a1',
+  'deepseek_v41_c4_streams.json': '5e664a999c9f19115d0790baf4c36027a3095a4adfbfbe5a4596f011a42ee9d9',
   'pelican.json': 'ad51e433ee052a7af924fb95c2142c611add63db2c9077430c536d39a69739c2',
   'batch100.json': '9ae0de4dd00ee4ac4ba068e6b173db94cff8bdbc884f494ee9fd4b5ee2730c5f',
   'append511k.json': '606f4f331700da2c3b0bbaa8cce608ce05180ce58c2cf49d38c9dda86b52b6b3',

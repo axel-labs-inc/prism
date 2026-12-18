@@ -6,9 +6,9 @@
 <button class="tool" id="cinema" title="Cinema mode" aria-pressed="false"></button></div></header>
 <main id="workspace"><div id="stage">
 <canvas id="gl" tabindex="0" aria-label="Orbit, zoom or pick a plate"></canvas>
-<svg id="overlay"><g id="leaders"></g><path id="elbow" pathLength="1" fill="none"/><circle id="pin" r="2.75" visibility="hidden"/></svg><div id="labels"></div>
+<svg id="overlay"><g id="leaders"></g><path id="elbow" pathLength="1" fill="none"/><circle id="pin" r="2.75" visibility="hidden"/></svg><div id="labels"></div><div id="vtags" aria-hidden="true"></div><div id="keyCap" aria-hidden="true"></div><div id="c4Close" hidden></div>
 <button id="resetZoom" hidden>Fit</button><div id="heading"><div id="crumb"></div><h1></h1><p id="subtitle"></p><div id="microbar" class="tabs"></div></div>
-<div class="tele"><div class="badge" id="truth"></div><div class="metric"><small id="rateLabel">Tok/s</small><div class="flex"><span id="rate"></span><svg width="68" height="22" class="spark" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round" id="spark"/></svg></div></div>
+<div class="tele"><div class="badge" id="truth"></div><div class="metric" id="pbM"><small>Playback</small><span id="pb"></span></div><div class="metric"><small id="rateLabel">Tok/s</small><div class="flex"><span id="rate"></span><svg width="68" height="22" class="spark" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round" id="spark"/></svg></div></div>
 <div class="metric"><small>Accepted len</small><span id="al"></span></div><div class="metric"><small>Round ms</small><span id="round"></span></div>
 <div class="metric extra"><small>Draft KV</small><span id="kv"></span></div>
 <button id="toggle" class="tool" title="Toggle telemetry"></button></div>
@@ -29,7 +29,7 @@
 <section class="lead"><div class="row"><button id="find" aria-label="Find a token" title="Find a token (/)"><small id="tokenMode">Selected token</small><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6.8" cy="6.8" r="4.5"/><path d="M10.2 10.2l3.6 3.6"/></svg></button><span id="spec"></span></div>
 <div class="row"><div id="token"></div><output id="vocab"></output></div>
 <div class="row"><small id="resid">Residual activation</small><small id="samples">64 bins</small></div><div class="wave"></div>
-<div class="row"><small id="predHead">Next token</small><small>Probability</small></div><div id="predictions"></div></section>
+<div class="row fold"><small id="predHead">Next token</small><small>Probability</small></div><div id="predictions" class="fold"></div><button type="button" id="moreFold" class="fold-toggle" aria-expanded="false">Probabilities and logit lens</button></section>
 <section><div class="row"><h3>Layer spine</h3><button id="journey" title="Every recorded route for this token">Route map</button><button class="green" id="dive"></button></div><div id="layers"></div><div class="row"><small id="firstLayer">01</small><small id="types"></small><small id="lastLayer">40</small></div></section>
 <section id="lensSec" hidden><div class="row"><button id="lensOpen" title="Every layer’s prediction (L)"><h3>Logit lens</h3></button><small id="lensLayer"></small><svg id="normSpark" width="72" height="18" viewBox="0 0 72 18" aria-hidden="true"><path id="normPath" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/><circle id="normDot" r="2.2"/></svg></div><div id="lensRows"></div></section>
 <section><div class="row"><h3>Routed experts</h3><button id="bioOpen" title="Every token this expert handled">Biography</button><output id="expert" class="green"></output></div>
@@ -70,6 +70,7 @@
 <span class="preset-head" data-group="deepseek" hidden>DeepSeek-V4.1-Flash-1214</span>
 <div class="presets" data-group="deepseek" hidden>
   <button type="button" class="preset" data-preset="deepseek" hidden><span><b>Full Microscope · DeepSeek V4.1</b><small>384 logits · Engram · Sinkhorn</small></span><i>v1.2</i></button>
+  <button type="button" class="preset" data-preset="deepseek4" hidden><span><b>DeepSeek-V4.1-Flash-1214 (4 Streams)</b><small>C=4 DSpark rails · 906.9 tok/s aggregate</small></span><i>4× GPU</i></button>
 </div>
 </div>
 <div class="divider"></div>
@@ -78,6 +79,7 @@
 <p>Each recording keeps every token’s routed experts and weights, its spec tree and round speed.</p></dialog>
 <dialog id="ledger" closedby="any" tabindex="-1"><div class="row"><h2>Receipts</h2><button class="tool close" title="Close"></button></div><small>Measured receipts · separate runs</small>
 <p id="provenance"></p>
+<section id="c4Receipt" hidden></section>
 <section id="dsReceipt" hidden><small>RTX PRO 6000 Blackwell · Prism v1.2 Microscope · DeepSeek-V4.1-Flash-1214 rev 1589ebaa</small><p>Not Axel&rsquo;s C++ Qwen4 engine: the unmodified official <code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code> checkpoint (<code>475.24 GiB</code>, of which <code>188.8 GiB</code> are Engram tables in host RAM), recorded with forward hooks on one RTX PRO 6000 Blackwell. One greedy answer recorded in full: <code>28</code> prompt tokens and <code>38</code> generated tokens across all <code>40</code> layers (6 spotlight steps carry all top-6 + shared SwiGLU channels and <code>72</code> layer-step tile sets = <code>288</code> real MXFP4/router tiles; non-spotlight steps store rank-1 channels and all 384 router scores). Tokens matched the untouched greedy path <code>38/38</code>, bit-exact. Router argmax was exact on <code>1,520/1,520</code> slices. Recomputing SwiGLU from the <code>72</code> tile sets matched the GPU&rsquo;s channels to a median <code>0.147%</code> (max <code>0.584%</code>). All <code>1,520</code> Sinkhorn-20 mixers have columns within <code>2.3e-6</code> of 1. Capture tok/s is the instrumented dump rate, not decode speed. Trace SHA-256 <code>81e05ce8…36c0a1</code>.</p></section>
 <section><small>RTX PRO 6000 · Prism v5 Microscope · 28d51669 · Qwen4-35B-A3B-FP8 rev 4d35041f</small><p>One greedy answer recorded in full: <code>44</code> prompt tokens and <code>48</code> generated tokens across all <code>40</code> layers, with no worked examples. Tokens matched the untouched greedy path <code>48/48</code>, bit-exact. Router argmax was exact on <code>1,920/1,920</code> slices. Recomputing SwiGLU from the <code>96</code> layer-step tile sets (<code>384</code> real FP8 tiles) matched the GPU&rsquo;s channels to a median <code>0.134%</code> (max <code>0.313%</code>). Trace SHA-256 <code>a098bbea…8b7100</code>.</p></section>
 <section><small>RTX PRO 6000 · M22 · 62538b96 · §4</small><p>Cold TTFT <code>128.74 s</code>, warm append <code>96.8 ms</code> with 30 new tokens and 510,917 cached. Different turns, <code>1,330×</code> ratio. After spill, Turn 2C read DDR5 directly with zero pages refilled.</p></section>

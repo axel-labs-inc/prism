@@ -1,10 +1,10 @@
 // Optical drawing. World units belong to the diagram. All route endpoints are real lattice coordinates.
-const T=THREE,gl=$('#gl'),stage=$('#stage'),renderer=new T.WebGLRenderer({canvas:gl,alpha:true,antialias:true,preserveDrawingBuffer:film})
+const T=THREE,gl=$('#gl'),stage=$('#stage'),renderer=new T.WebGLRenderer({canvas:gl,alpha:true,antialias:true,preserveDrawingBuffer:capture})
 renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,180),ray=new T.Raycaster()
 const V=a=>new T.Vector3(...a),pi=Math.PI,cos=Math.cos,sin=Math.sin
 const G=[159/255,210/255,122/255],beam=[.34,.68,.19],A=[242/255,166/255,200/255],R=[201/255,93/255,120/255],W=[244/255,241/255,234/255],S=[228/255,224/255,216/255]
-let depth=0,transition=null,micro=null,only=false,matrix=false,head=0,rank=0,matScale=1,opacity=1,anchor=[0,0,0]
+let depth=0,transition=null,micro=null,only=false,matrix=false,head=0,rank=0,matScale=1,opacity=1,anchor=[0,0,0],ghost=1
 const warp=p=>matScale===1?p:p.map((x,i)=>mix(anchor[i],x,matScale))
 const easing=t=>cap(t)**2*(3-2*cap(t))
 const stageSize={w:0,h:0,scale:1,ratio:1}
@@ -12,7 +12,7 @@ let yaw=.54,tilt=.48,zoom=1,destYaw=yaw,destTilt=tilt,destZoom=zoom,spread=0
 let labels=[],picks=[],streams=[],hoverHit=null,drag=null,frameT=0,rawTime=0
 const matPick=new T.MeshBasicMaterial({side:T.DoubleSide}),unit=new T.BoxGeometry()
 function pick(p,sz,meta){
-  if(opacity<.5||matScale<.8)return
+  if(opacity*ghost<.5||matScale<.8)return
   const mesh=new T.Mesh(unit,matPick)
   mesh.position.set(...p);mesh.scale.set(...sz);mesh.updateMatrixWorld()
   mesh.userData=meta;picks.push(mesh)
@@ -22,7 +22,7 @@ function project(p){
   return [(v.x+1)*stageSize.w/2,(1-v.y)*stageSize.h/2]
 }
 function tag(p,s,c=W,dx=0,dy=0,role=''){
-  if(opacity>.65&&matScale>.9&&matScale<1.05)labels.push({p,s,c,dx,dy,role})
+  if(opacity*ghost>.65&&matScale>.9&&matScale<1.05)labels.push({p,s,c,dx,dy,role})
 }
 const uniforms={phase:{value:0},px:{value:1},magnify:{value:1}}
 // Batch translucent glass, glass edge lines and lens-shaped points. Linear pulse phase never changes route identity.
@@ -48,7 +48,7 @@ function batch(kind,order){
   }
   function vertex(p,c,a,size=1,u=-1){
     if(count>=capacity)allocate(Math.max(count*2,4096))
-    p=warp(p);a*=opacity*(kind==="body"||stageSize.w>=600?1:kind==="lines"?.38:kind==="dots"?.54:.76)
+    p=warp(p);a*=opacity*ghost*(kind==="body"||stageSize.w>=600?1:kind==="lines"?.38:kind==="dots"?.54:.76)
     P.setXYZ(count,p[0],p[1],p[2]);C.setXYZW(count,c[0],c[1],c[2],a);O.setXY(count,size,u);count++
   }
   function commit(){
@@ -93,13 +93,14 @@ function curve(p,q,c,a,flow=-1,bend=0,steps=16){
   }
   return pts
 }
-function pulse(path,c,size=5,offset=0,rate=.38){if(opacity>.35)streams.push({path:matScale===1?path:path.map(warp),c,size:size*opacity,offset,rate})}
+// ghost: the backbone stepping back while Expanded Verify owns the stage (1 = fully present).
+function pulse(path,c,size=5,offset=0,rate=.38){if(opacity*ghost>.35)streams.push({path:matScale===1?path:path.map(warp),c,size:size*opacity,offset,rate,g:ghost})}
 function animatePulses(t){
   moving.reset()
-  for(const {path,c,size,offset,rate} of streams){
+  for(const {path,c,size,offset,rate,g} of streams){
     const f=((t*rate+offset)%1)*(path.length-1),i=Math.floor(f)
     const p=path[i].map((x,j)=>mix(x,path[i+1][j],f-i))
-    moving.vertex(p,c,.22,size*4.8);moving.vertex(p,c,.9,size*1.65);moving.vertex(p,W,1,size)
+    moving.vertex(p,c,.22*g,size*4.8);moving.vertex(p,c,.9*g,size*1.65);moving.vertex(p,W,g,size)
   }
   if(flight&&view===0&&depth===0&&switches.fibers){
     const f=flight.progress-layer,x=plate(layer)
@@ -319,6 +320,7 @@ function backbone(){
   }
 
   if(switches.tree)branchTree(true,right[0])
+  stageStatic(right)
   if(pose!==1){
     const mobile=stageSize.w<600
     tag(left,(writes()?showText(readText()):tokenLabel(selected())).slice(0,12),G,-.12,-1.31,'input')
@@ -401,29 +403,18 @@ function deepStructures(g,port,headX){
   if(a.boundary>=0){
     const x=plate(a.boundary)
     rect([x-.16,0,0],g.h+.3,g.d+.3,W,.5,0,0,.32);rect([x-.16,0,0],g.h+.44,g.d+.44,W,.15,0,0,.38)
-    if(!mobile)tag([x,-g.h-.3,g.d+.3],'KV 2× → 1×',W,.5,-1.1,'node')
   }
-  // Engram banks stand on the floor beside their layers. Head bars and conduits follow the recorded lookup.
-  const banks=a.engram.map(l=>({l,e:r.slices?.[l]?.engram})),peak=Math.max(1e-6,...banks.map(b=>b.e?.norm??0))
-  for(const [n,{l,e}] of banks.entries()){
-    const x=plate(l),p=[x,-3.45+1.1,g.d+1.4],face=p[2]+.47
-    slab(p,1.1,1.1,.46,W,.78,8)
-    const hp=Math.max(1e-6,...(e?.heads??[1]))
+  // Engram: a recessed smoked-glass tier tucked under each Engram layer, its eight head bars etched along the
+  // underside from the recorded lookup. No towers, no floating callouts; the pick still opens the full story.
+  const banks=a.engram.map(l=>({l,e:r.slices?.[l]?.engram}))
+  for(const {l,e} of banks){
+    const x=plate(l),p=[x,-g.h-.2,0],hp=Math.max(1e-6,...(e?.heads??[1]))
+    slab(p,.17,.045,g.d*.86,W,.42,0)
     for(let h=0;h<8;h++){
-      const y=-3.12+h*.25,v=e?e.heads[h]/hp:0
-      edge([x-.44,y,face],[x+.44,y,face],W,.14)
-      if(e)edge([x-.44,y,face],[x-.44+.88*v,y,face],G,.95),dot([x-.44+.88*v,y,face],G,3.6,.85)
+      const z=-g.d*.72+h*g.d*1.44/7,v=e?e.heads[h]/hp:0
+      edge([x,p[1]-.05,z-.09],[x,p[1]-.05,z+.09],W,.12)
+      if(e)edge([x,p[1]-.05,z-.09],[x,p[1]-.05,z-.09+.18*v],G,.85)
     }
-    const gate=e?.gate??0,pace=.22+.5*gate
-    for(let j=0;j<5;j++){
-      const from=[x+(j-2)*.19,-1.25,p[2]-.1],to=[x-.07,-1.9+j*.12,g.d*.72]
-      const path=curve(from,to,G,e?.16+.74*gate:.12,e?j/5:-1,.32,14)
-      if(e&&gate>.02)pulse(path,G,3+4*(e.norm/peak),j/5,pace)
-    }
-    pick(p,[1.2,2.3,1],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M hashed n-grams',desc:'A static table of 2-, 3- and 4-gram embeddings kept in host RAM. A gate decides how much of each lookup joins the residual.',metric:e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded'})
-    // Labels lean left of each bank, clear of the legend below and the KV boundary callout to the right.
-    // The first bank carries the capacity line for both: 188.8 GiB is the total; each bank hashes into 384M rows.
-    if(n===0&&!mobile)tag([x-.55,-1.4,p[2]+.46],'Engram L'+pad(l+1)+'\n188.8 GiB host RAM · 384M n-grams × 2',W,-.6,.95,'bank')
-    else tag([x+.55,-1.4,p[2]+.46],'Engram L'+pad(l+1),G,.9,.3,'node')
+    pick(p,[.5,.5,g.d*1.8],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M hashed n-grams',desc:'A static table of 2-, 3- and 4-gram embeddings kept in host RAM. A gate decides how much of each lookup joins the residual.',metric:e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded'})
   }
 }

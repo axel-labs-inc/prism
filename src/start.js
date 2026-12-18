@@ -21,6 +21,16 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
   await Promise.all([document.fonts.ready,...all('img').map(im=>im.decode())])
   size();fillDemo()
   if(film){window.__PRISM_SEEK=window.__ATLAS_SEEK=seekFilm;seekFilm(0);return}
+  // ?capture=1&trace=deepseek4 · the 4-stream film: the explorer's own chrome, every frame a function of t alone.
+  if(orbitCap){
+    options();inputs()
+    await window.__loadPreset('deepseek4',true)
+    requireThat(fourUp&&C4,'4-stream trace unavailable')
+    // Each seek first rebuilds the compositor's layers (one hidden frame), so no frame depends on the seeks before it.
+    const freshLayers=()=>new Promise(done=>{document.body.style.display='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{document.body.style.display='';done()}))})
+    window.__PRISM_SEEK=window.__ATLAS_SEEK=async t=>{await freshLayers();return seekOrbit(t)};window.__PRISM_DURATION=ORBIT.T
+    seekOrbit(0);return
+  }
   options();inputs();aim();yaw=destYaw;tilt=destTilt
   const ro=new ResizeObserver(size);for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
   paint(0);requestAnimationFrame(frame)

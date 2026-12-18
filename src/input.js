@@ -5,8 +5,8 @@ function rebuild(){
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1
   labels=[];picks=[];streams=[]
-  spread=pose===2?1.86:0
-  floorGrid();[machine,machine,()=>branchTree(false),memory][view]()
+  spread=filmSpread??(pose>=2?1.86:0)
+  floorGrid();ghost=stageGhost();[machine,machine,()=>branchTree(false),memory][view]();ghost=1
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.commit()
   if(hoverHit?.point){
     const pt=fieldPoints.find(p=>p.kind===hoverHit.point&&p.i===hoverHit.i)
@@ -26,14 +26,15 @@ function paint(t){
   if(changed)rebuild()
   if(scopeState){redraw=false;return}
   camera()
-  if(redraw||film)drawText()
+  if(redraw||film||orbitCap)drawText()
   uniforms.phase.value=t*.42%1
-  animatePulses(t);renderer.render(scene,cam);redraw=false
+  animatePulses(t);stageFrame();renderer.render(scene,cam);redraw=false
 }
 function frame(ms){
   requestAnimationFrame(frame)
   const dt=cap((ms-rawTime)/1000,0,.1);rawTime=ms
-  tick(ms);bioTick(ms)
+  tick(ms);bioTick(ms);streamsTick(ms)
+  if(fourUp&&view===0&&depth<.02&&!reduced)redraw=true
   if(transition){
     const {from,to,start,duration}=transition,u=cap((ms-start)/duration)
     depth=mix(from,to,easing(u))
@@ -81,8 +82,9 @@ function dive(kind,i=0){
   else chosen=-1
   grow(2)
 }
-function back(){if(tour){endTour();return}if(scopeState){scopeBack();return}if(compare){endCompare();return}if(view===1&&micro)changeView(1);else if(view!==0)changeView(0);else reset()}
+function back(){if(tour){endTour();return}if(verifyOpen){toggleVerify(false);return}if(scopeState){scopeBack();return}if(compare){endCompare();return}if(view===1&&micro)changeView(1);else if(view!==0)changeView(0);else reset()}
 function enter(h){
+  if(h?.verify){toggleVerify();return}
   if(h&&h.l===undefined&&(!h.kind||micro)){
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
@@ -97,6 +99,8 @@ function enter(h){
 // Every hover teaches: a title, one plain sentence, the value for this token, then a quiet cue for what a click opens.
 function cueFor(h){
   const t=h.title??''
+  if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
+  if(h.stage)return ''
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
@@ -123,7 +127,7 @@ function cueFor(h){
   return view===3?'Click to inspect':'Click to read its shape'
 }
 function tipContent(h){
-  html('#tip','<strong>'+rich(h.title)+(h.kind&&!micro?glyph('out'):'')+'</strong>'+(h.dims?'<small>'+rich(h.dims)+'</small>':'')+'<p>'+rich(h.desc)+'</p>'+(h.metric?'<output>'+rich(h.metric)+'</output>':'')+'<em class="cue">'+esc(cueFor(h))+'</em>')
+  html('#tip','<strong>'+rich(h.title)+(h.kind&&!micro?glyph('out'):'')+'</strong>'+(h.dims?'<small>'+rich(h.dims)+'</small>':'')+'<p>'+rich(h.desc)+'</p>'+(h.metric?'<output>'+rich(h.metric)+'</output>':'')+(cueFor(h)?'<em class="cue">'+esc(cueFor(h))+'</em>':''))
 }
 
 
@@ -202,7 +206,9 @@ function inputs(){
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y
       if(Math.hypot(dx,dy)>4)drag.moved=true
       if(drag.moved&&drag.pan){toX=drag.px+dx;toY=drag.py+dy}
-      else if(drag.moved){destYaw=drag.dy+dx*.006;destTilt=cap(drag.dt+dy*.005,-1.38,1.38)}
+      else if(drag.moved){destYaw=drag.dy+dx*.006;destTilt=cap(drag.dt+dy*.005,-1.38,1.38)
+        // The 4 Streams stage orbits only where every pane still faces the lens.
+        if(fourUp&&pose===3&&view===0){destYaw=cap(destYaw,-.35,.82);destTilt=cap(destTilt,.06,.62)}}
       return
     }
     if(e.pointerType==='touch')return
@@ -298,6 +304,7 @@ function inputs(){
     txt('#provenance',[source.model,source.rev,source.hardware,source.scope].filter(Boolean).join(' · '))
     // The DeepSeek capture's receipt leads whenever DeepSeek is loaded; it is never filed under the Qwen4 engine.
     const dr=$('#dsReceipt'),first=$('#ledger section');if(ds()&&dr&&first!==dr)first.before(dr);else if(!ds()&&dr&&first===dr)dr.nextElementSibling.after(dr)
+    const cr=$('#c4Receipt');c4Receipt();if(cr&&!cr.hidden)$('#ledger section').before(cr)
     $('#ledger').showModal();$('#ledger').focus()
   })
   click('help',()=>{$('#keys').showModal();$('#keys').focus()})
@@ -311,7 +318,9 @@ function inputs(){
     append511k:{url:'./traces/append511k.json',label:'511K Warm Append · 284 ms',start:10,view:0},
     nvme:{sim:true,label:'3-Tier NVMe · Simulated',view:3,tiers:true},
     // Model #2 · DeepSeek-V4.1-Flash-1214 (Prism v1.2). It opens on a spotlight step so tiles and every channel are present.
-    deepseek:{url:'./traces/deepseek_v41.json',label:'DeepSeek-V4.1-Flash · 1214',view:0,spot:true}
+    deepseek:{url:'./traces/deepseek_v41.json',label:'DeepSeek-V4.1-Flash · 1214',view:0,spot:true},
+    // The same microscope beside a separate C=4 recording on 4× PRO 6000: four DSpark verify rails and four chat panes.
+    deepseek4:{url:'./traces/deepseek_v41.json',streams:'./traces/deepseek_v41_c4_streams.json',label:'DeepSeek-V4.1-Flash (4 Streams)',view:0,spot:true}
   }
   const traceCache=new Map()
   let loadGen=0
@@ -331,6 +340,9 @@ function inputs(){
     }
     try{
       if(!quiet)txt('#sourceText','Loading…')
+      // A rejected 4-stream file throws here, before anything changes: the previous scene stays intact.
+      const c4=p.streams?traceCache.get(p.streams)??await loadStreams(p.streams):null
+      if(c4)traceCache.set(p.streams,c4)
       let data=traceCache.get(p.url)
       if(!data){
         if(bundled===null){
@@ -349,6 +361,7 @@ function inputs(){
       activePreset=key;presetLabel=p.label+(data.originTruth==='SIMULATED LIVE'&&!/Simulated/.test(p.label)?' · Simulated':'');syncPresets()
       loadTrace._start=p.spot?data.spotlightSteps?.find(k=>Object.values(data.steps[k]?.slices??{}).some(s=>s.tiles))??data.spotlightSteps?.[0]??0:p.start;loadTrace._view=p.view;loadTrace._quiet=quiet
       loadTrace(data)
+      if(c4)useStreams(c4)
     }catch(e){
       if(gen!==loadGen)return
       activePreset='';presetLabel='';syncPresets()
