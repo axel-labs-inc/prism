@@ -17,6 +17,7 @@ function scopeBack(){
     if(child.type==='compare'&&scopeState.type==='lookup')endCompare()
     alignScope();dirty()
   }
+  else if(returnRun&&scopeState.meta.fromRun)resumeStreams()
   else dismissScope()
 }
 function alignScope(){
@@ -58,7 +59,8 @@ function openHit(h){
   if(h.node!==undefined)return inspectPoint('tree',h.node)
   if(h.id!==undefined)return inspectPoint('routes',h.id)
   const t=h.title
-  if(t==='Input token'||t==='Embedding'||t==='Embedding & PLE')return inspectPoint('lookup',t==='Input token'?0:1)
+  if(t==='Input token'||t==='Embedding'||t==='Embedding & PLE')return inspectPoint('lookup',t==='Input token'?0:1,{fromRun:h.fromRun})
+  if(t==='LM head')return selected()?.logitLens?inspectPoint('lens',source.layers.length-1,{fromRun:h.fromRun}):inspectPoint('residual',0,h)
   const matrix={'Gate projection':'gate','Up projection':'up','Down projection':'down','Input vector':'input'}
   if(matrix[t])return inspectPoint(matrix[t],-1)
   if(h.engram!==undefined)return openEngram(h.engram)
@@ -233,7 +235,7 @@ function drawScope(){
   const table=ss.type==='lookup'&&source.embeddings
   $('#proven').title=table?[table.checkpoint,table.revision,table.tensor].join(' · '):''
   $('#scope').dataset.view=f.custom?ss.type:''
-  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
+  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(ss.meta.fromRun?'4 Streams':micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
   ss.title=f.sections?.[ss.i]?.title??f.name
   $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
@@ -627,12 +629,24 @@ function scopeControls(){
     }
   }
   map.onlostpointercapture=()=>draggingMap=false
-  function magnify(factor){
+  function magnify(factor,e){
     const limit=Math.min(256,2**Math.floor(Math.log2(Math.max(field.width,field.height))))
-    scopeState.mag=cap(scopeState.mag*factor,1,Math.max(1,limit))
+    const mag=cap(scopeState.mag*factor,1,Math.max(1,limit))
+    if(e&&heatBounds&&mag!==scopeState.mag){
+      // Anchor to the nearest whole cell. Keep 4×4 capture blocks aligned in renderGrid.
+      const r=map.getBoundingClientRect(),{left,top,xs,ys,x0,y0,nx,ny}=heatBounds
+      const u=(e.clientX-r.left-left)/(xs*nx),v=(e.clientY-r.top-top)/(ys*ny)
+      if(u>=0&&u<1&&v>=0&&v<1){
+        select(e)
+        const w=Math.ceil(field.width/mag),h=Math.ceil(field.height/mag)
+        scopeState.window={nx:w,ny:h,x0:cap(x0+Math.floor(u*nx)-Math.floor(u*w),0,field.width-w),
+          y0:cap(y0+Math.floor(v*ny)-Math.floor(v*h),0,field.height-h)}
+      }
+    }
+    scopeState.mag=mag
     renderSample()
   }
-  map.ondblclick=()=>{if(!field.custom&&!field.tile)magnify(2)}
+  map.ondblclick=e=>{if(!field.custom&&!field.tile)magnify(2,e)}
   map.onwheel=e=>{
     e.preventDefault()
     if(scopeState?.type==='lookup'&&scopeState===renderedScope&&scopeState.i===0){
@@ -654,7 +668,7 @@ function scopeControls(){
     if(Math.abs(e.deltaY)<1||performance.now()<(map.lock??0))return
     map.lock=performance.now()+170
     if(e.deltaY>0&&scopeState.mag===1){scopeBack();return}
-    if(!field.custom&&!field.tile)magnify(e.deltaY<0?2:.5)
+    if(!field.custom&&!field.tile)magnify(e.deltaY<0?2:.5,e)
   }
   $('#coord').oninput=e=>{
     if(scopeState?.type!=='lookup'||!e.target.value)return

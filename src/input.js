@@ -35,7 +35,6 @@ function frame(ms){
   const dt=cap((ms-rawTime)/1000,0,.1);rawTime=ms
   if(!$('#traceLoad').hidden)return
   if(!inRun()){tick(ms);bioTick(ms)}
-  streamsTick(ms)
   if(fourUp&&view===0&&depth<.02&&!reduced)redraw=true
   if(transition){
     const {from,to,start,duration}=transition,u=cap((ms-start)/duration)
@@ -44,17 +43,23 @@ function frame(ms){
     dirty()
   }
   if(playing&&!reduced)frameT+=dt
-  const delta=Math.abs(panX-toX)+Math.abs(panY-toY)+Math.abs(yaw-destYaw)+Math.abs(tilt-destTilt)+Math.abs(zoom-destZoom)
-  if(delta>1e-5){
-    const ease=reduced?1:1-Math.exp(-dt*(drag?35:9))
-    panX=mix(panX,toX,ease);panY=mix(panY,toY,ease)
-    yaw=mix(yaw,destYaw,ease);tilt=mix(tilt,destTilt,ease);zoom=mix(zoom,destZoom,ease);redraw=true
-  }
   if(Math.abs(inset.r-insetTo.r)+Math.abs(inset.b-insetTo.b)+Math.abs(inset.t-insetTo.t)>.05){
     const ease=reduced?1:1-Math.exp(-dt*8.5)
     for(const k in inset)inset[k]=mix(inset[k],insetTo[k],ease)
     redraw=true
   }else Object.assign(inset,insetTo)
+  // Fit the run using this frame's angles, including when reduced motion snaps
+  // directly to Verify. A stale fit moves the first point the user zooms into.
+  const ease=reduced?1:1-Math.exp(-dt*(drag?35:9))
+  if(yaw!==destYaw||tilt!==destTilt){
+    const t=Math.abs(yaw-destYaw)+Math.abs(tilt-destTilt)<1e-5?1:ease
+    yaw=mix(yaw,destYaw,t);tilt=mix(tilt,destTilt,t);redraw=true
+  }
+  streamsTick(ms)
+  if(panX!==toX||panY!==toY||zoom!==destZoom){
+    const t=Math.abs(panX-toX)+Math.abs(panY-toY)+Math.abs(zoom-destZoom)<1e-5?1:ease
+    panX=mix(panX,toX,t);panY=mix(panY,toY,t);zoom=mix(zoom,destZoom,t);redraw=true
+  }
   if(changed||redraw||playing&&!reduced)paint(frameT)
 }
 
@@ -85,10 +90,24 @@ function dive(kind,i=0){
   else chosen=-1
   grow(2)
 }
-function back(){if(tour){endTour();return}if(verifyOpen){toggleVerify(false);return}if(scopeState){scopeBack();return}if(compare){endCompare();return}if(view===1&&micro)changeView(1);else if(view!==0)changeView(0);else reset()}
+function back(){
+  if(tour)return endTour()
+  if(verifyOpen)return toggleVerify(false)
+  if(scopeState)return scopeBack()
+  if(compare)return endCompare()
+  if(view===1&&micro)return changeView(1)
+  if(view===1&&returnRun?.directLayer)return resumeStreams()
+  if(view!==0)return changeView(0)
+  reset()
+}
 function enter(h){
   if(h?.verify){toggleVerify();return}
-  if(inRun()){if(h?.lane!=null)chooseLane(h.lane,true);return}
+  if(inRun()){
+    if(h?.lane!=null)return chooseLane(h.lane,true)
+    if(h?.l!==undefined)return inspectLayers(()=>{returnRun.directLayer=true;setLayer(h.l,true)})
+    if(h)return inspectLayers(()=>openHit({...h,fromRun:true}))
+    return
+  }
   if(h&&h.l===undefined&&(!h.kind||micro)){
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
@@ -105,6 +124,8 @@ function cueFor(h){
   const t=h.title??''
   if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
   if(h.stage)return h.lane!=null?'Click to pause and inspect':''
+  if(inRun())return 'Inspect in the separate 1 GPU recording'
+  if(t==='LM head')return selected()?.logitLens?'Click to open the logit lens':'Click to read the residual'
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
@@ -135,15 +156,16 @@ function tipContent(h){
 }
 
 
+const labelParts={input:'Input token',lm:'LM head',embedding:'Embedding',verify:'Verify · DSpark'}
 function rayHit(e){
   if(transition)return
-  // The floating label is redrawn on every token. Hit-test it from the stable
-  // stage so the text itself, as well as the lens beneath it, opens the lookup.
+  // Floating labels are redrawn on every token. Resolve them from the stable stage.
   if(view===0&&switches.labels){
-    const box=$('.tag.input')?.getBoundingClientRect()
-    if(box&&e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom+16){
-      const port=picks.find(m=>m.userData.title==='Input token')
-      if(port)return {...port.userData,p:port.position.toArray()}
+    for(const el of all('.tag.input,.tag.lm,.tag.embedding,.tag.verify')){
+      const box=el.getBoundingClientRect()
+      if(!box.width||e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom+(el.classList.contains('input')?16:0))continue
+      const part=picks.find(m=>m.userData.title===labelParts[el.classList[1]])
+      if(part)return {...part.userData,p:part.position.toArray()}
     }
   }
   const b=gl.getBoundingClientRect()
@@ -166,18 +188,26 @@ function play(){
   runClock=timeOrigin();pause(false)
 }
 function reset(){dismissScope();drag=null;clearTip();chosen=-1;if(inRun())toggleVerify(false);pose=inRun()?3:0;aim();options();dirty()}
-let panX=0,panY=0,toX=0,toY=0
+let panX=0,panY=0,toX=0,toY=0,overview=false
+const MIN_ZOOM=.72,MAX_ZOOM=10
+function resetMagnification(){overview=false;toX=toY=0;destZoom=1}
 function magnifyAround(factor,x,y){
   clearTip()
-  const b=gl.getBoundingClientRect(),cx=(stageSize.w-inset.r)/2,cy=inset.t+(stageSize.h-inset.t-inset.b)*.55
-  const scale=cap(destZoom*factor,stageCam?.minZoom??.72,10)
-  toX=scale<=1?0:cap(toX+(x-b.left-cx-toX)*(1-scale/destZoom),-cx*scale,cx*scale)
-  toY=scale<=1?0:cap(toY+(y-b.top-cy-toY)*(1-scale/destZoom),-cy*scale,cy*scale)
+  const floor=stageCam?.minZoom??MIN_ZOOM,scale=cap(destZoom*factor,floor,MAX_ZOOM)
+  // Pull past the wide stop to frame the entire run, even after a free pan.
+  if(inRun()&&!verifyOpen&&destZoom*factor<floor){overview=true;return}
+  if(scale===destZoom)return
+  overview=false
+  // Use the projection the pointer actually sees. Pan and scale ease together,
+  // so the entire ray through this pixel stays fixed, including mid-gesture.
+  const b=gl.getBoundingClientRect(),k=1-scale/zoom
+  toX=panX+(x-b.left-stageSize.cx)*k
+  toY=panY+(y-b.top-stageSize.cy)*k
   destZoom=scale
 }
 function inputs(){
   studyControls()
-  $('#resetZoom').onclick=()=>{toX=toY=0;destZoom=1;clearTip()}
+  $('#resetZoom').onclick=()=>{resetMagnification();clearTip()}
   $('.tape').onpointerdown=()=>{pointerOnTape=true}
   const releaseTape=()=>{if(pointerOnTape){pointerOnTape=false;dirty()}}
   window.addEventListener('pointerup',releaseTape)
@@ -198,7 +228,7 @@ function inputs(){
   let distance=0
   gl.onpointerdown=e=>{
     clearTip();gl.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
-    drag={x:e.clientX,y:e.clientY,dy:destYaw,dt:destTilt,moved:false,pan:e.shiftKey||destZoom>1.3&&e.pointerType==='touch',px:toX,py:toY}
+    drag={x:e.clientX,y:e.clientY,moved:false,touchPan:destZoom>1.3&&e.pointerType==='touch'}
   }
   gl.onpointermove=e=>{
     if(drag){
@@ -209,17 +239,21 @@ function inputs(){
         distance=d;drag.moved=true;return
       }
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-      if(Math.hypot(dx,dy)>4)drag.moved=true
-      if(drag.moved&&drag.pan){toX=drag.px+dx;toY=drag.py+dy}
-      else if(drag.moved){destYaw=drag.dy+dx*.006;destTilt=cap(drag.dt+dy*.005,-1.38,1.38)
-        // The 4 Streams stage orbits only where every pane still faces the lens.
-        if(fourUp&&pose===3&&view===0){destYaw=cap(destYaw,-.35,.82);destTilt=cap(destTilt,.06,.62)}}
+      if(!drag.moved&&Math.hypot(dx,dy)<=4)return
+      drag.moved=true;drag.x=e.clientX;drag.y=e.clientY
+      if(e.shiftKey||drag.touchPan){overview=false;toX+=dx;toY+=dy}
+      else{
+        destYaw+=dx*.006;destTilt=cap(destTilt+dy*.005,-1.38,1.38)
+        // Keep the text on the front face of the panes within view.
+        if(inRun())destYaw=cap(destYaw,-QS.turn-1.45,-QS.turn+1.45)
+      }
       return
     }
     if(e.pointerType==='touch')return
     const h=rayHit(e)
     if(!h){if(hoverHit)clearTip();return}
-    const id=h.id??-1,l=h.l??-1
+    // In the schematic, hovering must not move the layer away from the pointer.
+    const id=h.id??-1,l=inRun()?-1:h.l??-1
     if(id!==hoverExpert||l!==hoverLayer){hoverExpert=id;hoverLayer=l;dirty()}
     hoverHit=h;redraw=true
     gl.toggleAttribute('data-hot',true)
@@ -234,31 +268,36 @@ function inputs(){
     drag=null;pointers.clear()
   }
   gl.onpointerleave=clearTip
-  let wheel=0,lastWheel=0,lockUntil=0
+  let wheel=0,lastWheel=-Infinity,lockUntil=0,atLimit=false
   gl.addEventListener('wheel',e=>{
     e.preventDefault()
     const now=performance.now(),dt=now-lastWheel;lastWheel=now
-    if(now<lockUntil||transition){wheel=0;return}
+    if(dt>200)lockUntil=0
+    if(now<lockUntil||transition){wheel=0;atLimit=false;return}
     const dy=e.deltaY*(e.deltaMode?22:1)
     if(!dy)return
     // Pinch stays pure continuous magnification.
-    if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
-    const h=rayHit(e)
-    const canEnter=dy<0&&h&&(view===0||view===1)
-    const canExit=dy>0&&view===1
-    // Always zoom closer or farther first; only an extra push past the zoom limit crosses a granularity boundary.
-    if(canEnter&&destZoom>=1.58){
-      magnifyAround(Math.exp(-dy*.0012),e.clientX,e.clientY)
-      wheel=dt>180||wheel>0?dy:wheel+dy
-      if(-wheel>=48){enter(h);lockUntil=now+720;wheel=0}
-    }else if(canExit&&destZoom<=.82){
-      magnifyAround(Math.exp(-dy*.001),e.clientX,e.clientY)
-      wheel=dt>180||wheel<0?dy:wheel+dy
-      if(wheel>=48){back();lockUntil=now+720;wheel=0}
-    }else{
-      wheel=0
-      magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
+    if(e.ctrlKey){wheel=0;atLimit=false;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
+    // Momentum from reaching the stop must never open the next level.
+    if(dt>200){wheel=0;atLimit=destZoom===MAX_ZOOM&&zoom>MAX_ZOOM-.01}
+    if(dy>0)atLimit=false
+    const opening=dy<0&&atLimit&&destZoom===MAX_ZOOM&&!inRun()&&view<2
+    const closing=dy>0&&(view===1||verifyOpen)&&destZoom<=MIN_ZOOM
+    if(opening||closing){
+      wheel+=dy
+      if(Math.abs(wheel)<48)return
+      wheel=0;atLimit=false
+      if(opening){
+        const h=rayHit(e)
+        if(!h)return
+        enter(h)
+        if(scopeState)$('#map').lock=now+400
+      }else back()
+      lockUntil=now+720
+      return
     }
+    wheel=0
+    magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
   },{passive:false})
   $('#layers').onpointerover=e=>{const b=e.target.closest('[data-layer]');if(b&&spineDrag===null){hoverLayer=+b.dataset.layer;dirty()}}
   $('#layers').onpointerleave=clearTip

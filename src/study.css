@@ -87,9 +87,10 @@
 #resetZoom{position:absolute;z-index:3;top:calc(var(--head) + 10px);right:calc(var(--insp) + 2*var(--gap) + var(--pad));font:400 12px var(--mono);padding:10px;background:#22211ff0;border-radius:12px}
 .cinema #resetZoom{right:var(--pad)}
 .magnified:not(.studying) #heading{background:#11100fd9;box-shadow:var(--shadow-md);backdrop-filter:var(--blur);padding:10px 14px;border-radius:14px}
-.magnified #heading h1,.magnified #heading #subtitle,.studying #resetZoom{display:none}
+.magnified #heading:has(#crumb button) :is(h1,#subtitle),.studying #resetZoom{display:none}
 .magnified #microbar{margin-top:4px}
-.magnified #heading:not(:has(#crumb button)){display:none}
+/* Keep the measured subtitle in place so zooming never reframes the camera. */
+.magnified #heading:not(:has(#crumb button)){visibility:hidden;padding:0}
 @media(max-width:940px){
   #resetZoom{top:65px;right:12px}
   .brand .name{display:flex}

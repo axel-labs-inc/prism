@@ -609,9 +609,10 @@ body.verifying #heading,body.verifying #legend{opacity:0;pointer-events:none}
 #resetZoom{position:absolute;z-index:3;top:calc(var(--head) + 10px);right:calc(var(--insp) + 2*var(--gap) + var(--pad));font:400 12px var(--mono);padding:10px;background:#22211ff0;border-radius:12px}
 .cinema #resetZoom{right:var(--pad)}
 .magnified:not(.studying) #heading{background:#11100fd9;box-shadow:var(--shadow-md);backdrop-filter:var(--blur);padding:10px 14px;border-radius:14px}
-.magnified #heading h1,.magnified #heading #subtitle,.studying #resetZoom{display:none}
+.magnified #heading:has(#crumb button) :is(h1,#subtitle),.studying #resetZoom{display:none}
 .magnified #microbar{margin-top:4px}
-.magnified #heading:not(:has(#crumb button)){display:none}
+/* Keep the measured subtitle in place so zooming never reframes the camera. */
+.magnified #heading:not(:has(#crumb button)){visibility:hidden;padding:0}
 @media(max-width:940px){
   #resetZoom{top:65px;right:12px}
   .brand .name{display:flex}
@@ -1092,7 +1093,7 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 <section><small>RTX 4090 · Gate 3A · 8994a3c6 · shot 5</small><p>DeepSeek V4.1 Flash 748B native MXFP4, below the Pod precision floor. Pelican SVG decode <code>77.94 tok/s</code>, end to end <code>69.22 tok/s</code>. EngineCore peak <code>246.73 GiB</code> on a <code>755.20 GiB</code> host, observed swap <code>0 B</code>.</p></section>
 <section><small>RTX PRO 6000 · M25 · Live Telemetry Tap</small><p>The Qwen4 traces in Prism are real GPU recordings from our C++/CUDA Qwen4-35B-A3B-FP8 engine with measured rates of <code>199.80</code> and <code>199.60 tok/s</code> in the detached comparison. The recordings include routing shares and final residual samples; where those older traces lack GDN or SwiGLU values, Prism shows labelled worked examples. Shapes, gate illustrations and motion timing are schematic.</p></section>
 <section><small>Credits &amp; Research</small><p>Visual inspiration from <a href="https://sashasaw.github.io/qwen-atlas/" target="_blank" rel="noopener">qwen-atlas by @SashaSawX</a>; live telemetry framing inspired by <a href="https://github.com/raspy135/SmallTide" target="_blank" rel="noopener">SmallTide</a>. Read more at <a href="https://axel-labs.com/research" target="_top">axel-labs.com/research</a>.</p></section></dialog>
-<dialog id="keys" closedby="any" tabindex="-1"><div class="row"><h2>Controls</h2><button class="tool close" title="Close"></button></div><p class="note">Drag to orbit. Click, scroll in or press Enter to open a layer. Pick the state, router or any expert to examine it. Scroll out, press Esc or use the path to return. Pinch for magnification.</p>
+<dialog id="keys" closedby="any" tabindex="-1"><div class="row"><h2>Controls</h2><button class="tool close" title="Close"></button></div><p class="note">Drag to orbit. Hold Shift mid-drag to pan, then release it to keep orbiting. Scroll to zoom at the pointer. Click to inspect a detail, or in the layer recording, pause at 10× and scroll in again. Scroll out or press Esc to go back.</p>
 <p><span class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span>Switch views</p>
 <p><span class="k"><kbd>Space</kbd></span>Play or pause</p>
 <p><span class="k"><kbd aria-label="Left arrow"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8H3M7 3.5 2.5 8 7 12.5"/></svg></kbd><kbd aria-label="Right arrow"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10.5M9 3.5 13.5 8 9 12.5"/></svg></kbd></span>Step one token</p>
@@ -1103,7 +1104,7 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 <p><span class="k"><kbd>I</kbd></span>Cinema mode</p>
 <p><span class="k"><kbd>R</kbd></span>Reset camera</p>
 <p><span class="k"><kbd>Esc</kbd></span>Back one level</p>
-<p class="note">Select the input token to explore its embedding. Use the arrow keys to browse rows and weights. Press T to trace one token. Shift-click a token on the strip to compare it with the selected one. Select a sparse-attention layer to see its attention beams over the strip. Use Biography to read every token an expert handled. Use Route map to see every recorded decision at once. Pinch or Control-scroll to magnify around the cursor. Shift-drag to pan. Drag or scroll the spine to change layers. Select a point to inspect its coordinates, then use the arrow keys. Scroll Observations to review earlier tokens. Drop Prism v1 JSON anywhere. Open the speed control and select Live to catch up. Green underlines mark draft acceptance. Pink marks a target token. Playback samples up to 30 historical paths for dense windows. Each fiber connects the same route rank across layers. The connecting curves and pulse speeds are schematic.</p></dialog>
+<p class="note">Select the input token to explore its embedding. Use the arrow keys to browse rows and weights. Press T to trace one token. Shift-click a token on the strip to compare it with the selected one. Select a sparse-attention layer to see its attention beams over the strip. Use Biography to read every token an expert handled. Use Route map to see every recorded decision at once. Pinch or Control-scroll to zoom without changing levels. Drag or scroll the spine to change layers. Select a point to inspect its coordinates, then use the arrow keys. Scroll Observations to review earlier tokens. Drop Prism v1 JSON anywhere. Open the speed control and select Live to catch up. Green underlines mark draft acceptance. Pink marks a target token. Playback samples up to 30 historical paths for dense windows. Each fiber connects the same route rank across layers. The connecting curves and pulse speeds are schematic.</p></dialog>
 <div id="notice" role="status" hidden></div>
 <div id="tour" hidden role="dialog" aria-labelledby="tourTitle"><div class="row"><small id="tourStep"></small><span id="tourDots"></span></div><h2 id="tourTitle"></h2><p id="tourBody"></p><div id="tourFacts"><small></small><span></span><small></small><span></span></div><div class="row"><span id="tourToken"></span><button id="tourSkip">Skip</button><button id="tourNext" class="bone">Next</button></div></div>
 
@@ -6500,8 +6501,8 @@ function backbone(){
     tag(left,(writes()?showText(readText()):tokenLabel(selected())).slice(0,12),G,-.12,-1.31,'input')
     tag(right,showText(writes()?selected().text:selected().probs?.[0]?.text??rows[at+1]?.text).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
     tag([plate(focus),lift(focus)+g.h+.03,-g.d+.01],layerName(focus,mobile),G,0,.86)
-    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
-    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94)
+    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45,g.deep&&!capture?'embedding':'')
+    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94,g.deep&&!capture?'lm':'')
     if(!mobile&&switches.tree&&activeTree().parents)tag([right[0]+2,0,0],simulation()?'M-007 v3':'Verify',G,.64,1.73)
   }
   opacity=1
@@ -7358,7 +7359,7 @@ function size(){
 function aim(){
   const narrow=stageSize.w<600
   const [y,t]=view===0?[[narrow?.71:.63,narrow?.415:.32],[1.49,.07],[.7,.46],[.72,.1]][pose]:[[0,0],[micro==='router'?.32:micro==='state'?.33:.48,micro==='state'?.49:micro==='router'?.095:.232],[.2,.19],[.32,.5]][view]
-  destYaw=y;destTilt=t;destZoom=1;toX=toY=0
+  destYaw=y;destTilt=t;resetMagnification()
 }
 function camera(){
   const {w,h,ratio}=stageSize,small=w<600
@@ -7371,7 +7372,7 @@ function camera(){
   let cx=fw/2+panX,cy=inset.t+fh/2+shift+panY,D=54,tg=[0,0,0],sc=scale
   // The 4-stream stage takes over the framing by weight: look-at target, distance and scale all blend toward it.
   if(stageCam){const c=stageCamera(scale,cx,cy);cx=c.cx;cy=c.cy;D=c.D;tg=c.T;sc=c.scale}
-  stageSize.scale=sc
+  Object.assign(stageSize,{scale:sc,cx,cy})
   // Subtle telephoto perspective anchored at the target plane (z_eye = -D): preserves exact (scale, cx, cy)
   // while gently tapering distant layers so long stacks never trigger the orthographic reverse-perspective illusion.
   const near=2,far=220,k=near/(D*sc)
@@ -7532,7 +7533,6 @@ function frame(ms){
   const dt=cap((ms-rawTime)/1000,0,.1);rawTime=ms
   if(!$('#traceLoad').hidden)return
   if(!inRun()){tick(ms);bioTick(ms)}
-  streamsTick(ms)
   if(fourUp&&view===0&&depth<.02&&!reduced)redraw=true
   if(transition){
     const {from,to,start,duration}=transition,u=cap((ms-start)/duration)
@@ -7541,17 +7541,23 @@ function frame(ms){
     dirty()
   }
   if(playing&&!reduced)frameT+=dt
-  const delta=Math.abs(panX-toX)+Math.abs(panY-toY)+Math.abs(yaw-destYaw)+Math.abs(tilt-destTilt)+Math.abs(zoom-destZoom)
-  if(delta>1e-5){
-    const ease=reduced?1:1-Math.exp(-dt*(drag?35:9))
-    panX=mix(panX,toX,ease);panY=mix(panY,toY,ease)
-    yaw=mix(yaw,destYaw,ease);tilt=mix(tilt,destTilt,ease);zoom=mix(zoom,destZoom,ease);redraw=true
-  }
   if(Math.abs(inset.r-insetTo.r)+Math.abs(inset.b-insetTo.b)+Math.abs(inset.t-insetTo.t)>.05){
     const ease=reduced?1:1-Math.exp(-dt*8.5)
     for(const k in inset)inset[k]=mix(inset[k],insetTo[k],ease)
     redraw=true
   }else Object.assign(inset,insetTo)
+  // Fit the run using this frame's angles, including when reduced motion snaps
+  // directly to Verify. A stale fit moves the first point the user zooms into.
+  const ease=reduced?1:1-Math.exp(-dt*(drag?35:9))
+  if(yaw!==destYaw||tilt!==destTilt){
+    const t=Math.abs(yaw-destYaw)+Math.abs(tilt-destTilt)<1e-5?1:ease
+    yaw=mix(yaw,destYaw,t);tilt=mix(tilt,destTilt,t);redraw=true
+  }
+  streamsTick(ms)
+  if(panX!==toX||panY!==toY||zoom!==destZoom){
+    const t=Math.abs(panX-toX)+Math.abs(panY-toY)+Math.abs(zoom-destZoom)<1e-5?1:ease
+    panX=mix(panX,toX,t);panY=mix(panY,toY,t);zoom=mix(zoom,destZoom,t);redraw=true
+  }
   if(changed||redraw||playing&&!reduced)paint(frameT)
 }
 
@@ -7582,10 +7588,24 @@ function dive(kind,i=0){
   else chosen=-1
   grow(2)
 }
-function back(){if(tour){endTour();return}if(verifyOpen){toggleVerify(false);return}if(scopeState){scopeBack();return}if(compare){endCompare();return}if(view===1&&micro)changeView(1);else if(view!==0)changeView(0);else reset()}
+function back(){
+  if(tour)return endTour()
+  if(verifyOpen)return toggleVerify(false)
+  if(scopeState)return scopeBack()
+  if(compare)return endCompare()
+  if(view===1&&micro)return changeView(1)
+  if(view===1&&returnRun?.directLayer)return resumeStreams()
+  if(view!==0)return changeView(0)
+  reset()
+}
 function enter(h){
   if(h?.verify){toggleVerify();return}
-  if(inRun()){if(h?.lane!=null)chooseLane(h.lane,true);return}
+  if(inRun()){
+    if(h?.lane!=null)return chooseLane(h.lane,true)
+    if(h?.l!==undefined)return inspectLayers(()=>{returnRun.directLayer=true;setLayer(h.l,true)})
+    if(h)return inspectLayers(()=>openHit({...h,fromRun:true}))
+    return
+  }
   if(h&&h.l===undefined&&(!h.kind||micro)){
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
@@ -7602,6 +7622,8 @@ function cueFor(h){
   const t=h.title??''
   if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
   if(h.stage)return h.lane!=null?'Click to pause and inspect':''
+  if(inRun())return 'Inspect in the separate 1 GPU recording'
+  if(t==='LM head')return selected()?.logitLens?'Click to open the logit lens':'Click to read the residual'
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
@@ -7632,15 +7654,16 @@ function tipContent(h){
 }
 
 
+const labelParts={input:'Input token',lm:'LM head',embedding:'Embedding',verify:'Verify · DSpark'}
 function rayHit(e){
   if(transition)return
-  // The floating label is redrawn on every token. Hit-test it from the stable
-  // stage so the text itself, as well as the lens beneath it, opens the lookup.
+  // Floating labels are redrawn on every token. Resolve them from the stable stage.
   if(view===0&&switches.labels){
-    const box=$('.tag.input')?.getBoundingClientRect()
-    if(box&&e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom+16){
-      const port=picks.find(m=>m.userData.title==='Input token')
-      if(port)return {...port.userData,p:port.position.toArray()}
+    for(const el of all('.tag.input,.tag.lm,.tag.embedding,.tag.verify')){
+      const box=el.getBoundingClientRect()
+      if(!box.width||e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom+(el.classList.contains('input')?16:0))continue
+      const part=picks.find(m=>m.userData.title===labelParts[el.classList[1]])
+      if(part)return {...part.userData,p:part.position.toArray()}
     }
   }
   const b=gl.getBoundingClientRect()
@@ -7663,18 +7686,26 @@ function play(){
   runClock=timeOrigin();pause(false)
 }
 function reset(){dismissScope();drag=null;clearTip();chosen=-1;if(inRun())toggleVerify(false);pose=inRun()?3:0;aim();options();dirty()}
-let panX=0,panY=0,toX=0,toY=0
+let panX=0,panY=0,toX=0,toY=0,overview=false
+const MIN_ZOOM=.72,MAX_ZOOM=10
+function resetMagnification(){overview=false;toX=toY=0;destZoom=1}
 function magnifyAround(factor,x,y){
   clearTip()
-  const b=gl.getBoundingClientRect(),cx=(stageSize.w-inset.r)/2,cy=inset.t+(stageSize.h-inset.t-inset.b)*.55
-  const scale=cap(destZoom*factor,stageCam?.minZoom??.72,10)
-  toX=scale<=1?0:cap(toX+(x-b.left-cx-toX)*(1-scale/destZoom),-cx*scale,cx*scale)
-  toY=scale<=1?0:cap(toY+(y-b.top-cy-toY)*(1-scale/destZoom),-cy*scale,cy*scale)
+  const floor=stageCam?.minZoom??MIN_ZOOM,scale=cap(destZoom*factor,floor,MAX_ZOOM)
+  // Pull past the wide stop to frame the entire run, even after a free pan.
+  if(inRun()&&!verifyOpen&&destZoom*factor<floor){overview=true;return}
+  if(scale===destZoom)return
+  overview=false
+  // Use the projection the pointer actually sees. Pan and scale ease together,
+  // so the entire ray through this pixel stays fixed, including mid-gesture.
+  const b=gl.getBoundingClientRect(),k=1-scale/zoom
+  toX=panX+(x-b.left-stageSize.cx)*k
+  toY=panY+(y-b.top-stageSize.cy)*k
   destZoom=scale
 }
 function inputs(){
   studyControls()
-  $('#resetZoom').onclick=()=>{toX=toY=0;destZoom=1;clearTip()}
+  $('#resetZoom').onclick=()=>{resetMagnification();clearTip()}
   $('.tape').onpointerdown=()=>{pointerOnTape=true}
   const releaseTape=()=>{if(pointerOnTape){pointerOnTape=false;dirty()}}
   window.addEventListener('pointerup',releaseTape)
@@ -7695,7 +7726,7 @@ function inputs(){
   let distance=0
   gl.onpointerdown=e=>{
     clearTip();gl.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
-    drag={x:e.clientX,y:e.clientY,dy:destYaw,dt:destTilt,moved:false,pan:e.shiftKey||destZoom>1.3&&e.pointerType==='touch',px:toX,py:toY}
+    drag={x:e.clientX,y:e.clientY,moved:false,touchPan:destZoom>1.3&&e.pointerType==='touch'}
   }
   gl.onpointermove=e=>{
     if(drag){
@@ -7706,17 +7737,21 @@ function inputs(){
         distance=d;drag.moved=true;return
       }
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-      if(Math.hypot(dx,dy)>4)drag.moved=true
-      if(drag.moved&&drag.pan){toX=drag.px+dx;toY=drag.py+dy}
-      else if(drag.moved){destYaw=drag.dy+dx*.006;destTilt=cap(drag.dt+dy*.005,-1.38,1.38)
-        // The 4 Streams stage orbits only where every pane still faces the lens.
-        if(fourUp&&pose===3&&view===0){destYaw=cap(destYaw,-.35,.82);destTilt=cap(destTilt,.06,.62)}}
+      if(!drag.moved&&Math.hypot(dx,dy)<=4)return
+      drag.moved=true;drag.x=e.clientX;drag.y=e.clientY
+      if(e.shiftKey||drag.touchPan){overview=false;toX+=dx;toY+=dy}
+      else{
+        destYaw+=dx*.006;destTilt=cap(destTilt+dy*.005,-1.38,1.38)
+        // Keep the text on the front face of the panes within view.
+        if(inRun())destYaw=cap(destYaw,-QS.turn-1.45,-QS.turn+1.45)
+      }
       return
     }
     if(e.pointerType==='touch')return
     const h=rayHit(e)
     if(!h){if(hoverHit)clearTip();return}
-    const id=h.id??-1,l=h.l??-1
+    // In the schematic, hovering must not move the layer away from the pointer.
+    const id=h.id??-1,l=inRun()?-1:h.l??-1
     if(id!==hoverExpert||l!==hoverLayer){hoverExpert=id;hoverLayer=l;dirty()}
     hoverHit=h;redraw=true
     gl.toggleAttribute('data-hot',true)
@@ -7731,31 +7766,36 @@ function inputs(){
     drag=null;pointers.clear()
   }
   gl.onpointerleave=clearTip
-  let wheel=0,lastWheel=0,lockUntil=0
+  let wheel=0,lastWheel=-Infinity,lockUntil=0,atLimit=false
   gl.addEventListener('wheel',e=>{
     e.preventDefault()
     const now=performance.now(),dt=now-lastWheel;lastWheel=now
-    if(now<lockUntil||transition){wheel=0;return}
+    if(dt>200)lockUntil=0
+    if(now<lockUntil||transition){wheel=0;atLimit=false;return}
     const dy=e.deltaY*(e.deltaMode?22:1)
     if(!dy)return
     // Pinch stays pure continuous magnification.
-    if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
-    const h=rayHit(e)
-    const canEnter=dy<0&&h&&(view===0||view===1)
-    const canExit=dy>0&&view===1
-    // Always zoom closer or farther first; only an extra push past the zoom limit crosses a granularity boundary.
-    if(canEnter&&destZoom>=1.58){
-      magnifyAround(Math.exp(-dy*.0012),e.clientX,e.clientY)
-      wheel=dt>180||wheel>0?dy:wheel+dy
-      if(-wheel>=48){enter(h);lockUntil=now+720;wheel=0}
-    }else if(canExit&&destZoom<=.82){
-      magnifyAround(Math.exp(-dy*.001),e.clientX,e.clientY)
-      wheel=dt>180||wheel<0?dy:wheel+dy
-      if(wheel>=48){back();lockUntil=now+720;wheel=0}
-    }else{
-      wheel=0
-      magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
+    if(e.ctrlKey){wheel=0;atLimit=false;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
+    // Momentum from reaching the stop must never open the next level.
+    if(dt>200){wheel=0;atLimit=destZoom===MAX_ZOOM&&zoom>MAX_ZOOM-.01}
+    if(dy>0)atLimit=false
+    const opening=dy<0&&atLimit&&destZoom===MAX_ZOOM&&!inRun()&&view<2
+    const closing=dy>0&&(view===1||verifyOpen)&&destZoom<=MIN_ZOOM
+    if(opening||closing){
+      wheel+=dy
+      if(Math.abs(wheel)<48)return
+      wheel=0;atLimit=false
+      if(opening){
+        const h=rayHit(e)
+        if(!h)return
+        enter(h)
+        if(scopeState)$('#map').lock=now+400
+      }else back()
+      lockUntil=now+720
+      return
     }
+    wheel=0
+    magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
   },{passive:false})
   $('#layers').onpointerover=e=>{const b=e.target.closest('[data-layer]');if(b&&spineDrag===null){hoverLayer=+b.dataset.layer;dirty()}}
   $('#layers').onpointerleave=clearTip
@@ -8378,6 +8418,7 @@ function scopeBack(){
     if(child.type==='compare'&&scopeState.type==='lookup')endCompare()
     alignScope();dirty()
   }
+  else if(returnRun&&scopeState.meta.fromRun)resumeStreams()
   else dismissScope()
 }
 function alignScope(){
@@ -8419,7 +8460,8 @@ function openHit(h){
   if(h.node!==undefined)return inspectPoint('tree',h.node)
   if(h.id!==undefined)return inspectPoint('routes',h.id)
   const t=h.title
-  if(t==='Input token'||t==='Embedding'||t==='Embedding & PLE')return inspectPoint('lookup',t==='Input token'?0:1)
+  if(t==='Input token'||t==='Embedding'||t==='Embedding & PLE')return inspectPoint('lookup',t==='Input token'?0:1,{fromRun:h.fromRun})
+  if(t==='LM head')return selected()?.logitLens?inspectPoint('lens',source.layers.length-1,{fromRun:h.fromRun}):inspectPoint('residual',0,h)
   const matrix={'Gate projection':'gate','Up projection':'up','Down projection':'down','Input vector':'input'}
   if(matrix[t])return inspectPoint(matrix[t],-1)
   if(h.engram!==undefined)return openEngram(h.engram)
@@ -8594,7 +8636,7 @@ function drawScope(){
   const table=ss.type==='lookup'&&source.embeddings
   $('#proven').title=table?[table.checkpoint,table.revision,table.tensor].join(' · '):''
   $('#scope').dataset.view=f.custom?ss.type:''
-  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
+  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(ss.meta.fromRun?'4 Streams':micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
   ss.title=f.sections?.[ss.i]?.title??f.name
   $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
@@ -8988,12 +9030,24 @@ function scopeControls(){
     }
   }
   map.onlostpointercapture=()=>draggingMap=false
-  function magnify(factor){
+  function magnify(factor,e){
     const limit=Math.min(256,2**Math.floor(Math.log2(Math.max(field.width,field.height))))
-    scopeState.mag=cap(scopeState.mag*factor,1,Math.max(1,limit))
+    const mag=cap(scopeState.mag*factor,1,Math.max(1,limit))
+    if(e&&heatBounds&&mag!==scopeState.mag){
+      // Anchor to the nearest whole cell. Keep 4×4 capture blocks aligned in renderGrid.
+      const r=map.getBoundingClientRect(),{left,top,xs,ys,x0,y0,nx,ny}=heatBounds
+      const u=(e.clientX-r.left-left)/(xs*nx),v=(e.clientY-r.top-top)/(ys*ny)
+      if(u>=0&&u<1&&v>=0&&v<1){
+        select(e)
+        const w=Math.ceil(field.width/mag),h=Math.ceil(field.height/mag)
+        scopeState.window={nx:w,ny:h,x0:cap(x0+Math.floor(u*nx)-Math.floor(u*w),0,field.width-w),
+          y0:cap(y0+Math.floor(v*ny)-Math.floor(v*h),0,field.height-h)}
+      }
+    }
+    scopeState.mag=mag
     renderSample()
   }
-  map.ondblclick=()=>{if(!field.custom&&!field.tile)magnify(2)}
+  map.ondblclick=e=>{if(!field.custom&&!field.tile)magnify(2,e)}
   map.onwheel=e=>{
     e.preventDefault()
     if(scopeState?.type==='lookup'&&scopeState===renderedScope&&scopeState.i===0){
@@ -9015,7 +9069,7 @@ function scopeControls(){
     if(Math.abs(e.deltaY)<1||performance.now()<(map.lock??0))return
     map.lock=performance.now()+170
     if(e.deltaY>0&&scopeState.mag===1){scopeBack();return}
-    if(!field.custom&&!field.tile)magnify(e.deltaY<0?2:.5)
+    if(!field.custom&&!field.tile)magnify(e.deltaY<0?2:.5,e)
   }
   $('#coord').oninput=e=>{
     if(scopeState?.type!=='lookup'||!e.target.value)return
@@ -11205,7 +11259,7 @@ function stageRegion(){
   if(capture)return {l:40,r:right-40,t:top,b:h-34,nx:capBox.r+28,ny:capBox.b+22}
   const sb=stage.getBoundingClientRect(),edge=(sel,side)=>{const e=$(sel),r=e&&!e.hidden&&e.offsetWidth?e.getBoundingClientRect():null;return r?r[side]-sb.top:null}
   // With Verify expanded the heading steps back, so the tree may rise to just under the telemetry pill.
-  const sub=verifyOpen?edge('.tele','bottom'):edge('#subtitle','bottom'),opt=edge('#options','top')
+  const sub=verifyOpen?edge('.tele','bottom'):edge('#subtitle','bottom'),opt=(!verifyOpen&&edge('#legend','top'))||edge('#options','top')
   const t=Math.max(top,sub==null?top:sub+(verifyOpen?22:28))
   // On short windows, reclaim the spare margin above the controls before shrinking the stage to zero.
   const b=Math.min(Math.max(h-inset.b-34,t+120),opt==null?h:opt-22)
@@ -11245,12 +11299,13 @@ function orbitFitScale(keys,full=true,tight=false){
 }
 // Explorer framing at one pose: the biggest stage that clears the heading's text on the left and the telemetry pill
 // above it, sitting on the pose bar. Returns the scale and where the orbit target lands on screen.
+const explorerD=QS.D*2
 function explorerFit(yaw,tilt){
-  const L=stageLayout(),f=projector(yaw,tilt,QS.D,L.center),R=stageRegion(),sb=stage.getBoundingClientRect(),rg=document.createRange()
+  const L=stageLayout(),f=projector(yaw,tilt,explorerD,L.center),R=stageRegion(),sb=stage.getBoundingClientRect(),rg=document.createRange()
   const ext=sel=>{const e=$(sel);if(!e||e.hidden||!e.offsetWidth)return null;rg.selectNodeContents(e);const r=rg.getBoundingClientRect();return r.width?r:null}
   const headR=Math.max(0,...['h1','#subtitle','#crumb'].map(ext).filter(Boolean).map(r=>r.right-sb.left))+28
   const tele=$('.tele')?.getBoundingClientRect(),t0=tele?tele.bottom-sb.top+26:R.t
-  const pts=[]
+  const pts=[[L.V-1,0,-1]]
   for(const p of L.panes){for(let i=0;i<=4;i++)pts.push(paneAt(p,QS.W*i/4,QS.capH));for(const u of [0,QS.W])pts.push(paneAt(p,u,-QS.textH));pts.push([p.port[0],laneY(),p.port[2]])}
   const P=pts.map(f),minx=Math.min(...P.map(p=>p[0])),maxx=Math.max(...P.map(p=>p[0])),miny=Math.min(...P.map(p=>p[1]))
   const fits=(s,cx,cy)=>P.every(([px,py])=>{const x=cx+s*px,y=cy-s*py;return y>=(x<headR?R.t:t0)})
@@ -11266,12 +11321,12 @@ function explorerFit(yaw,tilt){
 // Pull back from the output panes far enough to see the input, stack, Verify and every lane.
 // A longer camera distance keeps the near end of the stack from filling the frame.
 function streamsOverview(L,R,scale){
-  const pts=stagePoints(L),D=QS.D*2,g=lattice()
+  const pts=stagePoints(L),g=lattice()
   pts.push([plate(0)-4.25,0,0])
   for(const l of [0,39])for(const y of [-g.h-1,g.h+1])for(const z of [-g.d,g.d])pts.push([plate(l),y,z])
-  const {x0,x1,y0,y1}=boxOf(pts,projector(yaw,tilt,D,L.center))
-  const fit=Math.min((R.r-R.l)/(x1-x0),(R.b-R.t)/(y1-y0),scale*.72)
-  return {D,yaw,tilt,minZoom:fit/scale,at:[(R.l+R.r-fit*(x0+x1))/2,(R.t+R.b+fit*(y0+y1))/2]}
+  const {x0,x1,y0,y1}=boxOf(pts,projector(yaw,tilt,explorerD,L.center))
+  const fit=Math.min((R.r-R.l)/(x1-x0),(R.b-R.t)/(y1-y0),scale*MIN_ZOOM)
+  return {yaw,tilt,minZoom:fit/scale,at:[(R.l+R.r-fit*(x0+x1))/2,(R.t+R.b+fit*(y0+y1))/2]}
 }
 // Framings the camera blends between: the four panes (fan) and Expanded Verify (the tree, owning the stage).
 function fanFrame(yaw,tilt,D,scale,tight=false){
@@ -11430,7 +11485,7 @@ function stageStatic(right){
   const n=x=>x.toLocaleString('en-US')
   pick([V,0,0],[.4,2,2],{stage:true,verify:true,title:'Verify · DSpark',dims:C4.concurrency+' streams · lockstep rounds',desc:'Each round, DSpark offers 1 to 7 draft tokens per stream and the target model checks all four chains and adds its own token in one batched forward pass. Accepted tokens leave on that stream’s rail; rejected drafts die here.',metric:n(C4.rejected)+' of '+n(C4.offered)+' offered drafts rejected · every word recorded'})
   if(vcOpen>.5)pick(treeCentre(),[TR.x0+8*TR.dx+TR.gap+TR.tail+1.2,4.8,1.6],{stage:true,verify:true,title:'Expanded Verify',dims:'Root, D01 to D07, Target · 4 streams',desc:'Recorded verification rounds: drafts grow along each track, accepted drafts turn green, rejected drafts bend off on rose arcs with their recorded words, and the target’s own token lights the Target orb.',metric:'Slow motion · recorded rounds'})
-  if(vcOpen<.5)tag([V,1.05,-.95],'Verify',G,.2,.95)
+  if(vcOpen<.5)tag([V,1.05,-.95],'Verify',G,.2,.95,capture?'':'verify')
   ghost=g
   if(stagePane>.5&&vcOpen<.5)for(const p of stageLayout().panes){
     const s=C4.streams[p.k]
@@ -12034,7 +12089,8 @@ function toggleVerify(on=!verifyOpen){
   if(on){replay.previousRate=replay.rate;setRunRate(.01)}
   else setRunRate(replay.previousRate??1)
   $('[data-pose="3"]')?.setAttribute('aria-pressed',String(!on))
-  if(on){destYaw=.2;destTilt=.12;destZoom=1;toX=toY=0}else aim()
+  clearTip()
+  if(on){destYaw=.2;destTilt=.12;resetMagnification()}else aim()
   document.body.classList.toggle('verifying',on)
   $('[data-verify]')?.setAttribute('aria-pressed',String(on))
   dirty()
@@ -12057,26 +12113,29 @@ function streamsTick(ms){
   if(stagePane!==was)dirty()
   const vo=vcOpen
   vcCam=reduced?+verifyOpen:vcCam+((verifyOpen?1:0)-vcCam)*(1-Math.exp(-dt*5.5))
-  vcOpen=vcCam<.002?0:vcCam
+  vcOpen=vcCam<.002?0:vcCam>.998?1:vcCam
   // The backbone steps back with the zoom: rebuild while it is moving.
   if(vcOpen!==vo&&Math.abs(vcOpen-vo)>1e-4||vcOpen>0&&vo===0||vcOpen===0&&vo>0)dirty()
   if(pose===3&&view===0){
+    // Measure the run's own heading and geometry, including on return from the microscope.
+    if(changed)rebuild()
     // Fit the free frame beside the open drawer; refit only when the frame itself changes, never while orbiting.
     const g=stageRegion(),key=[g.l,g.r,g.t,g.b,stageSize.w,stageSize.h].map(Math.round).join('|')
-    if(key!==interactiveKey){interactiveKey=key;interactiveScale=explorerFit(...QS.aim)??{scale:orbitFitScale([QS.aim],false)}}
-    const L=stageLayout(),fan={T:L.center,scale:interactiveScale.scale,at:interactiveScale.at}
+    if(key!==interactiveKey){interactiveKey=key;interactiveScale=explorerFit(...QS.aim)??fanFrame(...QS.aim,explorerD)}
+    const L=stageLayout(),fan=interactiveScale
+    // Holding distance and target steady keeps the cursor anchored at every depth.
+    // Reframing the full model is a separate action at the outer stop.
+    let wide=fan.wide
+    if(!wide||wide.yaw!==yaw||wide.tilt!==tilt)wide=fan.wide=streamsOverview(L,g,fan.scale)
+    if(overview){
+      destZoom=wide.minZoom
+      toX=wide.at[0]-fan.at[0];toY=wide.at[1]-fan.at[1]
+    }
     if(vcOpen>0){
-      const C=treeFrame(yaw,tilt,QS.D),e=easing(vcOpen),at0=fan.at??fanFrame(yaw,tilt,QS.D,fan.scale).at
-      stageCam={w:1,D:QS.D,T:fan.T.map((v,i)=>mix(v,C.T[i],e)),scale:Math.exp(mix(Math.log(fan.scale),Math.log(C.scale),e)),at:[mix(at0[0],C.at[0],e),mix(at0[1],C.at[1],e)]}
+      const C=treeFrame(yaw,tilt,QS.D),e=easing(vcOpen)
+      stageCam={w:1,D:mix(explorerD,QS.D,e),T:L.center.map((v,i)=>mix(v,C.T[i],e)),scale:Math.exp(mix(Math.log(fan.scale),Math.log(C.scale),e)),at:fan.at.map((v,i)=>mix(v,C.at[i],e))}
     }else{
-      let wide=interactiveScale.wide
-      if(!wide||wide.yaw!==yaw||wide.tilt!==tilt)wide=interactiveScale.wide=streamsOverview(L,g,fan.scale)
-      // Stay at the overview across resizes and rotations, even when the limiting axis changes.
-      if(destZoom===stageCam?.minZoom||destZoom<wide.minZoom)destZoom=wide.minZoom
-      const t=cap((1-(reduced?destZoom:zoom))/(1-wide.minZoom))
-      const at=fan.at??fanFrame(yaw,tilt,QS.D,fan.scale).at
-      stageCam={w:1,T:fan.T,scale:fan.scale,minZoom:wide.minZoom,D:mix(QS.D,wide.D,t),
-        at:[mix(at[0],wide.at[0],t),mix(at[1],wide.at[1],t)]}
+      stageCam={w:1,D:explorerD,T:L.center,scale:fan.scale,at:fan.at,minZoom:wide.minZoom}
     }
   }else stageCam=null
 }
@@ -12199,12 +12258,17 @@ function runStack(){
   const g=lattice(),start=plate(0)-1.98,end=plate(39)+1.89
   const port=[start,0,0],head=[end,0,0],right=[end+.96,0,0]
   slab(port,.38,1.89,1.58,G,.86,22);slab(head,.37,1.69,1.35,A,.92,21)
-  tag(port,'Embedding',G,-.8,3);tag(head,'LM head',A,0,3)
+  tag(port,'Embedding',G,-.8,3,'embedding');tag(head,'LM head',A,0,3,'lm')
   const input=[start-2.27,0,0]
   lens(input,G,7);lens(right,A,8)
+  const output={title:'LM head',desc:'The head scores vocabulary candidates. The logit lens shows how those scores change across layers.'}
+  pick(head,[.4,3.4,2.7],output);pick(right,[.6,.6,.6],output)
+  pick(port,[.4,3.8,3.16],{title:'Embedding',desc:'The embedding table turns each input token into a vector.'})
+  pick(input,[.8,.8,.8],{title:'Input token',desc:'A token ID selects one row of the embedding table.'})
   for(let l=0;l<40;l++){
     const x=plate(l),c=arch().engram.includes(l)?G:attnLayer(l)?A:W
     slab([x,0,0],.254,g.h,g.d,c,c===W?.53:1)
+    pick([x,0,0],[.254,g.h*2,g.d*2],{l,title:layerName(l),desc:deepLayerDesc(l)})
     for(let id=0;id<arch().E;id++)dot(cell(l,id),c,2.6,.28)
   }
   if(switches.fibers)for(let j=0;j<32;j++){
@@ -12243,11 +12307,18 @@ function mountRun(c4,saved){
   $('#compare').hidden=false;$('#compare').title='Compare tokens in the separate 1 GPU recording'
   html('#lanes',C4.streams.map((s,i)=>'<button data-lane="'+i+'" title="'+esc(s.title)+'"><b>'+esc(TR_NAMES[i])+'</b><span></span></button>').join(''))
   if(saved?.verify){toggleVerify(true);replay.previousRate=saved.previousRate;setRunRate(saved.rate)}
+  if(saved?.camera){
+    const c=saved.camera
+    yaw=destYaw=c.yaw;tilt=destTilt=c.tilt;zoom=destZoom=c.zoom
+    panX=toX=c.panX;panY=toY=c.panY;overview=c.overview
+    vcCam=vcOpen=+verifyOpen
+  }
   pause(!!saved||reduced);runUI();frameTargets(true)
 }
 async function inspectLayers(action){
   if(!inRun())return
-  const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen}
+  const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen,
+    camera:{yaw,tilt,zoom,panX,panY,overview}}
   pause()
   if(!await window.__loadPreset('deepseek',true,()=>inspectLayers(action)))return
   pause();returnRun=saved;options()

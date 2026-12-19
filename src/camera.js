@@ -120,7 +120,7 @@ function size(){
 function aim(){
   const narrow=stageSize.w<600
   const [y,t]=view===0?[[narrow?.71:.63,narrow?.415:.32],[1.49,.07],[.7,.46],[.72,.1]][pose]:[[0,0],[micro==='router'?.32:micro==='state'?.33:.48,micro==='state'?.49:micro==='router'?.095:.232],[.2,.19],[.32,.5]][view]
-  destYaw=y;destTilt=t;destZoom=1;toX=toY=0
+  destYaw=y;destTilt=t;resetMagnification()
 }
 function camera(){
   const {w,h,ratio}=stageSize,small=w<600
@@ -133,7 +133,7 @@ function camera(){
   let cx=fw/2+panX,cy=inset.t+fh/2+shift+panY,D=54,tg=[0,0,0],sc=scale
   // The 4-stream stage takes over the framing by weight: look-at target, distance and scale all blend toward it.
   if(stageCam){const c=stageCamera(scale,cx,cy);cx=c.cx;cy=c.cy;D=c.D;tg=c.T;sc=c.scale}
-  stageSize.scale=sc
+  Object.assign(stageSize,{scale:sc,cx,cy})
   // Subtle telephoto perspective anchored at the target plane (z_eye = -D): preserves exact (scale, cx, cy)
   // while gently tapering distant layers so long stacks never trigger the orthographic reverse-perspective illusion.
   const near=2,far=220,k=near/(D*sc)

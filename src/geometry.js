@@ -327,8 +327,8 @@ function backbone(){
     tag(left,(writes()?showText(readText()):tokenLabel(selected())).slice(0,12),G,-.12,-1.31,'input')
     tag(right,showText(writes()?selected().text:selected().probs?.[0]?.text??rows[at+1]?.text).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
     tag([plate(focus),lift(focus)+g.h+.03,-g.d+.01],layerName(focus,mobile),G,0,.86)
-    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45)
-    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94)
+    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45,g.deep&&!capture?'embedding':'')
+    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94,g.deep&&!capture?'lm':'')
     if(!mobile&&switches.tree&&activeTree().parents)tag([right[0]+2,0,0],simulation()?'M-007 v3':'Verify',G,.64,1.73)
   }
   opacity=1

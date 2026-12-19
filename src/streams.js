@@ -158,7 +158,7 @@ function stageRegion(){
   if(capture)return {l:40,r:right-40,t:top,b:h-34,nx:capBox.r+28,ny:capBox.b+22}
   const sb=stage.getBoundingClientRect(),edge=(sel,side)=>{const e=$(sel),r=e&&!e.hidden&&e.offsetWidth?e.getBoundingClientRect():null;return r?r[side]-sb.top:null}
   // With Verify expanded the heading steps back, so the tree may rise to just under the telemetry pill.
-  const sub=verifyOpen?edge('.tele','bottom'):edge('#subtitle','bottom'),opt=edge('#options','top')
+  const sub=verifyOpen?edge('.tele','bottom'):edge('#subtitle','bottom'),opt=(!verifyOpen&&edge('#legend','top'))||edge('#options','top')
   const t=Math.max(top,sub==null?top:sub+(verifyOpen?22:28))
   // On short windows, reclaim the spare margin above the controls before shrinking the stage to zero.
   const b=Math.min(Math.max(h-inset.b-34,t+120),opt==null?h:opt-22)
@@ -198,12 +198,13 @@ function orbitFitScale(keys,full=true,tight=false){
 }
 // Explorer framing at one pose: the biggest stage that clears the heading's text on the left and the telemetry pill
 // above it, sitting on the pose bar. Returns the scale and where the orbit target lands on screen.
+const explorerD=QS.D*2
 function explorerFit(yaw,tilt){
-  const L=stageLayout(),f=projector(yaw,tilt,QS.D,L.center),R=stageRegion(),sb=stage.getBoundingClientRect(),rg=document.createRange()
+  const L=stageLayout(),f=projector(yaw,tilt,explorerD,L.center),R=stageRegion(),sb=stage.getBoundingClientRect(),rg=document.createRange()
   const ext=sel=>{const e=$(sel);if(!e||e.hidden||!e.offsetWidth)return null;rg.selectNodeContents(e);const r=rg.getBoundingClientRect();return r.width?r:null}
   const headR=Math.max(0,...['h1','#subtitle','#crumb'].map(ext).filter(Boolean).map(r=>r.right-sb.left))+28
   const tele=$('.tele')?.getBoundingClientRect(),t0=tele?tele.bottom-sb.top+26:R.t
-  const pts=[]
+  const pts=[[L.V-1,0,-1]]
   for(const p of L.panes){for(let i=0;i<=4;i++)pts.push(paneAt(p,QS.W*i/4,QS.capH));for(const u of [0,QS.W])pts.push(paneAt(p,u,-QS.textH));pts.push([p.port[0],laneY(),p.port[2]])}
   const P=pts.map(f),minx=Math.min(...P.map(p=>p[0])),maxx=Math.max(...P.map(p=>p[0])),miny=Math.min(...P.map(p=>p[1]))
   const fits=(s,cx,cy)=>P.every(([px,py])=>{const x=cx+s*px,y=cy-s*py;return y>=(x<headR?R.t:t0)})
@@ -219,12 +220,12 @@ function explorerFit(yaw,tilt){
 // Pull back from the output panes far enough to see the input, stack, Verify and every lane.
 // A longer camera distance keeps the near end of the stack from filling the frame.
 function streamsOverview(L,R,scale){
-  const pts=stagePoints(L),D=QS.D*2,g=lattice()
+  const pts=stagePoints(L),g=lattice()
   pts.push([plate(0)-4.25,0,0])
   for(const l of [0,39])for(const y of [-g.h-1,g.h+1])for(const z of [-g.d,g.d])pts.push([plate(l),y,z])
-  const {x0,x1,y0,y1}=boxOf(pts,projector(yaw,tilt,D,L.center))
-  const fit=Math.min((R.r-R.l)/(x1-x0),(R.b-R.t)/(y1-y0),scale*.72)
-  return {D,yaw,tilt,minZoom:fit/scale,at:[(R.l+R.r-fit*(x0+x1))/2,(R.t+R.b+fit*(y0+y1))/2]}
+  const {x0,x1,y0,y1}=boxOf(pts,projector(yaw,tilt,explorerD,L.center))
+  const fit=Math.min((R.r-R.l)/(x1-x0),(R.b-R.t)/(y1-y0),scale*MIN_ZOOM)
+  return {yaw,tilt,minZoom:fit/scale,at:[(R.l+R.r-fit*(x0+x1))/2,(R.t+R.b+fit*(y0+y1))/2]}
 }
 // Framings the camera blends between: the four panes (fan) and Expanded Verify (the tree, owning the stage).
 function fanFrame(yaw,tilt,D,scale,tight=false){
@@ -383,7 +384,7 @@ function stageStatic(right){
   const n=x=>x.toLocaleString('en-US')
   pick([V,0,0],[.4,2,2],{stage:true,verify:true,title:'Verify · DSpark',dims:C4.concurrency+' streams · lockstep rounds',desc:'Each round, DSpark offers 1 to 7 draft tokens per stream and the target model checks all four chains and adds its own token in one batched forward pass. Accepted tokens leave on that stream’s rail; rejected drafts die here.',metric:n(C4.rejected)+' of '+n(C4.offered)+' offered drafts rejected · every word recorded'})
   if(vcOpen>.5)pick(treeCentre(),[TR.x0+8*TR.dx+TR.gap+TR.tail+1.2,4.8,1.6],{stage:true,verify:true,title:'Expanded Verify',dims:'Root, D01 to D07, Target · 4 streams',desc:'Recorded verification rounds: drafts grow along each track, accepted drafts turn green, rejected drafts bend off on rose arcs with their recorded words, and the target’s own token lights the Target orb.',metric:'Slow motion · recorded rounds'})
-  if(vcOpen<.5)tag([V,1.05,-.95],'Verify',G,.2,.95)
+  if(vcOpen<.5)tag([V,1.05,-.95],'Verify',G,.2,.95,capture?'':'verify')
   ghost=g
   if(stagePane>.5&&vcOpen<.5)for(const p of stageLayout().panes){
     const s=C4.streams[p.k]
@@ -987,7 +988,8 @@ function toggleVerify(on=!verifyOpen){
   if(on){replay.previousRate=replay.rate;setRunRate(.01)}
   else setRunRate(replay.previousRate??1)
   $('[data-pose="3"]')?.setAttribute('aria-pressed',String(!on))
-  if(on){destYaw=.2;destTilt=.12;destZoom=1;toX=toY=0}else aim()
+  clearTip()
+  if(on){destYaw=.2;destTilt=.12;resetMagnification()}else aim()
   document.body.classList.toggle('verifying',on)
   $('[data-verify]')?.setAttribute('aria-pressed',String(on))
   dirty()
@@ -1010,26 +1012,29 @@ function streamsTick(ms){
   if(stagePane!==was)dirty()
   const vo=vcOpen
   vcCam=reduced?+verifyOpen:vcCam+((verifyOpen?1:0)-vcCam)*(1-Math.exp(-dt*5.5))
-  vcOpen=vcCam<.002?0:vcCam
+  vcOpen=vcCam<.002?0:vcCam>.998?1:vcCam
   // The backbone steps back with the zoom: rebuild while it is moving.
   if(vcOpen!==vo&&Math.abs(vcOpen-vo)>1e-4||vcOpen>0&&vo===0||vcOpen===0&&vo>0)dirty()
   if(pose===3&&view===0){
+    // Measure the run's own heading and geometry, including on return from the microscope.
+    if(changed)rebuild()
     // Fit the free frame beside the open drawer; refit only when the frame itself changes, never while orbiting.
     const g=stageRegion(),key=[g.l,g.r,g.t,g.b,stageSize.w,stageSize.h].map(Math.round).join('|')
-    if(key!==interactiveKey){interactiveKey=key;interactiveScale=explorerFit(...QS.aim)??{scale:orbitFitScale([QS.aim],false)}}
-    const L=stageLayout(),fan={T:L.center,scale:interactiveScale.scale,at:interactiveScale.at}
+    if(key!==interactiveKey){interactiveKey=key;interactiveScale=explorerFit(...QS.aim)??fanFrame(...QS.aim,explorerD)}
+    const L=stageLayout(),fan=interactiveScale
+    // Holding distance and target steady keeps the cursor anchored at every depth.
+    // Reframing the full model is a separate action at the outer stop.
+    let wide=fan.wide
+    if(!wide||wide.yaw!==yaw||wide.tilt!==tilt)wide=fan.wide=streamsOverview(L,g,fan.scale)
+    if(overview){
+      destZoom=wide.minZoom
+      toX=wide.at[0]-fan.at[0];toY=wide.at[1]-fan.at[1]
+    }
     if(vcOpen>0){
-      const C=treeFrame(yaw,tilt,QS.D),e=easing(vcOpen),at0=fan.at??fanFrame(yaw,tilt,QS.D,fan.scale).at
-      stageCam={w:1,D:QS.D,T:fan.T.map((v,i)=>mix(v,C.T[i],e)),scale:Math.exp(mix(Math.log(fan.scale),Math.log(C.scale),e)),at:[mix(at0[0],C.at[0],e),mix(at0[1],C.at[1],e)]}
+      const C=treeFrame(yaw,tilt,QS.D),e=easing(vcOpen)
+      stageCam={w:1,D:mix(explorerD,QS.D,e),T:L.center.map((v,i)=>mix(v,C.T[i],e)),scale:Math.exp(mix(Math.log(fan.scale),Math.log(C.scale),e)),at:fan.at.map((v,i)=>mix(v,C.at[i],e))}
     }else{
-      let wide=interactiveScale.wide
-      if(!wide||wide.yaw!==yaw||wide.tilt!==tilt)wide=interactiveScale.wide=streamsOverview(L,g,fan.scale)
-      // Stay at the overview across resizes and rotations, even when the limiting axis changes.
-      if(destZoom===stageCam?.minZoom||destZoom<wide.minZoom)destZoom=wide.minZoom
-      const t=cap((1-(reduced?destZoom:zoom))/(1-wide.minZoom))
-      const at=fan.at??fanFrame(yaw,tilt,QS.D,fan.scale).at
-      stageCam={w:1,T:fan.T,scale:fan.scale,minZoom:wide.minZoom,D:mix(QS.D,wide.D,t),
-        at:[mix(at[0],wide.at[0],t),mix(at[1],wide.at[1],t)]}
+      stageCam={w:1,D:explorerD,T:L.center,scale:fan.scale,at:fan.at,minZoom:wide.minZoom}
     }
   }else stageCam=null
 }
@@ -1152,12 +1157,17 @@ function runStack(){
   const g=lattice(),start=plate(0)-1.98,end=plate(39)+1.89
   const port=[start,0,0],head=[end,0,0],right=[end+.96,0,0]
   slab(port,.38,1.89,1.58,G,.86,22);slab(head,.37,1.69,1.35,A,.92,21)
-  tag(port,'Embedding',G,-.8,3);tag(head,'LM head',A,0,3)
+  tag(port,'Embedding',G,-.8,3,'embedding');tag(head,'LM head',A,0,3,'lm')
   const input=[start-2.27,0,0]
   lens(input,G,7);lens(right,A,8)
+  const output={title:'LM head',desc:'The head scores vocabulary candidates. The logit lens shows how those scores change across layers.'}
+  pick(head,[.4,3.4,2.7],output);pick(right,[.6,.6,.6],output)
+  pick(port,[.4,3.8,3.16],{title:'Embedding',desc:'The embedding table turns each input token into a vector.'})
+  pick(input,[.8,.8,.8],{title:'Input token',desc:'A token ID selects one row of the embedding table.'})
   for(let l=0;l<40;l++){
     const x=plate(l),c=arch().engram.includes(l)?G:attnLayer(l)?A:W
     slab([x,0,0],.254,g.h,g.d,c,c===W?.53:1)
+    pick([x,0,0],[.254,g.h*2,g.d*2],{l,title:layerName(l),desc:deepLayerDesc(l)})
     for(let id=0;id<arch().E;id++)dot(cell(l,id),c,2.6,.28)
   }
   if(switches.fibers)for(let j=0;j<32;j++){
@@ -1196,11 +1206,18 @@ function mountRun(c4,saved){
   $('#compare').hidden=false;$('#compare').title='Compare tokens in the separate 1 GPU recording'
   html('#lanes',C4.streams.map((s,i)=>'<button data-lane="'+i+'" title="'+esc(s.title)+'"><b>'+esc(TR_NAMES[i])+'</b><span></span></button>').join(''))
   if(saved?.verify){toggleVerify(true);replay.previousRate=saved.previousRate;setRunRate(saved.rate)}
+  if(saved?.camera){
+    const c=saved.camera
+    yaw=destYaw=c.yaw;tilt=destTilt=c.tilt;zoom=destZoom=c.zoom
+    panX=toX=c.panX;panY=toY=c.panY;overview=c.overview
+    vcCam=vcOpen=+verifyOpen
+  }
   pause(!!saved||reduced);runUI();frameTargets(true)
 }
 async function inspectLayers(action){
   if(!inRun())return
-  const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen}
+  const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen,
+    camera:{yaw,tilt,zoom,panX,panY,overview}}
   pause()
   if(!await window.__loadPreset('deepseek',true,()=>inspectLayers(action)))return
   pause();returnRun=saved;options()
