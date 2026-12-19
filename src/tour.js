@@ -33,6 +33,8 @@ function attentionFacts(){
   return ['Strongest read',showText(t.label(a.pos)),'Weight',fmt(100*a.w,1)+'%']
 }
 function weightFacts(){
+  const held=scopeState?.type==='gate'&&matrixSample('gate',selected())
+  if(held&&held!==selected())return ['Held step',String(held.seq),'Expert','E'+pad(held.routes[layer][rank],3)]
   const e=route()[0],t=tileFor('gate',e)
   const name=e==null?'—':'E'+pad(e,3)
   // A tile exists only on spotlight steps. Keep a continuous channel readout during playback.

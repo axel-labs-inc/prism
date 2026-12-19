@@ -33,19 +33,31 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
   }
   options();inputs();aim();yaw=destYaw;tilt=destTilt
   const ro=new ResizeObserver(size);for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
-  paint(0);requestAnimationFrame(frame)
+  requestAnimationFrame(frame)
   if(query.has('live')){try{connect(query.get('live'))}catch{toast('Invalid live source')}}
   else{
     // ?trace=<preset> picks a recording; ?model=deepseek|qwen picks that model's full microscope.
     const model=(query.get('model')||'').toLowerCase()
     const req=(query.get('trace')||(model.startsWith('deepseek')?'deepseek':'microscope')).toLowerCase()
-    await window.__loadPreset(req,true)
+    if(!await window.__loadPreset(req,true))return
+    if(inRun()){
+      if(+query.get('view')||['layer','micro','map','compare','expert','lens','engram','channel','lookup','tour'].some(k=>query.has(k))){
+        await inspectLayers()
+        if(inRun())return
+      }else{
+        if(/^\d+$/.test(query.get('step')))seekRound(+query.get('step')-1)
+        if(query.get('verify')==='1')toggleVerify(true)
+        return
+      }
+    }
     const reqView=query.get('view')
     if(reqView!==null&&'0123'.includes(reqView)&&reqView.length===1)changeView(+reqView)
     const layerNo=Number(query.get('layer')),which=query.get('micro')
     if(Number.isInteger(layerNo)&&layerNo>=1&&layerNo<=source.layers.length)setLayer(layerNo-1)
     if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1)
     if(['router','state','expert'].includes(which))dive(which)
+    const tile=query.get('tile')
+    if(which==='expert'&&['gate','up','down'].includes(tile)){pause();inspectPoint(tile,-1)}
     if(query.get('map')==='1')inspectPoint('journey',layer)
     // v5 deep links: compare=<step>, expert=<id> (biography at the current layer), lens=1, tour=1.
     const cmp=query.get('compare'),ex=query.get('expert')

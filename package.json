@@ -19,6 +19,7 @@
     "bin/",
     "index.html",
     "server.mjs",
+    "axel_prism/traces.json",
     "protocol/",
     "examples/openai_proxy.mjs",
     "README.md",

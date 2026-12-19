@@ -487,6 +487,14 @@ body.more .fold-toggle{margin-bottom:8px}
 #c4Close .lock span{font:500 1.36vw/1 var(--sans);letter-spacing:-.03em;color:var(--ivory)}
 /* Expanded Verify in the explorer: the heading and legend step back while the card holds the frame. */
 #heading,#legend{transition:opacity .32s var(--out)}
+@media(max-width:640px){
+  body.verifying #vtags .kick{margin-top:-56px}
+  body.verifying #vtags .col{letter-spacing:0;font-size:10px}
+  body.verifying #vtags .col.axis{margin-top:12px}
+  body.verifying #vtags .g,body.verifying #vtags .i,body.verifying #vtags .r{font-size:10.5px}
+  #options #choices:has([data-pose="3"])~#filters{display:none}
+  #options #choices:has([data-pose="3"]){width:100%;justify-content:space-between}
+}
 body.verifying #heading,body.verifying #legend{opacity:0;pointer-events:none}
 
 /* Expanded Verify: the tree's words float in the stage, one span per node, pixel-snapped by the renderer. */

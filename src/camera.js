@@ -63,11 +63,12 @@ function filmTitle(){
   html('#caption','<span>0'+(i+1)+' / 06 &nbsp; '+['Backbone','Layer 18','Expert','Delta rule','Best-first verification','M23 §3B · PRO 6000'][i]+'</span><span>Measured receipts · Schematic activation geometry</span>')
 }
 function options(){
+  if(inRun())return runOptions()
   const btn=(label,k,i,v)=>'<button data-'+k+'="'+i+'" aria-pressed="'+(v===i)+'">'+label+'</button>'
   const tree=activeTree()
   const n=tree.parents?.length||0
   const set=[
-    ['Iso','Axial','Exploded',...(fourUp?[stageSize.w<600?'Streams':'4 Streams']:[])].map((s,i)=>btn(s,'pose',i,pose)).join(''),
+    ['Iso','Axial','Exploded',...(fourUp||returnRun?[stageSize.w<600?'Streams':'4 Streams']:[])].map((s,i)=>btn(s,'pose',i,pose)).join(''),
     '<button data-jump="-1" aria-label="Previous layer">'+icon('left')+'</button><span class="mono">L'+pad(layer+1)+' · '+source.layers[layer]+'</span><button data-jump="1" aria-label="Next layer">'+icon('right')+'</button>',
     (sourceKind==='demo'?'<label class="mono"> N <select aria-label="Tree nodes" id="count">'+many(13,i=>'<option '+(nodes===i+4?'selected':'')+'>'+(i+4)+'</option>').join('')+'</select></label>':'')+
       '<span class="mono"> '+(!n?'No tree reported':!simulation()?'Reported topology · N = '+n:n>8?'DFS · N > 8 illustrative':'Heavy-child-last DFS · ≤ 2 snapshots')+' </span>',
@@ -92,12 +93,12 @@ function frameTargets(snap){
   const beaming=view===1&&!micro&&document.body.classList.contains('beaming')
   // DeepSeek's Engram banks stand in front of its stack, so its Backbone always keeps the 130 px beam band clear. The band is
   // a constant: no hover and no layer choice ever moves the Backbone frame.
-  const band=view===0&&!film&&ds()&&rich3d()
+  const band=view===0&&!film&&!inRun()&&ds()&&rich3d()
   const beamH=beaming?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--beamH'))||130:band?130:0
   insetTo.b=desk?(cine?gap:dock+gap+beamH):0
   // On a short screen the lifted beams leave no room beside the heading, so the layer is framed below it instead.
   const head=$('#heading'),below=desk&&!cine&&beaming&&innerHeight<860&&head?.offsetWidth?head.getBoundingClientRect().bottom+6:0
-  insetTo.t=desk?Math.max($('header').offsetHeight,below):0
+  insetTo.t=desk?Math.max($('header').offsetHeight,$('nav').getBoundingClientRect().bottom,below):0
   document.documentElement.style.setProperty('--dock',dock+'px')
   if(snap||reduced)Object.assign(inset,insetTo)
   redraw=true
@@ -150,7 +151,7 @@ function drawText(){
     const detail=zoom>1.4
     stage.classList.toggle('magnified',detail)
     $('#resetZoom').hidden=orbitCap||Math.abs(zoom-1)<.03&&Math.abs(panX)+Math.abs(panY)<1
-    txt('#resetZoom',zoom.toFixed(1)+'× · Fit')
+    txt('#resetZoom',w<460&&fourUp?'Fit':zoom.toFixed(1)+'× · Fit')
   }
   const sb=stage.getBoundingClientRect(),rg=document.createRange()
   const hud=film?[]:['#crumb','h1','#subtitle','#microbar','.tele','#legend','#options','#beamTip','#keyCap'].map(s=>{

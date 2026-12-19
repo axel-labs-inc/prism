@@ -16,11 +16,14 @@ const ARROWS=new Set(['→','←','↔','⇒','⟶'])
 function adaptStreams(raw){
   requireThat(raw&&raw.kind==='multi_stream_dspark'&&raw.truth==='RECORDED TRACE','choose a recorded multi-stream DSpark trace')
   requireThat(Array.isArray(raw.streams)&&raw.streams.length===4,'expected four streams')
+  requireThat(raw.model===deepseekShape.model&&raw.concurrency===4&&raw.version===2,'expected DeepSeek four-stream v2')
+  requireThat(raw.revision==='1589ebaad349'&&raw.hardware==='4x NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB GDDR7)'&&
+    raw.weights_unmodified===true&&[raw.p50_user_tps,raw.p10_user_tps,raw.max_tokens_per_stream,raw.wall_agg_tps].every(Number.isFinite),'unsupported four-stream recording')
   const streams=raw.streams.map((s,k)=>{
     requireThat(Array.isArray(s.rounds)&&s.rounds.length>0&&typeof s.title==='string','stream '+k+' has no rounds')
     let prev=-Infinity,n=0,text=''
     const rounds=s.rounds.map(r=>{
-      requireThat(Number.isFinite(r.t_ms)&&r.t_ms>=prev,'stream '+k+' clock regressed');prev=r.t_ms
+      requireThat(Number.isFinite(r.t_ms)&&r.t_ms>=0&&r.t_ms>prev&&Number.isFinite(r.dt_ms),'stream '+k+' clock regressed');prev=r.t_ms
       // v2 round: offered drafts (1 to 7), the accepted prefix, the target's own token, and every rejected draft word.
       const o=r.offered,a=r.accepted_drafts,str=x=>Array.isArray(x)&&x.every(w=>typeof w==='string')
       requireThat(Number.isInteger(o)&&o>=1&&o<QS.slots&&Number.isInteger(a)&&a>=0&&a<=o,'offered or accepted drafts out of range')
@@ -31,18 +34,23 @@ function adaptStreams(raw){
       text+=r.tokens.join('');n+=r.accepted_len
       return {t:r.t_ms/1000,dt:r.dt_ms,al:r.accepted_len,a,offered:o,c0,c1:text.length,n,tok:r.tokens.slice(),rej:r.rejected_tokens.slice()}
     })
+    requireThat(s.id===k&&Number.isInteger(s.completion_tokens)&&s.completion_tokens>=n&&Number.isFinite(s.decode_tps)&&Number.isFinite(s.ttft_ms)&&Number.isFinite(s.mean_accepted_len)&&Number.isFinite(s.median_round_ms),'invalid stream receipt')
     const lines=wrapText(text,QS.cols),starts=Int32Array.from(lines,l=>l[0])
     return {id:s.id??k,title:s.title,short:C4_SHORT[k]??s.title,prompt:s.prompt_tokens,receiptTokens:s.completion_tokens,ttft:s.ttft_ms/1000,
       wall:s.wall_s,tps:s.decode_tps,meanAL:s.mean_accepted_len,roundMs:s.median_round_ms,rounds,text,lines,starts,
       tokens:n,end:rounds.at(-1).t,first:rounds[0].t}
   })
   const end=Math.max(...streams.map(s=>s.end)),first=Math.min(...streams.map(s=>s.first))
-  // Lockstep ticks: the four streams' rounds that leave Verify together (within 1.5 ms), in order.
+  // Lockstep ticks: the four streams' rounds that leave Verify together (identical timestamp), in order.
   const ev=[];streams.forEach((s,k)=>s.rounds.forEach((r,i)=>ev.push([r.t,k,i])));ev.sort((a,b)=>a[0]-b[0])
   const ticks=[]
-  for(const [t,k,i] of ev){const g=ticks.at(-1);if(g&&t-g.t<.0015&&g.idx[k]<0)g.idx[k]=i;else{const idx=[-1,-1,-1,-1];idx[k]=i;ticks.push({t,idx})}}
+  for(const [t,k,i] of ev){const g=ticks.at(-1);if(g&&t===g.t&&g.idx[k]<0)g.idx[k]=i;else{const idx=[-1,-1,-1,-1];idx[k]=i;ticks.push({t,idx})}}
   const count=f=>streams.reduce((a,s)=>a+s.rounds.reduce((b,r)=>b+f(r),0),0)
   const rejRounds=count(r=>r.rej.length?1:0),offered=count(r=>r.offered),rejected=count(r=>r.rej.length)
+  requireThat(count(()=>1)===raw.total_verify_rounds&&count(r=>r.al)===raw.total_committed_in_rounds&&
+    offered===raw.total_offered_drafts&&rejected===raw.total_rejected_drafts&&offered-rejected===raw.total_accepted_drafts&&
+    streams.reduce((n,s)=>n+s.receiptTokens,0)===raw.total_completion_tokens&&Number.isFinite(raw.wall_s)&&raw.wall_s>0&&
+    Math.abs(raw.total_completion_tokens/raw.wall_s-raw.wall_agg_tps)<.1,'inconsistent four-stream totals')
   return {raw,streams,end,first,ticks,rejRounds,offered,rejected,unmodified:raw.weights_unmodified===true,model:raw.model,rev:raw.revision,hardware:raw.hardware,precision:raw.precision,concurrency:raw.concurrency,
     wall:raw.wall_s,agg:raw.wall_agg_tps,p50:raw.p50_user_tps,p10:raw.p10_user_tps,total:raw.total_completion_tokens,
     method:raw.speculative_method,sha:raw.source_trace_sha256,paired:raw.paired_receipts??{},tokens:streams.reduce((a,s)=>a+s.tokens,0)}
@@ -152,7 +160,10 @@ function stageRegion(){
   const sb=stage.getBoundingClientRect(),edge=(sel,side)=>{const e=$(sel),r=e&&!e.hidden&&e.offsetWidth?e.getBoundingClientRect():null;return r?r[side]-sb.top:null}
   // With Verify expanded the heading steps back, so the tree may rise to just under the telemetry pill.
   const sub=verifyOpen?edge('.tele','bottom'):edge('#subtitle','bottom'),opt=edge('#options','top')
-  return {l:40,r:right-40,t:Math.max(top,sub==null?top:sub+(verifyOpen?22:28)),b:Math.min(h-inset.b-34,opt==null?h:opt-22)}
+  const t=Math.max(top,sub==null?top:sub+(verifyOpen?22:28))
+  // On short windows, reclaim the spare margin above the controls before shrinking the stage to zero.
+  const b=Math.min(Math.max(h-inset.b-34,t+120),opt==null?h:opt-22)
+  return {l:40,r:right-40,t:Math.min(t,b-96),b}
 }
 // Place projected points (unit scale, y up) at scale s: centred, then pushed down just enough that anything under the
 // caption clears it. The push weighs each point by a soft ramp across the caption's right edge, so the framing stays
@@ -205,6 +216,16 @@ function explorerFit(yaw,tilt){
     if(ok===null)hi=s;else{lo=s;best={scale:s,at:[ok,cy]}}
   }
   return best
+}
+// Pull back from the output panes far enough to see the input, stack, Verify and every lane.
+// A longer camera distance keeps the near end of the stack from filling the frame.
+function streamsOverview(L,R,scale){
+  const pts=stagePoints(L),D=QS.D*2,g=lattice()
+  pts.push([plate(0)-4.25,0,0])
+  for(const l of [0,39])for(const y of [-g.h-1,g.h+1])for(const z of [-g.d,g.d])pts.push([plate(l),y,z])
+  const {x0,x1,y0,y1}=boxOf(pts,projector(yaw,tilt,D,L.center))
+  const fit=Math.min((R.r-R.l)/(x1-x0),(R.b-R.t)/(y1-y0),scale*.72)
+  return {D,yaw,tilt,minZoom:fit/scale,at:[(R.l+R.r-fit*(x0+x1))/2,(R.t+R.b+fit*(y0+y1))/2]}
 }
 // Framings the camera blends between: the four panes (fan) and Expanded Verify (the tree, owning the stage).
 function fanFrame(yaw,tilt,D,scale,tight=false){
@@ -278,6 +299,7 @@ function stageMeshes(){
 // One density per mode, from the largest scale the stage reaches, so a seek never depends on the frames before it.
 // A size change reallocates the texture: its GPU storage is immutable.
 function paneDensity(pxPerUnit){
+  if(!Number.isFinite(pxPerUnit))pxPerUnit=120
   const u=Math.min(480,Math.max(120,8*Math.round(pxPerUnit*1.4/8)))
   for(const p of panes)if(p.u!==u){p.u=u;p.cv.width=Math.round(QS.W*u);p.cv.height=Math.round((QS.capH+QS.textH)*u);p.tex.dispose()}
 }
@@ -344,7 +366,7 @@ function stageFrame(){
       const pp=L.panes[p.k]
       p.mesh.position.set(pp.x,QS.py-.55*rise,pp.z);p.mesh.rotation.set(0,pp.fan,0);p.mesh.updateMatrixWorld()
       p.mat.uniforms.fade.value=pane;p.mesh.visible=true
-      paneDraw(p,C4.streams[p.k],Rp,pp.flash??0)
+      paneDraw(p,C4.streams[p.k],capture?Rp:stageClock,pp.flash??0)
       p.tex.needsUpdate=true
     }
   }
@@ -361,14 +383,15 @@ function stageStatic(right){
   lens([V,0,0],G,9)
   const n=x=>x.toLocaleString('en-US')
   pick([V,0,0],[.4,2,2],{stage:true,verify:true,title:'Verify · DSpark',dims:C4.concurrency+' streams · lockstep rounds',desc:'Each round, DSpark offers 1 to 7 draft tokens per stream and the target model checks all four chains and adds its own token in one batched forward pass. Accepted tokens leave on that stream’s rail; rejected drafts die here.',metric:n(C4.rejected)+' of '+n(C4.offered)+' offered drafts rejected · every word recorded'})
-  if(vcOpen>.5)pick(treeCentre(),[TR.x0+8*TR.dx+TR.gap+TR.tail+1.2,4.8,1.6],{stage:true,verify:true,title:'Expanded Verify',dims:'Root, D01 to D07, Target · 4 streams',desc:'One recorded lockstep round every 1.25 s: drafts grow along each track, accepted drafts turn green, rejected drafts bend off on rose arcs with their recorded words, and the target’s own token lights the Target orb.',metric:'Slow motion · recorded rounds'})
+  if(vcOpen>.5)pick(treeCentre(),[TR.x0+8*TR.dx+TR.gap+TR.tail+1.2,4.8,1.6],{stage:true,verify:true,title:'Expanded Verify',dims:'Root, D01 to D07, Target · 4 streams',desc:'Recorded verification rounds: drafts grow along each track, accepted drafts turn green, rejected drafts bend off on rose arcs with their recorded words, and the target’s own token lights the Target orb.',metric:'Slow motion · recorded rounds'})
   if(vcOpen<.5)tag([V,1.05,-.95],'Verify',G,.2,.95)
   ghost=g
   if(stagePane>.5&&vcOpen<.5)for(const p of stageLayout().panes){
     const s=C4.streams[p.k]
-    pick(p.mid,[QS.W,QS.capH+QS.textH,.1],{stage:true,title:s.title,dims:'Stream '+(p.k+1)+' · C='+C4.concurrency+' · 4× RTX PRO 6000',
-      desc:n(s.rounds.length)+' verify rounds carry '+n(s.tokens)+' itemized tokens; the first lands at '+fmt(s.ttft*1000,1)+' ms and the last at '+fmt(s.end,2)+' s. Mean accepted length '+fmt(s.meanAL,2)+', median round '+fmt(s.roundMs,2)+' ms.',
+    const hit=pick(p.mid,[QS.W,QS.capH+QS.textH,.1],{stage:true,lane:p.k,title:s.title,dims:'Stream '+(p.k+1)+' · C='+C4.concurrency+' · 4× RTX PRO 6000',
+      desc:n(s.rounds.length)+' verify rounds carry '+n(s.tokens)+' itemized tokens. Time to first token '+fmt(s.ttft*1000,1)+' ms. Mean accepted length '+fmt(s.meanAL,2)+', median round '+fmt(s.roundMs,2)+' ms.',
       metric:'Recorded decode '+fmt(s.tps,2)+' tok/s'})
+    if(hit){hit.rotation.y=p.fan;hit.updateMatrixWorld()}
   }
   opacity=keep
 }
@@ -411,7 +434,8 @@ function filmRounds(){
 // real time between A0 and A1 and holding it until the tree folds.
 function treeAt(){
   if(capture)return filmTreeAt(stageT)
-  const {j,q}=vcCycle(vClock(stageT)),tk=C4.ticks[j]
+  const j=currentTick(),tk=C4.ticks[j],next=C4.ticks[j+1]
+  const q=playing&&next&&!reduced?mix(.4,.86,cap((stageClock-tk.t)/(next.t-tk.t))):.72
   return {rows:tk.idx.map(i=>({i,q})),R:tk.t,r:0,h:0,flow:0,fan:.55*stageT}
 }
 const roundMs=()=>Math.round(C4.streams.reduce((a,s)=>a+s.roundMs,0)/C4.streams.length)
@@ -465,22 +489,23 @@ function treeDraw(L){
   // Verify glows while it owns the stage and flashes as the target pass runs.
   stDot(E,G,48,(.07+.06*TA.h)*e);stDot(E,G,110,(.03+.16*fl+.1*TA.h)*e);stDot(E,W,9,(.45+.5*fl+.3*TA.h)*e)
   // Column guides: hairlines behind the tracks and ticks on the floor.
+  const compact=!capture&&innerWidth<=640
   const gy0=TR.ys[3]-TR.drop-.42,gy1=TR.ys[0]+.4
   for(let c=0;c<=8;c++){
     const x=trX(c)
     stLine(Z([x,gy0,-1.1]),Z([x,gy1,-1.1]),S,.05*e);stLine([x,QS.floorY,-1.7],[x,QS.floorY,1.7],S,.14*e)
-    tags.push({p:Z([x,gy0-.1,-1.1]),s:c===0?'ROOT':c===8?'TARGET':'D0'+c,cls:'col',a:.9*e})
+    tags.push({p:Z([x,gy0-.1,-1.1]),s:c===0?'ROOT':c===8?'TARGET':compact?String(c):'D0'+c,cls:'col axis',a:.9*e,dx:compact?(c===0?-9:c===8?13:0):0})
   }
   // The corner tag reads slow motion with the run time, and switches to real time once the film's clock reaches 1×.
   const kp=Z([trX(8)+TR.tail+1.05,TR.ys[0]+.62,TR.zs[0]]),rt=capture?smooth(ORBIT.A1-.12,ORBIT.A1,T):0
-  tags.push({p:kp,s:(capture?'Slowed '+slowK(Math.max(1.01,1/TA.r))+'× · recorded round · run ':'Slow motion · run ')+fmt(TA.R*1000,1)+' ms',cls:'kick rt',a:e*(1-rt)})
+  tags.push({p:kp,s:(capture?'Slowed '+slowK(Math.max(1.01,1/TA.r))+'× · recorded round · run ':runPace()+' · ')+fmt(TA.R*1000,1)+' ms',cls:'kick rt',a:e*(1-rt)})
   if(rt>0)tags.push({p:kp,s:'Real-time · '+roundMs()+' ms / round',cls:'kick rt',a:e*rt})
   // At real time each frame shows a new round, so two fading echoes (the rounds one and two frames back) give the chains
   // an afterglow instead of a strobe. Echoes draw geometry only; words and labels come from the current rounds.
   const eT=e,layers=[{rows:TA.rows,m:1}]
   if(TA.h>0&&TA.at)for(const [n,m] of [[1,.5],[2,.25]])layers.push({rows:TA.at(n/60),m:m*TA.h})
   for(let lay=layers.length-1;lay>=0;lay--)for(let k=0;k<4;k++)((e,main,rows)=>{
-    const push=main?x=>tags.push(x):()=>{}
+    const push=main?x=>tags.push({...x,lane:k}):()=>{}
     const y=TR.ys[k],z=TR.zs[k],R0=Z([trX(0),y,z]),Tp=Z([trX(8),y,z]),end=Z([trX(8)+TR.tail,y,z]),s=C4.streams[k],i=rows[k].i,q=qf(rows[k].q),r=i>=0?s.rounds[i]:null
     // Fan: a bundle of strands from the emitter to the track's root, drawn out as Verify opens, with a steady flow.
     if(main){
@@ -497,7 +522,7 @@ function treeDraw(L){
     if(!r){
       if(!main)return
       const done=landed(s,vClock(T))>=s.rounds.length
-      push({p:R0,s:showTok(s.rounds[Math.max(0,landed(s,vClock(T))-1)].tok.at(-1)),cls:'i',a:.8*e,dy:-26})
+      push({p:R0,s:landed(s,vClock(T))?showTok(s.rounds[landed(s,vClock(T))-1].tok.at(-1)):'…',cls:'i',a:.8*e,dy:-26})
       push({p:Z([trX(1),y,z]),s:done?'Done':'No round this step',cls:'col l',a:.75*e})
       return
     }
@@ -571,9 +596,20 @@ function treeTags(list){
   let h=''
   if(list){
     const r=stageSize.ratio||1,snap=v=>Math.round(v*r)/r
+    // Give the selected lane first choice of space. The inspector always keeps every string.
+    const used=[],compact=!capture&&stageSize.w-inset.r<650
+    const priority=t=>t.lane==null?0:t.cls==='n l'?1:t.lane===replay?.lane?2:3
+    if(!capture)list.sort((a,b)=>priority(a)-priority(b))
     for(const t of list){
       if(t.a<=.01)continue
       const [x,y]=project(t.p)
+      if(!capture){
+        if(compact&&t.lane!=null&&t.lane!==replay.lane&&t.cls!=='n l')continue
+        const u=x+(t.dx||0),v=y+(t.dy||0),left=t.cls.endsWith(' l'),right=t.cls.endsWith(' rt')
+        const width=Array.from(t.s).length*(compact?8:11)+10,l=u-(left?0:right?width:width/2),b=l+width
+        if(l<1||b>stageSize.w-inset.r||used.some(([a,c,d])=>a<b&&l<c&&Math.abs(v-d)<22))continue
+        used.push([l,b,v])
+      }
       h+='<span class="'+t.cls+'" style="left:'+snap(x+(t.dx||0))+'px;top:'+snap(y+(t.dy||0))+'px;opacity:'+Math.min(1,t.a).toFixed(3)+'">'+esc(t.s)+'</span>'
     }
   }
@@ -725,8 +761,8 @@ function c4Pill(R,{spark=true}={}){
   const m=c4Telemetry(R),run=m.done||R<C4.first+1,tel=C4.runTel,narrow=stageSize.w<600
   txt('#truth',capture?'Recorded trace · One AWS g7e.24xlarge · 4× RTX PRO 6000 · C=4':narrow?'Recorded trace · C=4':'Recorded trace · 4× RTX PRO 6000 · C=4');$('#truth').className='badge file'
   if(capture)$('#rateLabel').parentElement.style.display=''
-  const rl=$('#rateLabel');rl.textContent=narrow?'Tok/s':run?'Tok/s · run':'Tok/s · 1 s';rl.title='Four DSpark streams on 4× RTX PRO 6000 Blackwell, recorded at C=4'
-  pillLabels('Accepted len','Round ms','Tokens')
+  const rl=$('#rateLabel');rl.textContent=run?'Tok/s · run':'Tok/s · 1 s';rl.title='Four DSpark streams on 4× RTX PRO 6000 Blackwell, recorded at C=4'
+  pillLabels(narrow?'Avg len':'Accepted len',narrow?'ms':'Round ms',capture?'Tokens':'Itemized')
   txt('#rate',run?fmt(C4.agg,1):String(m.tps));txt('#al',fmt(run?tel.al:m.al));txt('#round',fmt(run?tel.round:m.round,1))
   txt('#kv',m.tok.toLocaleString('en-US'))
   if(spark){
@@ -739,7 +775,7 @@ function microPill(){pillLabels('Accepted len','Round ms','Draft KV')}
 // Film beats 1 to 4: the microscope framed by its architecture and its replay pace, never its capture-time readings.
 // The playback cell (playbackPill) takes the place of the replay-pace cell here.
 function scopePill(t){
-  txt('#truth','Recorded trace · 748B');$('#truth').className='badge file'
+  txt('#truth','Recorded trace · 1× PRO 6000');$('#truth').className='badge file'
   $('#rateLabel').parentElement.style.display='none'
   pillLabels('Params','Layers','Experts');txt('#al','748B');txt('#round','40');txt('#kv','384')
 }
@@ -765,12 +801,14 @@ function c4Receipt(){
   const sec=$('#c4Receipt');if(!sec)return
   sec.hidden=!fourUp||!C4
   if(!C4)return
-  const n=x=>Number(x).toLocaleString('en-US'),code=x=>'<code>'+esc(x)+'</code>',p=C4.paired
-  html('#c4Receipt','<small>'+esc(C4.hardware)+' · C='+C4.concurrency+' · '+esc(C4.model)+' rev '+esc(String(C4.rev).slice(0,8))+'</small>'+
-    '<p>The four chat panes, the Verify port and its four rails replay a separate recording from the 40-layer microscope: '+code(C4.concurrency)+' simultaneous streams of '+code(n(C4.raw.max_tokens_per_stream))+' tokens ('+code(n(C4.total))+' in total) in '+code(C4.wall+' s')+', '+code(fmt(C4.agg,1)+' tok/s')+' aggregate; per stream '+code(fmt(C4.p50,1))+' p50 / '+code(fmt(C4.p10,1))+' p10 tok/s. '+esc(C4.method)+'; '+esc(C4.precision)+(C4.unmodified?', weights unmodified.':'.')+'</p>'+
-    '<p>'+C4.streams.map(s=>esc(s.title)+' '+code(fmt(s.tps,2)+' tok/s')+' · mean AL '+code(fmt(s.meanAL,2))+' · median round '+code(fmt(s.roundMs,2)+' ms')).join('<br>')+'</p>'+
-    (["c1_solo_2048_tps", "c16_p50_user_tps", "c16_p10_user_tps", "c16_agg_tps", "cold_prefill_286k_tps", "power_mean_w", "power_peak_w"].every(f=>Number.isFinite(p[f]))?'<p>Paired receipts in the same file: C=1 solo '+code(fmt(p.c1_solo_2048_tps,1)+' tok/s')+'; C=16 '+code(fmt(p.c16_p50_user_tps,1))+' p50 / '+code(fmt(p.c16_p10_user_tps,1))+' p10 tok/s, '+code(n(p.c16_agg_tps)+' tok/s')+' aggregate; '+code('286K')+' cold prefill '+code(n(p.cold_prefill_286k_tps)+' tok/s')+'; power '+code(n(p.power_mean_w)+' W')+' mean, '+code(n(p.power_peak_w)+' W')+' peak.</p>':'')+
-    '<p>Each round DSpark offers 1 to 7 drafts per stream; the target accepts a prefix and adds its own token, and only those accepted tokens ride the rail, landing at their recorded time. Rejected drafts die at Verify: '+code(n(C4.rejected))+' of '+code(n(C4.offered))+' offered drafts, every one recorded word for word. Expanded Verify replays real lockstep rounds in slow motion, one per '+code(TR.round+' s')+', with each rejected word in rose. The rounds itemize '+code(n(C4.tokens))+' of the '+code(n(C4.total))+' completion tokens, so the live counters and 1 s rates count only itemized tokens; finished panes quote each stream’s recorded decode rate.'+(C4.sha?' Source trace '+code(C4.sha)+'.':'')+'</p>')
+  const n=x=>Number(x).toLocaleString('en-US'),code=x=>'<code>'+esc(x)+'</code>'
+  html('#c4Receipt','<small>Four streams · '+esc(C4.model)+' · '+esc(String(C4.rev).slice(0,8))+'</small>'+
+    '<p>We ran four coding prompts on one AWS g7e.24xlarge with '+code('4× RTX PRO 6000')+' Blackwell GPUs over PCIe. We used NVIDIA HyperFlare with Axel Labs patches and native DSpark speculative decoding. We used the official weights as released, including native MXFP4 routed experts.</p>'+
+    '<p>'+code(n(C4.total))+' output tokens in '+code(C4.wall+' s')+' wall time, or '+code(fmt(C4.agg,1)+' tok/s')+' across all four streams. Each stream generated '+code(n(C4.raw.max_tokens_per_stream))+' tokens. Per-stream decode rates exclude time to first token. The run reported '+code(fmt(C4.p50,1)+' tok/s p50')+' and '+code(fmt(C4.p10,1)+' tok/s p10')+' across these four streams.</p>'+
+    '<p>'+C4.streams.map(s=>esc(s.title)+' · '+code(fmt(s.tps,2)+' tok/s')).join('<br>')+'</p>'+
+    '<p>Verify replays '+code(n(C4.raw.total_verify_rounds))+' rounds from this run. Of '+code(n(C4.offered))+' draft tokens, the model rejected '+code(n(C4.rejected))+'. Select Verify in the four-stream view to see them in slow motion. Its rounds account for '+code(n(C4.tokens))+' of the '+code(n(C4.total))+' output tokens. The moving counters reflect those rounds only.</p>'+
+    '<p>The layer views use a separate recording of the same checkpoint on one RTX PRO 6000. The paths illustrate how the data moves.</p>'+
+    (!C4.imported&&bundled===null?'<p><a href="./traces/deepseek_v41_c4_streams.json" download>Download the four-stream trace (JSON)</a></p>':'<p>Use Export trace to download this recording.</p>'))
 }
 
 // ---------- Film: DeepSeek-V4.1-Flash · 4 Streams (?capture=1&trace=deepseek4) ----------
@@ -851,8 +889,8 @@ function captionList(){
   return [
     [0,2.55,'748B model. One AWS g7e.24xlarge.','Unmodified DeepSeek-V4.1-Flash-1214 · 4× RTX PRO 6000 (96 GB) · Zero NVLink'],
     [2.55,4.75,'40 layers. 384 experts. Zero NVLink.','Opening layer 15 · 188.8 GiB Engram memory · All weights unmodified'],
-    [4.75,8.15,'Accelerating to 247 tok/s real-time','Inside layer 15 · 4-stream hyper-connections · 384-expert MXFP4 router'],
-    [8.15,10.75,'Live MXFP4 expert at 247 tok/s','5,120 → 2,304 → 5,120 SwiGLU channels · Real Blackwell activations'],
+    [4.75,8.15,'Replaying layer 15 at up to 247 tok/s','Inside layer 15 · 4-stream hyper-connections · 384-expert MXFP4 router'],
+    [8.15,10.75,'MXFP4 expert · 247 tok/s playback','5,120 → 2,304 → 5,120 SwiGLU channels · Real Blackwell activations'],
     [10.75,ORBIT.C1-.05,'4 streams verified in '+roundMs()+' ms','DSpark drafts up to 7 tokens per stream · One AWS g7e.24xlarge checks all 4 at once'],
     [ORBIT.C1-.05,ORBIT.Z0-.15,n(C4.agg)+' tok/s across 4 parallel streams',n(C4.p50)+' p50 / '+n(C4.p10)+' p10 tok/s each · One AWS g7e.24xlarge (4× RTX PRO 6000)']
   ]
@@ -938,39 +976,34 @@ function seekOrbit(t){
 // ---------- Explorer: DeepSeek-V4.1-Flash (4 Streams) ----------
 // The run loops at 1× in the Streams pose: a short prefill beat, the recording, then a hold on the receipts. Clicking
 // Verify zooms into it and slows the clock to one lockstep round per 1.25 s; Escape or a second click folds it back.
-const LOOP={pre:1.6,hold:3.2}
-let loopStart=0,interactiveScale=null,interactiveKey='',segs=[],vcCam=0,lastMs=0
-let pillTick=-1
-// Explorer verify clock: segments of 1× play or slow motion (one tick per TR.round seconds), each starting where the last left off.
-const tickR=f=>{const T=C4.ticks,i=Math.max(0,Math.min(T.length-2,Math.floor(f)));return T[i].t+(f-i)*(T[i+1].t-T[i].t)}
-function tickF(R){const T=C4.ticks;let lo=0,hi=T.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(T[m].t<=R)lo=m;else hi=m}return lo+cap((R-T[lo].t)/(T[hi].t-T[lo].t||1))}
-function xRv(T){
-  let g=segs[0]
-  for(const s of segs)if(s.T0<=T)g=s
-  return g.slow?tickR(g.f0+(T-g.T0)/TR.round):g.R0+(T-g.T0)
-}
+const LOOP={hold:1.6}
+let interactiveScale=null,interactiveKey='',vcCam=0,lastMs=0
 // The film hands the pill to the C=4 run when the camera reaches Verify; the explorer shows it whenever the stage is framed.
 const c4PillOn=()=>fourUp&&C4&&(capture?stageT>=ORBIT.pill:pose===3&&view===0&&depth<.02)
 function toggleVerify(on=!verifyOpen){
   if(!fourUp||!C4||capture||on===verifyOpen)return
   verifyOpen=on
-  const T=stageT,R=xRv(T)
-  segs.push(on?{T0:T,slow:true,f0:tickF(R)}:{T0:T,slow:false,R0:R});if(segs.length>4)segs.shift()
+  if(on){replay.previousRate=replay.rate;setRunRate(.01)}
+  else setRunRate(replay.previousRate??1)
+  $('[data-pose="3"]')?.setAttribute('aria-pressed',String(!on))
   if(on){destYaw=.2;destTilt=.12;destZoom=1;toX=toY=0}else aim()
   document.body.classList.toggle('verifying',on)
+  $('[data-verify]')?.setAttribute('aria-pressed',String(on))
   dirty()
 }
 function streamsTick(ms){
   if(!fourUp||!C4||capture)return
-  if(!loopStart){loopStart=ms;segs=[{T0:0,slow:false,R0:reduced?C4.end+1+QS.flight:-LOOP.pre}]}
-  stageT=reduced?0:(ms-loopStart)/1000;vClock=xRv
-  const R=xRv(stageT),g=segs.at(-1)
-  if(!reduced&&!g.slow&&R>C4.end+LOOP.hold+QS.flight){segs.push({T0:stageT,slow:false,R0:-LOOP.pre});if(segs.length>4)segs.shift()}
-  if(g.slow&&tickF(R)>C4.ticks.length-2){segs.push({T0:stageT,slow:true,f0:filmRounds()[0]});if(segs.length>4)segs.shift()}
-  stageClock=xRv(stageT-QS.flight)
-  // The C=4 stage belongs to the 4 Streams pose: elsewhere the microscope stands alone.
-  const dt=lastMs?Math.min(.1,(ms-lastMs)/1000):0;lastMs=ms
-  if(verifyOpen&&!(pose===3&&view===0))toggleVerify(false)
+  const elapsed=lastMs?Math.max(0,(ms-lastMs)/1000):0,dt=Math.min(.1,elapsed);lastMs=ms
+  if(playing){
+    stageClock+=elapsed*replay.rate
+    if(stageClock>C4.end+(replay.rate===1?LOOP.hold:.04)){
+      if(reduced||verifyOpen){stageClock=C4.end;pause()}
+      else stageClock=C4.first
+    }
+    redraw=true
+  }
+  // Decorative pulses trail committed output. No pane can read ahead of the playhead.
+  stageT=stageClock;runUI()
   const on=pose===3&&view===0?1:0,was=stagePane
   stageRail=stagePane=reduced?on:Math.abs(on-was)<.004?on:was+(on-was)*(1-Math.exp(-dt*6))
   if(stagePane!==was)dirty()
@@ -979,17 +1012,24 @@ function streamsTick(ms){
   vcOpen=vcCam<.002?0:vcCam
   // The backbone steps back with the zoom: rebuild while it is moving.
   if(vcOpen!==vo&&Math.abs(vcOpen-vo)>1e-4||vcOpen>0&&vo===0||vcOpen===0&&vo>0)dirty()
-  const q=Math.floor(ms/100)
-  if(c4PillOn()&&q!==pillTick){pillTick=q;c4Pill(stageClock)}
   if(pose===3&&view===0){
     // Fit the free frame beside the open drawer; refit only when the frame itself changes, never while orbiting.
     const g=stageRegion(),key=[g.l,g.r,g.t,g.b,stageSize.w,stageSize.h].map(Math.round).join('|')
     if(key!==interactiveKey){interactiveKey=key;interactiveScale=explorerFit(...QS.aim)??{scale:orbitFitScale([QS.aim],false)}}
-    const fan={T:stageLayout().center,scale:interactiveScale.scale,at:interactiveScale.at}
+    const L=stageLayout(),fan={T:L.center,scale:interactiveScale.scale,at:interactiveScale.at}
     if(vcOpen>0){
       const C=treeFrame(yaw,tilt,QS.D),e=easing(vcOpen),at0=fan.at??fanFrame(yaw,tilt,QS.D,fan.scale).at
       stageCam={w:1,D:QS.D,T:fan.T.map((v,i)=>mix(v,C.T[i],e)),scale:Math.exp(mix(Math.log(fan.scale),Math.log(C.scale),e)),at:[mix(at0[0],C.at[0],e),mix(at0[1],C.at[1],e)]}
-    }else stageCam={w:1,D:QS.D,...fan}
+    }else{
+      let wide=interactiveScale.wide
+      if(!wide||wide.yaw!==yaw||wide.tilt!==tilt)wide=interactiveScale.wide=streamsOverview(L,g,fan.scale)
+      // Stay at the overview across resizes and rotations, even when the limiting axis changes.
+      if(destZoom===stageCam?.minZoom||destZoom<wide.minZoom)destZoom=wide.minZoom
+      const t=cap((1-(reduced?destZoom:zoom))/(1-wide.minZoom))
+      const at=fan.at??fanFrame(yaw,tilt,QS.D,fan.scale).at
+      stageCam={w:1,T:fan.T,scale:fan.scale,minZoom:wide.minZoom,D:mix(QS.D,wide.D,t),
+        at:[mix(at[0],wide.at[0],t),mix(at[1],wide.at[1],t)]}
+    }
   }else stageCam=null
 }
 async function loadStreams(url){
@@ -999,12 +1039,165 @@ async function loadStreams(url){
   return adaptStreams(raw)
 }
 function useStreams(c4){
-  C4=c4;C4.runTel=c4Telemetry(Infinity);ORBIT.real=C4.p50;fourUp=true;loopStart=0;interactiveScale=null;interactiveKey='';orbitScale=null;railCache=null;verifyOpen=false;vcCam=vcOpen=0
+  C4=c4;C4.runTel=c4Telemetry(Infinity);ORBIT.real=C4.p50;fourUp=true;lastMs=0;vClock=t=>t;interactiveScale=null;interactiveKey='';orbitScale=null;railCache=null;verifyOpen=false;vcCam=vcOpen=0
   layer=14;pose=capture?0:3;aim();yaw=destYaw;tilt=destTilt;options();dirty()
   c4Receipt();c4Close();captionsBuild()
 }
 function leaveStreams(){
+  returnRun=null
+  document.body.classList.remove('paired')
   if(!fourUp)return
-  document.body.classList.remove('verifying')
+  document.body.classList.remove('verifying','run')
+  replay=null;stagePane=stageRail=0
+  txt('#compare b','Compare')
+  $('#scrub').setAttribute('aria-label','Token position')
+  $('#scrub').removeAttribute('aria-valuetext')
+  $('#compare').title='Compare two tokens'
+  $('#prev').title='Previous token';$('#next').title='Next token'
   fourUp=false;stageCam=null;filmSpread=null;verifyOpen=false;vcCam=vcOpen=0;treeTags(null);microPill();c4Receipt();dirty()
+}
+
+// Interactive replay owns a single recorded clock. The film has its own deterministic seek path.
+const inRun=()=>fourUp&&!capture
+let replay=null,returnRun=null
+function currentTick(){
+  let lo=0,hi=C4.ticks.length
+  while(lo<hi){const i=(lo+hi)>>1;if(C4.ticks[i].t<=stageClock)lo=i+1;else hi=i}
+  return Math.max(0,lo-1)
+}
+function seekRound(index){
+  pause();clearTip()
+  stageClock=C4.ticks[cap(index,0,C4.ticks.length-1)].t
+  replay.last=-1;redraw=true
+}
+function chooseLane(k,inspect=false){
+  if(!inRun())return
+  if(inspect)pause()
+  replay.lane=k;replay.last=-1;clearTip();redraw=true
+  if(inspect&&innerWidth<=940)$('#runPanel').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'})
+}
+function setRunRate(rate){
+  replay.rate=rate;lastMs=0
+  txt('#pace',runPace())
+}
+const runPace=()=>replay.rate===1?'Real time':replay.rate+'×'
+function runRateMenu(){
+  const rate=replay.rate
+  txt('#rateTitle','Replay speed');txt('#rateNow',runPace())
+  const slider=$('#velocity')
+  slider.value=100*(Math.log10(rate)+2)/2
+  slider.setAttribute('aria-valuetext',runPace())
+  html('#rateset',[.01,.1,.25,.5,1].map(r=>'<button data-rate="n'+r+'" aria-pressed="'+(r===rate)+'">'+(r===1?'Real time':r+'×')+'</button>').join(''))
+  txt('#rateNote','Speed follows the recorded clock. Each step groups the streams verified together.')
+}
+function runUI(){
+  const i=currentTick(),k=replay.lane,s=C4.streams[k],tick=C4.ticks[i]
+  if(replay.last===i)return
+  const switched=replay.shown!==k
+  replay.last=i;replay.shown=k
+  const slider=$('#scrub'),ts=fmt(tick.t,3)+' s'
+  slider.max=C4.ticks.length-1;slider.value=i
+  slider.style.setProperty('--pos',100*i/(C4.ticks.length-1)+'%')
+  slider.setAttribute('aria-valuetext',ts+', group '+(i+1)+' of '+C4.ticks.length)
+  txt('#position',ts)
+  c4Pill(tick.t)
+  const n=landed(s,tick.t),r=s.rounds[n-1]
+  for(const [j,b] of all('#lanes button').entries()){
+    const lane=C4.streams[j],m=landed(lane,tick.t)
+    if(switched)b.setAttribute('aria-pressed',j===k)
+    b.lastChild.textContent=(lane.rounds[m-1]?.n??0).toLocaleString('en-US')
+  }
+  if(switched){
+    txt('#laneName',s.title);txt('#laneRate',fmt(s.tps,1)+' tok/s avg')
+    txt('#laneCount',s.tokens.toLocaleString('en-US')+' itemized / '+s.receiptTokens.toLocaleString('en-US')+' output tokens')
+  }
+  const out=$('#laneText'),follow=switched||out.scrollHeight-out.scrollTop-out.clientHeight<24
+  const text=s.text.slice(0,r?.c1??0)
+  if(switched||out.textContent!==text){
+    out.textContent=text
+    if(follow||!playing||switched)out.scrollTop=out.scrollHeight
+  }
+  txt('#laneRound',r?'Round '+n+' / '+s.rounds.length:'Awaiting first round')
+  txt('#streamExcerpt',r?text.slice(-110):'Waiting for '+TR_NAMES[k]+'…')
+  txt('#laneTime',r?fmt(r.t*1000,1)+' ms':'')
+  const words=a=>a.map(t=>'<span>'+rich(showText(t))+'</span>').join('')||'—'
+  html('#acceptedWords',r?words(r.tok.slice(0,r.a)):'—')
+  html('#targetWord',r?words([r.tok[r.a]]):'—')
+  html('#rejectedWords',r?words(r.rej):'—')
+}
+function runOptions(){
+  html('#choices','<button data-pose="3" aria-pressed="'+!verifyOpen+'">4 Streams</button><button data-verify aria-pressed="'+verifyOpen+'">Verify</button><button data-layers title="Separate recording on one GPU">Layers · 1 GPU</button>')
+  html('#microbar','')
+  all('nav [data-view]').forEach((b,i)=>{b.setAttribute('aria-current',i===0);b.disabled=false})
+  for(const b of all('[data-filter]')){
+    b.hidden=b.dataset.filter==='tree'
+    b.setAttribute('aria-pressed',switches[b.dataset.filter])
+  }
+  glide()
+}
+// The four-stream recording contains no layer tensors. Keep the architecture visible without
+// borrowing selected experts, token labels or weights from another forward pass.
+function runStack(){
+  const g=lattice(),start=plate(0)-1.98,end=plate(39)+1.89
+  const port=[start,0,0],head=[end,0,0],right=[end+.96,0,0]
+  slab(port,.38,1.89,1.58,G,.86,22);slab(head,.37,1.69,1.35,A,.92,21)
+  tag(port,'Embedding',G,-.8,3);tag(head,'LM head',A,0,3)
+  const input=[start-2.27,0,0]
+  lens(input,G,7);lens(right,A,8)
+  for(let l=0;l<40;l++){
+    const x=plate(l),c=arch().engram.includes(l)?G:attnLayer(l)?A:W
+    slab([x,0,0],.254,g.h,g.d,c,c===W?.53:1)
+    for(let id=0;id<arch().E;id++)dot(cell(l,id),c,2.6,.28)
+  }
+  if(switches.fibers)for(let j=0;j<32;j++){
+    const a=j*pi/16,y=1.36*cos(a),z=1.15*sin(a)
+    curve(input,[start,y,z],G,.45,j/32,0,12)
+    edge([start,y,z],[end,y,z],W,.13)
+    curve([end,y,z],right,A,.42,j/32,0,12)
+  }
+  stageStatic(right)
+}
+function runHeading(){
+  txt('h1','DeepSeek-V4.1-Flash')
+  html('#subtitle',ruled('1214   /   4 streams   /   40 layers · schematic'))
+  html('#legend','<span><i style="color:var(--green)"></i>Accepted</span><span><i style="color:var(--pink)"></i>Target</span><span><i style="color:var(--rose)"></i>Rejected</span>')
+  html('#crumb','');crumbKey=''
+}
+function mountRun(c4,saved){
+  disconnect();leaveFlight();dismissScope();resetInsights();resetLog();leaveStreams()
+  source={...deepseekShape,layers:deepseekLayers,truth:c4.raw.truth,hardware:c4.hardware,rev:c4.rev}
+  sourceKind='file';fileData=null;transport='';rows=[];at=0;states=new Map();events=[]
+  view=depth=0;transition=micro=null;chosen=hoverExpert=hoverLayer=-1;tiers=false
+  activePreset=c4.imported?'':'deepseek4';presetLabel=c4.imported?'DeepSeek · 4 Streams · Imported':'DeepSeek-V4.1-Flash (4 Streams)';window.syncPresets()
+  document.body.classList.remove('observed','beaming','travel')
+  document.body.classList.add('run')
+  txt('#traceState','');clearTip()
+  $('#specEmpty').hidden=true
+  replay={rate:1,lane:c4.ticks[0].idx.findIndex(i=>i>=0),...saved,last:-1,shown:-1}
+  stageClock=saved?.time??c4.first
+  stageT=stageClock
+  useStreams(c4);stagePane=stageRail=1;lastMs=0
+  txt('#sourceText',presetLabel);txt('#pace',runPace())
+  const slider=$('#scrub')
+  slider.step=1;slider.setAttribute('aria-label','Verification group')
+  $('#prev').title='Previous verification group';$('#next').title='Next verification group'
+  txt('#compare b','Compare layers')
+  $('#compare').hidden=false;$('#compare').title='Compare tokens in the separate 1 GPU recording'
+  html('#lanes',C4.streams.map((s,i)=>'<button data-lane="'+i+'" title="'+esc(s.title)+'"><b>'+esc(TR_NAMES[i])+'</b><span></span></button>').join(''))
+  if(saved?.verify){toggleVerify(true);replay.previousRate=saved.previousRate;setRunRate(saved.rate)}
+  pause(!!saved||reduced);runUI();frameTargets(true)
+}
+async function inspectLayers(action){
+  if(!inRun())return
+  const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen}
+  pause()
+  if(!await window.__loadPreset('deepseek',true,()=>inspectLayers(action)))return
+  pause();returnRun=saved;options()
+  document.body.classList.add('paired')
+  txt('#sourceText',presetLabel)
+  action?.()
+  dirty()
+}
+function resumeStreams(){
+  if(returnRun)mountRun(returnRun.data,returnRun)
 }

@@ -6,7 +6,7 @@ function rebuild(){
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1
   labels=[];picks=[];streams=[]
   spread=filmSpread??(pose>=2?1.86:0)
-  floorGrid();ghost=stageGhost();[machine,machine,()=>branchTree(false),memory][view]();ghost=1
+  floorGrid();ghost=stageGhost();(inRun()?runStack:[machine,machine,()=>branchTree(false),memory][view])();ghost=1
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.commit()
   if(hoverHit?.point){
     const pt=fieldPoints.find(p=>p.kind===hoverHit.point&&p.i===hoverHit.i)
@@ -16,7 +16,7 @@ function rebuild(){
     const match=picks.find(m=>hoverHit.node!==undefined?m.userData.node===hoverHit.node:m.userData.rank!==undefined?m.userData.rank===hoverHit.rank:m.userData.title===hoverHit.title)
     if(match){hoverHit={...match.userData,p:hoverHit.p};if(hoverHit.rank!==undefined)hoverExpert=hoverHit.id??-1}
   }
-  heading();inspector();specEmpty()
+  if(inRun())runHeading();else{heading();inspector();specEmpty()}
   // The frame insets depend on view, microscope and model; reframe only when one of them changes, never on hover.
   const fk=view+'|'+!!micro+'|'+ds()
   if(fk!==frameKey){frameKey=fk;frameTargets()}
@@ -33,7 +33,9 @@ function paint(t){
 function frame(ms){
   requestAnimationFrame(frame)
   const dt=cap((ms-rawTime)/1000,0,.1);rawTime=ms
-  tick(ms);bioTick(ms);streamsTick(ms)
+  if(!$('#traceLoad').hidden)return
+  if(!inRun()){tick(ms);bioTick(ms)}
+  streamsTick(ms)
   if(fourUp&&view===0&&depth<.02&&!reduced)redraw=true
   if(transition){
     const {from,to,start,duration}=transition,u=cap((ms-start)/duration)
@@ -63,6 +65,7 @@ function grow(target){
   aim();options();dirty()
 }
 function changeView(i){
+  if(inRun())return i===0?reset():inspectLayers(()=>changeView(i))
   if(!rich3d()&&i<2)return
   dismissScope();const old=view
   view=i;pose=0;if(i!==1||micro)chosen=-1
@@ -85,6 +88,7 @@ function dive(kind,i=0){
 function back(){if(tour){endTour();return}if(verifyOpen){toggleVerify(false);return}if(scopeState){scopeBack();return}if(compare){endCompare();return}if(view===1&&micro)changeView(1);else if(view!==0)changeView(0);else reset()}
 function enter(h){
   if(h?.verify){toggleVerify();return}
+  if(inRun()){if(h?.lane!=null)chooseLane(h.lane,true);return}
   if(h&&h.l===undefined&&(!h.kind||micro)){
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
@@ -100,7 +104,7 @@ function enter(h){
 function cueFor(h){
   const t=h.title??''
   if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
-  if(h.stage)return ''
+  if(h.stage)return h.lane!=null?'Click to pause and inspect':''
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
@@ -155,17 +159,18 @@ function rayHit(e){
 }
 function play(){
   if(playing)return pause()
+  if(inRun()){if(stageClock>=C4.end)seekRound(0);pause(false);return}
   if(flight){if(flight.progress>=source.layers.length)markLayer(0);pause(false);return}
   if(speed==='live')seek(rows.length-1,false)
   else if(at===rows.length-1)seek(0,false)
   runClock=timeOrigin();pause(false)
 }
-function reset(){dismissScope();drag=null;clearTip();chosen=-1;pose=0;aim();options();dirty()}
+function reset(){dismissScope();drag=null;clearTip();chosen=-1;if(inRun())toggleVerify(false);pose=inRun()?3:0;aim();options();dirty()}
 let panX=0,panY=0,toX=0,toY=0
 function magnifyAround(factor,x,y){
   clearTip()
   const b=gl.getBoundingClientRect(),cx=(stageSize.w-inset.r)/2,cy=inset.t+(stageSize.h-inset.t-inset.b)*.55
-  const scale=cap(destZoom*factor,.72,10)
+  const scale=cap(destZoom*factor,stageCam?.minZoom??.72,10)
   toX=scale<=1?0:cap(toX+(x-b.left-cx-toX)*(1-scale/destZoom),-cx*scale,cx*scale)
   toY=scale<=1?0:cap(toY+(y-b.top-cy-toY)*(1-scale/destZoom),-cy*scale,cy*scale)
   destZoom=scale
@@ -281,6 +286,11 @@ function inputs(){
       if(rich3d()&&b.classList.contains('weight')&&j>=0)dive('expert',j)
       else inspectPoint('routes',+d.id)
     }
+    if(d.verify!==undefined)return toggleVerify()
+    if(d.lane!==undefined)return chooseLane(+d.lane)
+    if(d.layers!==undefined)return inspectLayers(()=>changeView(1))
+    if(d.pose==='3'&&returnRun)return resumeStreams()
+    if(d.pose==='3'&&inRun())return reset()
     if(d.pose!==undefined){clearTip();pose=+d.pose;aim();options();dirty()}
     if(d.tier!==undefined){dismissScope();clearTip();tiers=!!+d.tier;options();dirty()}
     if(d.filter){switches[d.filter]=!switches[d.filter];clearTip();options();dirty()}
@@ -291,7 +301,14 @@ function inputs(){
     if(e.target.id==='count'){nodes=+e.target.value;options();dirty()}}
   click('play',play);click('prev',()=>moveBy(-1));click('next',()=>moveBy(1))
   click('summary',()=>changeView(2));click('dive',()=>changeView(1))
-  click('compare',toggleCompare);click('guide',()=>tour?endTour():startTour())
+  click('compare',()=>inRun()?inspectLayers(toggleCompare):toggleCompare())
+  click('returnRun',resumeStreams)
+  click('guide',()=>inRun()?inspectLayers(startTour):tour?endTour():startTour())
+  click('seeVerify',async()=>{
+    if(returnRun)resumeStreams()
+    else if(!await window.__loadPreset('deepseek4',true))return
+    toggleVerify(true)
+  })
   click('lensOpen',()=>inspectPoint('lens',indexLayer()))
   click('bioOpen',()=>{const e=focusId();openBio(indexLayer(),e>=0?e:route()[0])})
   beamControls();tourControls();finderControls()
@@ -303,8 +320,10 @@ function inputs(){
   click('receipts',()=>{
     txt('#provenance',[source.model,source.rev,source.hardware,source.scope].filter(Boolean).join(' · '))
     // The DeepSeek capture's receipt leads whenever DeepSeek is loaded; it is never filed under the Qwen4 engine.
-    const dr=$('#dsReceipt'),first=$('#ledger section');if(ds()&&dr&&first!==dr)first.before(dr);else if(!ds()&&dr&&first===dr)dr.nextElementSibling.after(dr)
-    const cr=$('#c4Receipt');c4Receipt();if(cr&&!cr.hidden)$('#ledger section').before(cr)
+    const dr=$('#dsReceipt'),first=$('#ledger section:not(#c4Receipt)');if(ds()&&dr&&first!==dr)first.before(dr);else if(!ds()&&dr&&first===dr)dr.nextElementSibling.after(dr)
+    const cr=$('#c4Receipt');c4Receipt()
+    if(cr&&!cr.hidden)$('#provenance').before(cr)
+    $('#ledger').scrollTop=0
     $('#ledger').showModal();$('#ledger').focus()
   })
   click('help',()=>{$('#keys').showModal();$('#keys').focus()})
@@ -324,49 +343,71 @@ function inputs(){
   }
   const traceCache=new Map()
   let loadGen=0
-  window.cancelPreset=()=>{loadGen++}
+  function showLoad(on){
+    $('#traceLoad').hidden=!on
+    for(const el of [$('header'),$('#workspace')])el.inert=on
+    document.body.classList.toggle('loading',on)
+    lastMs=lastTick=0
+  }
+  window.cancelPreset=()=>{loadGen++;showLoad(false)}
+  async function fetchLayers(p,key){
+    let data=traceCache.get(p.url)
+    if(!data){
+      if(bundled===null){
+        const response=await fetch(p.url)
+        if(!response.ok)throw Error('HTTP '+response.status)
+        data=await response.json()
+      }else{
+      const b64=bundled[p.url.split('/').pop().split('.')[0]],zipped=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
+      data=await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+      }
+      attachTable(p.streams?'deepseek':key,data)
+      validateAtlas(data)
+      traceCache.set(p.url,data)
+    }
+    return data
+  }
   window.syncPresets=function syncPresets(){
     for(const b of all('#presets .preset'))b.setAttribute('aria-current',b.dataset.preset===activePreset?'true':'false')
   }
-  async function loadPreset(key,quiet=false){
-    if(!Object.hasOwn(PRESETS,key)||!PRESETS[key].sim&&!traceSlots.includes(key))key='pelican'
-    const p=PRESETS[key]
-    const gen=++loadGen
-    if(p.sim){
-      disconnect();activePreset=key;presetLabel=p.label;syncPresets()
+  async function loadPreset(key,quiet=false,retry){
+    const gen=++loadGen,p=Object.hasOwn(PRESETS,key)?PRESETS[key]:null
+    if(p?.sim){
+      showLoad(false);disconnect();activePreset=key;presetLabel=p.label;syncPresets()
       fillDemo();tiers=!!p.tiers;changeView(p.view);pause(reduced)
       if(!quiet)toast(p.label)
-      return
+      return true
     }
+    showLoad(true)
+    txt('#loadName',p?.label??'Requested trace')
+    txt('#loadStatus','Loading recording…')
+    $('#loadActions').hidden=true
     try{
-      if(!quiet)txt('#sourceText','Loading…')
-      // A rejected 4-stream file throws here, before anything changes: the previous scene stays intact.
+      requireThat(p&&traceSlots.includes(key),'Recording unavailable')
       const c4=p.streams?traceCache.get(p.streams)??await loadStreams(p.streams):null
-      if(c4)traceCache.set(p.streams,c4)
-      let data=traceCache.get(p.url)
-      if(!data){
-        if(bundled===null){
-          const response=await fetch(p.url)
-          if(!response.ok)throw Error('HTTP '+response.status)
-          data=await response.json()
-        }else{
-        const b64=bundled[p.url.split('/').pop().split('.')[0]],zipped=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
-        data=await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
-        }
-        attachTable(key,data)
-        validateAtlas(data)
-        traceCache.set(p.url,data)
+      if(gen!==loadGen)return false
+      if(c4){
+        traceCache.set(p.streams,c4)
+        if(!capture){mountRun(c4);showLoad(false);return true}
       }
-      if(gen!==loadGen)return
+      const data=await fetchLayers(p,key)
+      if(gen!==loadGen)return false
       activePreset=key;presetLabel=p.label+(data.originTruth==='SIMULATED LIVE'&&!/Simulated/.test(p.label)?' · Simulated':'');syncPresets()
       loadTrace._start=p.spot?data.spotlightSteps?.find(k=>Object.values(data.steps[k]?.slices??{}).some(s=>s.tiles))??data.spotlightSteps?.[0]??0:p.start;loadTrace._view=p.view;loadTrace._quiet=quiet
       loadTrace(data)
       if(c4)useStreams(c4)
+      showLoad(false)
+      return true
     }catch(e){
-      if(gen!==loadGen)return
-      activePreset='';presetLabel='';syncPresets()
-      toast('Could not load trace · '+e.message)
-      if(key!=='pelican'&&quiet&&!rows.length)return loadPreset('pelican',true)
+      if(gen!==loadGen)return false
+      txt('#loadStatus','Could not load this recording. '+e.message)
+      $('#loadActions').hidden=false
+      $('#goBack').hidden=!activePreset&&sourceKind==='demo'
+      $('#goBack').onclick=()=>showLoad(false)
+      $('#retry').onclick=retry??(()=>loadPreset(key,quiet))
+      $('#useDemo').onclick=()=>loadPreset('nvme')
+      $('#retry').focus()
+      return false
     }
   }
   for(const b of all('#presets .preset'))b.hidden=!PRESETS[b.dataset.preset]?.sim&&!traceSlots.includes(b.dataset.preset)
@@ -389,7 +430,8 @@ function inputs(){
   for(const b of all('#presets .preset'))b.onclick=()=>{$('#connection').close();loadPreset(b.dataset.preset)}
   $('#scrub').oninput=e=>{
     const v=+e.target.value
-    if(flight){setLayer(Math.floor(v));flight.progress=v}else seek(v)
+    if(inRun())seekRound(v)
+    else if(flight){setLayer(Math.floor(v));flight.progress=v}else seek(v)
   }
   $('#trail').onchange=e=>{trail=Number(e.target.value);dirty()}
   $('#speed').onchange=e=>{
@@ -404,13 +446,18 @@ function inputs(){
   window.ondragover=e=>e.preventDefault()
   window.ondrop=e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])}
   window.onkeydown=e=>{
-    if($('#rates').matches(':popover-open'))return
+    if(!$('#traceLoad').hidden||$('#rates').matches(':popover-open'))return
     if(scopeState&&document.activeElement===gl&&e.key==='Enter')return
     if(e.target.matches('button[data-bin],button[data-turn]')&&['Enter',' '].includes(e.key))return
     if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()
-    if(k==='/'&&!film)$('#find').click()
+    if(inRun()&&(k==='home'||k==='end'))seekRound(k==='home'?0:C4.ticks.length-1)
+    else if(inRun()&&['/','t','c','g','l'].includes(k)){
+      const keys={'/':()=>$('#find').click(),t:traceToken,c:toggleCompare,g:startTour,l:()=>$('#lensOpen').click()}
+      inspectLayers(keys[k])
+    }
+    else if(k==='/'&&!film)$('#find').click()
     else if('1234'.includes(k)&&k.length===1)changeView(+k-1)
     else if(k==='t'&&rich3d())traceToken()
     else if(k==='c'&&rich3d()&&!film)toggleCompare()
@@ -442,8 +489,9 @@ function specEmpty(){
   specCopy=key
   txt('#specKicker',deep?'No draft tree in this recording':'No draft model in this run')
   txt('#specTitle',deep?'One token per round':'This capture ran greedy (K=1)')
-  txt('#specBody',deep?'This DeepSeek-V4.1-Flash recording reports no speculative tree, so every round commits one token. The Qwen4 M-007 Blackwell runs carry real 12-node speculative trees with 0 B draft KV.':'Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.')
-  let any=false
+  txt('#specBody',deep?'This single-GPU recording contains no draft tree. Open Verify to explore accepted and rejected drafts in the separate four-stream recording.':'Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.')
+  $('#seeVerify').hidden=!deep||!traceSlots.includes('deepseek4')
+  let any=!$('#seeVerify').hidden
   for(const b of all('#specEmpty [data-spec-preset]')){b.hidden=!traceSlots.includes(b.dataset.specPreset);any||=!b.hidden}
   se.querySelector('.spec-acts').hidden=!any
 }

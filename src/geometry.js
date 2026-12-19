@@ -16,6 +16,7 @@ function pick(p,sz,meta){
   const mesh=new T.Mesh(unit,matPick)
   mesh.position.set(...p);mesh.scale.set(...sz);mesh.updateMatrixWorld()
   mesh.userData=meta;picks.push(mesh)
+  return mesh
 }
 function project(p){
   const v=V(p).project(cam)

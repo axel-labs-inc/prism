@@ -77,6 +77,7 @@ function toast(s){
 }
 function dirty(){changed=true;redraw=true}
 function pause(on=true){
+  if(inRun()){lastMs=0;redraw=true}
   if(!on)bioPlay=null
   const wasPlaying=playing
   playing=!on
@@ -112,7 +113,7 @@ function history(){
 }
 function recording(){
   if(flight&&rows[at]!==flight.r)throw Error('Pinned token expired from the export window')
-  if(sourceKind==='file')return validateAtlas(fileData.format==='tokens-v1'?{...fileData,cursor:{step:at,layer,expert:chosen}}:fileData)
+  if(sourceKind==='file')return validateAtlas(fileData.format==='tokens-v1'?{...fileData,cursor:{step:at,layer,expert:chosen,...(compare?{compare:rows.indexOf(compare.b)}:{})}}:fileData)
   const {model,layers,experts,topK,truth,hardware,rev,mode,boot_id,promptTokens,hiddenSize,moeIntermediate,hcMult,kvSources,indexLayers,engramLayers,compressBoundary,dsparkLayers}=source
   const steps=sourceKind==='demo'?rows.slice(0,at+1).map(r=>({...r,...simTree(r.seq,nodes)})):rows.slice()
   const v12={...(hiddenSize!==undefined?{hiddenSize}:{}),...(moeIntermediate!==undefined?{moeIntermediate}:{}),...(hcMult!==undefined?{hcMult}:{}),...(kvSources?{kvSources}:{}),...(indexLayers?{indexLayers}:{}),...(engramLayers?{engramLayers}:{}),...(compressBoundary!==undefined?{compressBoundary}:{}),...(dsparkLayers?{dsparkLayers}:{})}
@@ -125,11 +126,11 @@ function recording(){
 }
 function download(){
   try{
-    const data=recording(),a=document.createElement('a')
+    const data=inRun()?C4.raw:recording(),a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
     a.download='prism-'+(data.originTruth==='SIMULATED LIVE'?'simulated-':'')+Date.now()+'.json'
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)
-    toast('Validated '+data.steps.length+' steps · '+(data.originTruth??data.truth))
+    toast(inRun()?'Exported '+data.total_verify_rounds+' verification rounds':'Validated '+data.steps.length+' steps · '+(data.originTruth??data.truth))
   }catch(e){toast(e.message)}
 }
 function loadTrace(data,custom=false){
@@ -159,7 +160,18 @@ function loadTrace(data,custom=false){
   if(!quiet)toast((presetLabel||'Recorded trace')+' · '+rows.length+' steps')
 }
 async function loadFile(f){
-  try{if(!f)return;requireThat(f.size<=256*1024*1024,'file too large');const data=JSON.parse(await f.text());loadTrace(data,true)}
+  try{if(!f)return;requireThat(f.size<=256*1024*1024,'file too large');const data=JSON.parse(await f.text())
+    if(data.kind==='multi_stream_dspark'){
+      const c4=adaptStreams(data)
+      c4.imported=true;window.cancelPreset?.();mountRun(c4);return
+    }
+    loadTrace(data,true)
+    if(data.cursor){
+      pause()
+      const ref=data.cursor.compare
+      if(Number.isInteger(ref)&&rows[ref]&&rich3d())compareWith(rows[ref])
+    }
+  }
   catch(e){toast('Trace rejected · '+(e instanceof SyntaxError?'Invalid JSON':e.message))}
 }
 function disconnect(){
@@ -378,6 +390,7 @@ function inspector(){
   const lo=Math.min(...valid),hi=Math.max(...valid)
   $('#spark').setAttribute('d',sample.map((y,i)=>finite(y)?((i&&finite(sample[i-1])?'L':'M')+i*2.1+' '+(19-(y-lo)/Math.max(.01,hi-lo)*16)):'').join(' '))
   // Two recordings, two labels: the microscope is 1× PRO 6000; the 4-stream stage's pill reads the C=4 run on 4× PRO 6000.
+  if(activePreset==='deepseek')txt('#truth','Recorded trace · 1× PRO 6000')
   if(fourUp){txt('#truth','Recorded trace · 1× PRO 6000');if(c4PillOn())c4Pill(stageClock);else microPill()}
   if(film)return
   layoutInspector()

@@ -7,6 +7,7 @@ function leaveFlight(){
   lastTick=stepAcc=0;runClock=rows[at]?.tUs??0;dirty()
 }
 function traceToken(){
+  if(inRun())return inspectLayers(traceToken)
   clearTip()
   if(flight){leaveFlight();pause();return}
   const r=selected()
@@ -58,16 +59,19 @@ function travelHUD(){
   txt('#traceState','')
 }
 function moveBy(i){
+  if(inRun())return seekRound(currentTick()+i)
   if(flight){pause();setLayer(layer+i)}
   else seek(at+i)
 }
 function paceLabel(){
+  if(inRun())return runPace()
   if(flight)return +layerHz.toFixed(2)+' L/s'
   if(speed==='live')return 'Live'
   if(speed==='1')return 'Real time'
   return +paceHz.toFixed(2)+' tok/s'
 }
 function paceSet(v){
+  if(inRun())return setRunRate(v),updatePace()
   if(flight)layerHz=v
   else {
     if(typeof v==='number'){speed='paced';paceHz=v}
@@ -79,6 +83,7 @@ function paceSet(v){
   dirty()
 }
 function updatePace(){
+  if(inRun())return runRateMenu()
   txt('#pace',paceLabel());txt('#rateNow',paceLabel())
   txt('#rateTitle',flight?'Layer speed':'Token speed')
   const rail=$('#velocity'),max=flight?16:128,hz=flight?layerHz:paceHz
@@ -97,6 +102,7 @@ function studyControls(){
     Object.assign($('#rates').style,{left:cap(rect.left-108,10,innerWidth-306)+'px',bottom:Math.max(12,innerHeight-rect.top+8)+'px'})
   }
   $('#velocity').oninput=e=>{
+    if(inRun())return paceSet(+(10**(+e.target.value/50-2)).toFixed(3))
     const v=.25*Math.pow(flight?64:512,+e.target.value/100)
     paceSet(v<1?Math.round(v*20)/20:v<8?Math.round(v*10)/10:Math.round(v))
   }

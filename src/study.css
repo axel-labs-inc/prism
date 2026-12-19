@@ -392,3 +392,62 @@
   #scope[data-view=lookup] #readout{padding-inline:1px}
   #scope[data-view=lookup] #coordBox{font-size:11px}
 }
+
+/* A recording owns its transport, timeline and inspector. */
+.loading header,.loading main{visibility:hidden}
+body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams,body.run #beamBar,body.run #beamTip,body.run #traceState,body:not(.paired) #returnRun,body:not(.run) #lanes,body:not(.run) #runPanel{display:none!important}
+#traceLoad:not([hidden]){position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:15px;padding:24px;text-align:center;background:var(--ink);z-index:20}
+#traceLoad h2,#traceLoad p{margin:0}
+#traceLoad small,#laneRate,#laneCount,#laneTime{font:12px/1.4 var(--mono);color:var(--soft)}
+#loadActions button,#returnRun,#runPanel .tool{border-radius:11px;padding:10px 12px;background:var(--well-2);color:var(--text);font-size:14px}
+#loadActions button:hover,#returnRun:hover,#runPanel .tool:hover{background:var(--well-3)}
+#lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#lanes button{display:flex;justify-content:space-between;align-items:center;min-width:0;gap:4px;padding:8px 12px;border-radius:12px;font:500 13px/1.2 var(--sans);color:var(--soft)}
+#lanes button:hover{background:var(--well-2)}
+#lanes button[aria-pressed=true]{background:rgba(159,210,122,.13);color:var(--green)}
+#lanes button span{font:12px/1 var(--mono)}
+#runPanel{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;gap:13px;padding:22px;overflow:auto;scrollbar-width:thin}
+#runPanel .row,#runPanel .tool{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#runPanel .tool{margin-top:auto;flex-shrink:0}
+#runPanel .tool span{font:11px/1.4 var(--mono);color:var(--soft)}
+#runPanel h2{font:550 24px/1.16 var(--sans);letter-spacing:-.04em;margin:0}
+#laneRate{color:var(--green)}
+#laneText{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;background:rgba(0,0,0,.32);border-radius:14px;font:13px/1.54 var(--mono);padding:14px;min-height:132px;flex:1 1 auto;scrollbar-width:thin;color:var(--body)}
+#laneText:empty::after{content:'Waiting for the first recorded round…';color:var(--soft)}
+#laneCount{font-size:11px;margin-bottom:8px}
+#decisions{display:grid;gap:6px;margin:0 0 8px}
+#decisions dt{font:500 13px/1.3 var(--sans);color:var(--soft)}
+#decisions dd{display:flex;gap:4px;flex-wrap:wrap;font:13px/1.4 var(--mono);margin:0 0 4px;min-height:24px}
+#decisions span{background:var(--well-2);padding:3px 6px;border-radius:6px;overflow-wrap:anywhere}
+#acceptedWords{color:var(--green)}#targetWord{color:var(--pink)}#rejectedWords{color:#f1929c}
+.run #position{width:6.5ch;white-space:nowrap}
+@media(min-width:941px){
+  #runPanel{height:100%}
+  #laneText{flex-basis:0}
+}
+@media(min-width:941px) and (max-width:1350px){
+  :root{--head:108px}
+  body:not(.embed) header{height:56px}
+  body:not(.embed) nav{top:56px;left:50%}
+  body:not(.embed) #source{max-width:300px}
+  body.run #options #filters,.paired .mini,.paired #import{display:none}
+  #runPanel{padding:16px;gap:10px}
+}
+@media(max-width:940px){
+  #laneText{flex:none;height:clamp(185px,36vh,440px)}
+  #runPanel{padding:18px}
+}
+@media(max-width:740px){
+  #lanes button{flex-direction:column;padding:6px 2px;gap:6px}
+  #lanes button span{font-size:11px}
+  .run #import,.paired #import,.paired .mini,.run #compare b{display:none}
+  #returnRun{padding:7px;font-size:12px}
+}
+#streamExcerpt{display:none}
+@media(max-width:740px){
+  .run #streamExcerpt{display:flex;align-items:flex-end;margin:2px 4px;padding:0 4px;overflow:hidden;height:38px;font:12px/18px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;mask-image:linear-gradient(transparent,#000 6px)}
+  .run #legend{display:none}
+}
+@media(min-width:941px) and (max-width:1120px){
+  .run #compare b,.paired #compare b,.run #import{display:none}
+}

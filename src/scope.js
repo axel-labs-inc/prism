@@ -44,7 +44,9 @@ function inspectPoint(type,i=0,meta={},nested=false){
   // A lens or ribbon opened on a layer moves the whole page there, so spine and inspector agree.
   if(['lens','compare'].includes(type)&&i>=0&&i!==layer)markLayer(i)
   $('#scope').hidden=false;stage.classList.add('studying')
-  $('#map').focus({preventScroll:true});dirty()
+  // Auto-advancing chapters must not move keyboard focus away from the surrounding page.
+  if(!query.has('embed')||document.hasFocus())$('#map').focus({preventScroll:true})
+  dirty()
 }
 function openHit(h){
   if(h.point){
@@ -92,7 +94,7 @@ function ssExperiment(a){
 }
 // A sparse capture belongs to one forward pass. Never combine a sampled
 // weight with an input or expert activation from a different step.
-function matrixSample(type,r){
+function matrixSample(type,r,prior=false){
   const owner=row=>rank===SH()?'shared':row.routes?.[layer]?.[rank]
   const has=row=>{
     const raw=row?.slices?.[layer]
@@ -100,7 +102,7 @@ function matrixSample(type,r){
   }
   const ss=scopeState
   if(has(r))return r
-  if(!playing||flight||sourceKind!=='file'||r.slices?.[layer]?.taps?.length)return
+  if((!playing&&!prior)||flight||sourceKind!=='file'||r.slices?.[layer]?.taps?.length)return
   // The file is immutable. Resolve the last sampled step by position, even
   // after a seek, a loop, or playback fast enough to skip a capture.
   if(ss.captures?.layer!==layer||ss.captures.rank!==rank||ss.captures.rows!==rows)
@@ -435,6 +437,8 @@ function renderSample(){
   else lines=['Stream '+(row+1)+' → '+(col+1)]
   if((['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
   if(f.sample&&playing)add('capture','Inspect sample')
+  const held=!playing&&!f.sample&&['gate','up','down'].includes(kind)&&matrixSample(kind,r,true)
+  if(held&&held!==r)add('held','Inspect held step '+held.seq)
   if(f.sections){
     ss.title=f.sections[i].title??f.sections[i].name
     all('#axes [data-turn]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.turn===i)))
@@ -660,6 +664,8 @@ function scopeControls(){
   $('#coord').onchange=e=>{if(scopeState?.type==='lookup')e.target.value=scopeState.coord??0}
   $('#coord').onblur=e=>{if(scopeState?.type==='lookup')e.target.value=scopeState.coord??0}
   map.onkeydown=e=>{
+    // The canvas gets focus before the new field's first paint. Let Escape reach the global handler.
+    if(!field||!scopeState||scopeState!==renderedScope)return
     if(scopeState?.type==='lookup'&&scopeState===renderedScope&&lookupKeys(e)){e.preventDefault();e.stopPropagation();return}
     if(e.key==='Enter'&&field.activate){
       e.preventDefault();e.stopPropagation();field.activate(scopeState.i);return
@@ -683,6 +689,11 @@ function scopeControls(){
     const action=e.target.closest('[data-action]')?.dataset.action
     if(!action||e.target.closest('button')?.disabled)return
     const {type,i}=scopeState
+    if(action==='held'){
+      const row=matrixSample(type,selected(),true)
+      if(row)seek(rows.indexOf(row))
+      return
+    }
     if(type==='lookup'&&lookupAction(action))return
     if(field.sample&&['capture','channel','routes','bio'].includes(action)){
       const k=rows.indexOf(field.sample)
