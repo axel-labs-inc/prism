@@ -451,3 +451,12 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 @media(min-width:941px) and (max-width:1120px){
   .run #compare b,.paired #compare b,.run #import{display:none}
 }
+@media(max-width:640px){
+  .run .tele{gap:8px}
+  .run .metric small{white-space:nowrap}
+  .run #vtags .n{font-size:12px}
+}
+@media(max-width:360px){
+  .run .tele{gap:6px}
+  .run #truth{font-size:8.5px;letter-spacing:0;padding-inline:4px}
+}

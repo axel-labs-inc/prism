@@ -1,6 +1,5 @@
-// Prism · DeepSeek-V4.1-Flash (4 Streams). One recorded C=4 run on 4× RTX PRO 6000 Blackwell stands beside the 40-layer
-// microscope, which was recorded on 1× RTX PRO 6000. Two recordings, two labels: the microscope drives the stack; the C=4
-// run drives the Verify port, Expanded Verify, the four rails and the four chat panes. Each round offers 1 to 7 DSpark
+// Prism · DeepSeek-V4.1-Flash (4 Streams). A C=4 run on 4× RTX PRO 6000 drives Verify, the rails
+// and all four panes. Its stack is schematic. Inspect layers switches to a separate one-GPU recording. Each round offers 1 to 7 DSpark
 // drafts; the target accepts a prefix of them and adds its own token, and only those accepted tokens ride the rail. The
 // rejected drafts, recorded word for word in rejected_tokens, die at Verify.
 let C4=null,fourUp=false,stageClock=0,stageCam=null,filmSpread=null,stageT=0,vClock=T=>T
@@ -429,7 +428,7 @@ function filmRounds(){
 }
 // The rounds on show, one per stream, and how far through each is (0 to 1); R is the run time, r the playback rate
 // (1 is real time), h how far the tree has gone over to its high-speed look, flow and fan the phases of its moving beads.
-// The explorer replays one lockstep round per TR.round. The film plays its first two curated rounds in slow motion, then
+// The explorer groups simultaneous rounds by timestamp. The film plays its first two curated rounds in slow motion, then
 // from the end of the second the run clock carries on through the rounds that follow, easing from that slow rate up to
 // real time between A0 and A1 and holding it until the tree folds.
 function treeAt(){
@@ -597,7 +596,7 @@ function treeTags(list){
   if(list){
     const r=stageSize.ratio||1,snap=v=>Math.round(v*r)/r
     // Give the selected lane first choice of space. The inspector always keeps every string.
-    const used=[],compact=!capture&&stageSize.w-inset.r<650
+    const used=[],compact=!capture&&stageSize.w-inset.r<650,phone=!capture&&innerWidth<=640&&verifyOpen
     const priority=t=>t.lane==null?0:t.cls==='n l'?1:t.lane===replay?.lane?2:3
     if(!capture)list.sort((a,b)=>priority(a)-priority(b))
     for(const t of list){
@@ -605,8 +604,10 @@ function treeTags(list){
       const [x,y]=project(t.p)
       if(!capture){
         if(compact&&t.lane!=null&&t.lane!==replay.lane&&t.cls!=='n l')continue
-        const u=x+(t.dx||0),v=y+(t.dy||0),left=t.cls.endsWith(' l'),right=t.cls.endsWith(' rt')
-        const width=Array.from(t.s).length*(compact?8:11)+10,l=u-(left?0:right?width:width/2),b=l+width
+        // Include the phone layout's vertical offsets in the overlap test.
+        const offset=phone?(t.cls==='kick rt'?-56:t.cls==='col axis'?12:0):0
+        const u=x+(t.dx||0),v=y+(t.dy||0)+offset,left=t.cls.endsWith(' l'),right=t.cls.endsWith(' rt')
+        const width=Array.from(t.s).length*(compact?8:11)+(t.cls==='n l'?4:10),l=u-(left?0:right?width:width/2),b=l+width
         if(l<1||b>stageSize.w-inset.r||used.some(([a,c,d])=>a<b&&l<c&&Math.abs(v-d)<22))continue
         used.push([l,b,v])
       }
@@ -1033,10 +1034,20 @@ function streamsTick(ms){
   }else stageCam=null
 }
 async function loadStreams(url){
-  let raw
-  if(bundled===null){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);raw=await r.json()}
-  else{const b64=bundled.deepseek_v41_c4_streams,z=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0));raw=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}
-  return adaptStreams(raw)
+  // Keep the exact file that passed validation. Re-encoding numbers changes the published checksum.
+  let file
+  if(bundled===null){
+    const response=await fetch(url)
+    if(!response.ok)throw Error('HTTP '+response.status)
+    file=await response.blob()
+  }else{
+    const b64=bundled.deepseek_v41_c4_streams
+    const z=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
+    file=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).blob()
+  }
+  const run=adaptStreams(JSON.parse(await file.text()))
+  run.file=file
+  return run
 }
 function useStreams(c4){
   C4=c4;C4.runTel=c4Telemetry(Infinity);ORBIT.real=C4.p50;fourUp=true;lastMs=0;vClock=t=>t;interactiveScale=null;interactiveKey='';orbitScale=null;railCache=null;verifyOpen=false;vcCam=vcOpen=0

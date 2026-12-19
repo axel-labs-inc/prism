@@ -127,7 +127,7 @@ function recording(){
 function download(){
   try{
     const data=inRun()?C4.raw:recording(),a=document.createElement('a')
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+    a.href=URL.createObjectURL(new Blob([inRun()?C4.file:JSON.stringify(data)],{type:'application/json'}))
     a.download='prism-'+(data.originTruth==='SIMULATED LIVE'?'simulated-':'')+Date.now()+'.json'
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)
     toast(inRun()?'Exported '+data.total_verify_rounds+' verification rounds':'Validated '+data.steps.length+' steps · '+(data.originTruth??data.truth))
@@ -163,7 +163,8 @@ async function loadFile(f){
   try{if(!f)return;requireThat(f.size<=256*1024*1024,'file too large');const data=JSON.parse(await f.text())
     if(data.kind==='multi_stream_dspark'){
       const c4=adaptStreams(data)
-      c4.imported=true;window.cancelPreset?.();mountRun(c4);return
+      c4.file=f;c4.imported=true
+      window.cancelPreset?.();mountRun(c4);return
     }
     loadTrace(data,true)
     if(data.cursor){

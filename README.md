@@ -4,7 +4,7 @@
 
 Inspect real token flow, 128×128 Gated DeltaNet recurrent memory waves, 188.8 GiB Host-RAM Engram n-gram lookups, 4-stream Sinkhorn-20 Hyper-Connections, QSA and Sparse Indexer attention beams, all 256 or 384 pre-softmax router logits, signed SwiGLU neuron activations, real dequantized FP8 and MXFP4 weight tiles (`x × W`), 40-layer Logit Lens prediction evolution, side-by-side token route divergence, and expert biographies directly in the browser, live over SSE/HTTP or offline from recorded `tokens-v1` JSON traces.
 
-**Interactive demo with RTX PRO 6000 Blackwell recordings** [axel-labs.com/prism](https://axel-labs.com/prism) ([Qwen4](https://axel-labs.com/prism) · [DeepSeek-V4.1-Flash-1214](https://axel-labs.com/prism?model=deepseek))
+**Interactive demo with RTX PRO 6000 Blackwell recordings** [axel-labs.com/prism](https://axel-labs.com/prism) ([Qwen4](https://axel-labs.com/prism) · [DeepSeek-V4.1-Flash-1214](https://axel-labs.com/prism?model=deepseek) · [4 Streams](https://axel-labs.com/prism?trace=deepseek4))
 
 ![Axel Prism 3D inference microscope running a real Qwen4-35B-A3B-FP8 Blackwell trace](docs/preview.jpg)
 
@@ -27,7 +27,7 @@ Want to stream live simulated SSE telemetry immediately?
 npx axel-prism --mock --open
 ```
 
-Prefer hacking on the source or running 100% offline with all five Blackwell traces already on disk?
+Prefer hacking on the source or running 100% offline with all six Blackwell traces already on disk?
 
 ```sh
 git clone https://github.com/axel-labs-inc/prism.git
@@ -52,7 +52,7 @@ These examples open in the [hosted explorer](https://axel-labs.com/prism). To ru
 
 - **[Follow “due” into the model](https://axel-labs.com/prism?trace=microscope&step=15&lookup=token).** Step 15 reads “ due” (ID 4016) and writes “ to”. The table stays fixed as tokens change. Click the highlighted row to [inspect coordinate 1812](https://axel-labs.com/prism?trace=microscope&step=15&lookup=row&coord=1812). Pick another cell or use the arrow keys, then press Play to track the same coordinate. **Streams → Trace layers** follows this step through all 40 layers.
 - **[Same token, different contexts](https://axel-labs.com/prism?trace=microscope&step=16&compare=22&lookup=compare&layer=18).** Steps 16 and 22 both read “ to”. Their starting vectors match exactly, yet they share just four of eight routed experts at layer 18. Drag across the chart to compare layers. Choose another token to change A while B stays pinned, or open **Routes** to inspect the experts.
-- **[Inspect a DeepSeek embedding](https://axel-labs.com/prism?trace=deepseek&step=10&lookup=row&coord=5119).** The grid unfolds all 5,120 weights. The five presets pair recorded steps with [BF16 rows from pinned checkpoints](docs/protocol.md#6-optional-embedding-rows). Custom traces can provide their own rows. Missing values stay unavailable.
+- **[Inspect a DeepSeek embedding](https://axel-labs.com/prism?trace=deepseek&step=10&lookup=row&coord=5119).** The grid unfolds all 5,120 weights. The five single-GPU presets pair recorded steps with [BF16 rows from pinned checkpoints](docs/protocol.md#6-optional-embedding-rows). Custom traces can provide their own rows. Missing values stay unavailable.
 - **[Explore GPU state reuse](https://axel-labs.com/prism?trace=pelican&reuse=state).** Switch between cold prefill, retained memory and warm append. M23 measured two different turns in a separate run. Clicking a layer in the diagram opens that layer in your selected trace.
 
 - Press `G` for a guided tour or `C` to compare two steps across all layers.
@@ -63,8 +63,9 @@ These examples open in the [hosted explorer](https://axel-labs.com/prism). To ru
 
 ## Bundled Real RTX PRO 6000 Blackwell Traces
 
-Prism ships with five real, privacy-audited recordings captured on a single **NVIDIA RTX PRO 6000 Blackwell** (four Qwen4-35B-A3B-FP8 traces from Axel Labs' C++/CUDA engine, plus a launch-day forward-hook capture of the unmodified official DeepSeek-V4.1-Flash-1214 checkpoint):
+Prism includes six recordings. Five use one NVIDIA RTX PRO 6000 Blackwell. A separate DeepSeek run uses four of those GPUs on one AWS g7e.24xlarge.
 
+- **[`traces/deepseek_v41_c4_streams.json`](https://axel-labs.com/prism?trace=deepseek4)** replays 2,478 verification rounds grouped by 695 timestamps. Select a stream to inspect its output, accepted drafts, target token and rejected drafts. The run counted 8,192 output tokens in 9.03 seconds (906.9 tok/s). The replay covers the 8,132 tokens with individual round records. The stack illustrates the architecture. **Compare layers** switches to the separate single-GPU recording. **← 4 Streams** returns to your paused position. Export saves the displayed recording.
 - **`traces/microscope.json`** *(default Qwen4)*: **Full-Microscope v1.1 capture** (`44` prompt tokens → `48` generated tokens × all `40` layers, `0` worked examples): 48/48 bit-exact greedy tokens, `1,920/1,920` exact 256-expert router argmax, real `128×128` & `32×32` GDN recurrent states, real QSA attention weights, 40-layer Logit Lens, real SwiGLU channels, and `96` layer-step tile sets (`384` real `32×32` FP8 weight tiles, `0.134%` median dot-product error vs GPU).
 - **`traces/deepseek_v41.json`** *(Model #2, `?model=deepseek`)*: **DeepSeek-V4.1-Flash-1214 v1.2 capture** (unmodified official checkpoint `1589ebaa`, `475.24 GiB` incl. `188.8 GiB` Host-RAM Engram tables, recorded with forward hooks on one 96 GiB RTX PRO 6000 Blackwell + 128 GiB RAM, separate from our Qwen4 C++ engine): 38/38 bit-exact greedy tokens, `1,520/1,520` exact 384-expert router argmax, `72` layer-step tile sets (`288` real MXFP4/router weight tiles, `0.147%` median SwiGLU error), `1,520` real 4×4 Sinkhorn-20 stream mixers, `76` real Host-RAM Engram lookup slices (`L02` & `L15`), and `304` real Sparse Indexer attention slices across 8 index layers.
 - **`traces/batch100.json`**: 100 concurrent Qwen4 streams (`6,465 tok/s` aggregate, `7,399 tok/s` peak round, 116 steps, all 40 layers of real top-8/256 routed experts & weights).
