@@ -38,7 +38,7 @@ function weightFacts(){
   const e=route()[0],t=tileFor('gate',e)
   const name=e==null?'—':'E'+pad(e,3)
   // A tile exists only on spotlight steps. Keep a continuous channel readout during playback.
-  if(playing||!t){
+  if(playing||!t||scopeState?.weight&&!scopeState.weight.sample){
     const v=slice().channels?.[e]
     if(!v)return ['Expert',name,'Peak channel','Unreported']
     let peak=0
@@ -57,7 +57,7 @@ function engramFacts(){
   const e=slice().engram
   if(!e)return ['Lookup','Unreported','Gate','—']
   const g=e.ngrams.slice().sort((a,b)=>(b.norm??0)-(a.norm??0))[0]
-  return ['Top lookup',showText(g?.text),'Gate',fmt(e.gate*100,1)+'%']
+  return ['Top lookup',showText(g?.text),'Reported gate',fmt(e.gate,3)]
 }
 
 const tourStops=[
@@ -106,9 +106,7 @@ const tourStops=[
 const hcSteps=['hcPre','mixer','hcPost'].map((type,k)=>({
   type,title:['Read four streams','Follow a crossing','Write the update'][k],
   go(){
-    pause()
     const t=tour.hc
-    if(t.at!==at)seek(t.at,false)
     if(view!==1||micro||layer!==t.layer)setLayer(t.layer,true)
     const {read,from,to}=t
     inspectPoint(type,[read,from*4+to,to][k],k===0?{}:{from,to})
@@ -143,7 +141,7 @@ function syncHCTour(ss){
     if(a!=null)t.from=a
     if(b!=null)t.to=b
   }
-  t.at=at;t.layer=layer
+  t.layer=layer
   const moved=target!==tour.i
   tour.i=target
   renderTourCard(moved)
@@ -160,7 +158,7 @@ const deepTourStops=[
       const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
       setLayer(l,true);openEngram(l)
     },
-    body:'Short token sequences select rows in host RAM. The gate controls how much of that memory enters the next layer.',facts:engramFacts},
+    body:ENGRAM_JOIN,facts:engramFacts},
   {title:'Shared KV cache',go(){
       dismissScope()
       const l=arch().indexLayers.filter(i=>!source.layers[i].startsWith('KVS')).find(i=>selected().slices?.[i]?.attn)??arch().indexLayers.find(i=>selected().slices?.[i]?.attn)??24
@@ -196,16 +194,14 @@ async function startTour(){
   if(flight)leaveFlight()
   if(!tourHas()&&traceSlots.includes('microscope')&&activePreset!=='microscope')await window.__loadPreset('microscope',true)
   if(!rich3d())return
-  const wasPlaying=playing
   // The three HC stops can follow the visitor's token. Wait until the Engram
   // stop to move to a spotlight sample with the additional tensors.
-  if(ds()&&hcTap())pause()
-  else{
+  if(!ds()||!hcTap()){
     const k=tourStep()
     if(k!==at)seek(k,false)
   }
-  tour={i:-1,wasPlaying,origin,hc:{at,layer:9,read:1,from:1,to:2}}
-  document.body.classList.add('touring')
+  tour={i:-1,origin,hc:{layer:9,read:1,from:1,to:2}}
+  document.body.classList.add('touring');syncPanel()
   const card=$('#tour')
   card.hidden=false
   html('#tourDots',stops().map((s,i)=>'<button data-i="'+i+'" aria-label="'+esc(s.title)+'"></button>').join(''))
@@ -261,19 +257,18 @@ function closeTourCard(){
   tour=null
   document.body.classList.remove('touring')
   $('#tour').hidden=true
-  placeTour()
+  placeTour();syncPanel()
 }
 function endTour(){
   if(!tour)return
-  const {origin:o,wasPlaying}=tour
+  const {origin:o}=tour
   closeTourCard()
-  dismissScope();endCompare();seek(o.at,false);setLayer(o.layer)
+  dismissScope();endCompare();if(!playing)seek(o.at,false);setLayer(o.layer)
   if(o.micro)dive(o.micro,o.rank)
   else changeView(o.view)
   destYaw=o.yaw;destTilt=o.tilt;toX=o.panX;toY=o.panY;destZoom=o.zoom;head=o.head;pose=o.pose
   if(o.scope){scopeState=o.scope;scopeStack=o.stack;$('#scope').hidden=false;gl.inert=true;stage.classList.add('studying')}
   frameTargets(false);dirty()
-  pause(!wasPlaying)
 }
 function tourControls(){
   $('#tourNext').onclick=()=>{if(!tour)return;tour.i<stops().length-1?goStop(tour.i+1):endTour()}

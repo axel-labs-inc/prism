@@ -10,6 +10,7 @@ const FILL='fill="currentColor" stroke="none"'
 const icons={
   source:'<path d="M1.75 8.25h2.5l1.75-4.5 2.5 8.5 2.25-6.25 1.25 2.25h2.25"/>',
   receipts:'<path d="M4 2.25h8v11.5l-1.33-.85-1.34.85L8 12.9l-1.33.85-1.34-.85L4 13.75z"/><path d="M6.25 6h3.5M6.25 8.75h3.5"/>',
+  panelToggle:'<rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><path d="M10.25 3v10"/><path class="foldArrow" d="m5 6 2 2-2 2"/>',
   cinema:'<path d="M2.75 6V3.75a1 1 0 0 1 1-1H6M10 2.75h2.25a1 1 0 0 1 1 1V6M13.25 10v2.25a1 1 0 0 1-1 1H10M6 13.25H3.75a1 1 0 0 1-1-1V10"/>',
   reset:'<path d="M2.9 6.4A5.25 5.25 0 1 1 3 10"/><path d="M2.75 3.25v3.4h3.4"/>',
   help:'<circle cx="8" cy="8" r="6"/><path d="M6.3 6.4a1.75 1.75 0 0 1 3.4.55c0 1.15-1.7 1.35-1.7 2.5"/><rect x="7.4" y="11.05" width="1.2" height="1.2" rx=".2" '+FILL+'/>',
@@ -78,17 +79,21 @@ function toast(s){
 function dirty(){changed=true;redraw=true}
 function pause(on=true){
   if(inRun()){lastMs=0;redraw=true}
-  if(!on)bioPlay=null
+  if(!on||sourceKind==='file')bioPlay=null
   const wasPlaying=playing
   playing=!on
   if(playing!==wasPlaying&&(tour||scopeState))dirty()
+  syncPlayback()
+}
+function syncPlayback(){
   lastTick=0
   bufferLabel()
   html('#play',icon(playing?'pause':'play'))
   $('#play').setAttribute('aria-pressed',playing)
   $('#play').setAttribute('aria-label',playing?'Pause':'Play')
 }
-function seek(i,stop=true){
+// Selecting a recorded step moves the playhead without changing play/pause.
+function seek(i,stop=sourceKind==='net'){
   leaveFlight();stepAcc=0
   if(stop)pause()
   at=cap(i,0,rows.length-1)
@@ -156,7 +161,7 @@ function loadTrace(data,custom=false){
   const quiet=!!loadTrace._quiet
   loadTrace._start=loadTrace._view=loadTrace._quiet=undefined
   paceHz=8;speed=$('#speed').value='step8'
-  seek(startStep,false);tiers=!rich3d()||data.mode==='nvme-3tier';changeView(startView);pause(reduced)
+  seek(startStep,false);tiers=!rich3d()||data.mode==='nvme-3tier';changeView(startView);syncPlayback()
   if(!quiet)toast((presetLabel||'Recorded trace')+' · '+rows.length+' steps')
 }
 async function loadFile(f){
@@ -306,7 +311,9 @@ function connect(base){
 }
 const STEP_RATES={step4:4,step8:8}
 function tick(ms){
-  if(inspectPress){lastTick=ms;return}
+  // An expert replay drives the same playhead, leaving the recording's
+  // play/pause intent intact for Stop, Back and other view changes.
+  if(inspectPress||bioPlay){lastTick=ms;return}
   if(flight){routeTime(lastTick?cap((ms-lastTick)/1000,0,.25):0);lastTick=ms;return}
   if(lastTick&&playing&&speed!=='live'){
     const dt=Math.max(0,ms-lastTick)

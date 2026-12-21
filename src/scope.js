@@ -1,8 +1,7 @@
 // The microscope preserves source coordinates. Unknown samples stay empty.
 let scopeState=null,scopeStack=[],renderedScope=null,field=null,heatBounds,draggingMap=false
 const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||['mixer','hcPre','hcPost','qRead','attention'].includes(t)
-const axis=(label,n,id)=>{
-  const start=oneBased(scopeState.type)?1:0
+const axis=(label,n,id,start=oneBased(scopeState.type)?1:0)=>{
   return '<label>'+label+'<input type="number" min="'+start+'" max="'+(n-1+start)+'" id="'+id+'"></label>'
 }
 let returnMarks=null
@@ -87,6 +86,7 @@ function openHit(h){
   if(matrix[t])return inspectPoint(matrix[t],-1)
   if(h.engram!==undefined)return openEngram(h.engram)
   if(t==='Engram lookup')return openEngram(layer)
+  if(t?.startsWith('Engram gate'))return openEngram(layer,h.slot)
   if(/^Gated stream/.test(t))return inspectPoint('qRead',h.slot)
   if(t==='Stream mixer')return inspectPoint('mixer',h.slot??0)
   if(t==='HC write')return inspectPoint('hcPost',h.slot)
@@ -115,20 +115,36 @@ function ssExperiment(a){
 }
 // A sparse capture belongs to one forward pass. Never combine a sampled
 // weight with an input or expert activation from a different step.
-function matrixSample(type,r,prior=false){
+function matrixSample(type,r){
   const owner=row=>rank===SH()?'shared':row.routes?.[layer]?.[rank]
   const has=row=>{
     const raw=row?.slices?.[layer]
     return type==='input'?raw?.inputVec:raw&&tileFor(type,owner(row),raw)
   }
   const ss=scopeState
+  if(sourceKind==='file'&&['gate','up','down'].includes(type)){
+    // A rank can resolve to a different expert every frame. Choose the
+    // representation once on entry so a passing capture never moves a cell.
+    const w=ss.weight
+    if(w?.type===type&&w.layer===layer&&w.rank===rank&&w.rows===rows)return w.sample
+    const tiles=[]
+    for(const row of rows)for(const t of row.slices?.[layer]?.tiles??[]){
+      if(t.matrix===type)tiles.push({row,owner:t.expert})
+    }
+    const own=tiles.filter(t=>t.owner===owner(r)),pool=own.length?own:tiles
+    const example=pool.findLast(t=>t.row.seq<=r.seq)??pool[0]
+    ss.weight={type,layer,rank,rows,example,owners:new Set(tiles.map(t=>t.owner)),sample:!playing&&has(r)?r:null}
+    return ss.weight.sample
+  }
   if(has(r))return r
-  if((!playing&&!prior)||flight||sourceKind!=='file'||r.slices?.[layer]?.taps?.length)return
-  // The file is immutable. Resolve the last sampled step by position, even
-  // after a seek, a loop, or playback fast enough to skip a capture.
-  if(ss.captures?.layer!==layer||ss.captures.rank!==rank||ss.captures.rows!==rows)
-    ss.captures={layer,rank,rows,list:rows.filter(has)}
+  if(!playing||flight||sourceKind!=='file'||r.slices?.[layer]?.taps?.length)return
+  if(ss.captures?.layer!==layer||ss.captures.rows!==rows||ss.captures.type!==type)
+    ss.captures={layer,rows,type,list:rows.filter(has)}
   return ss.captures.list.findLast(row=>row.seq<r.seq)
+}
+function followInput(type){
+  const row=type==='router'&&micro==='expert'?route()[rank]??0:0
+  inspectPoint(type,row*arch().H+scopeState.i,{},true)
 }
 function dataField(){
   const {type,meta}=scopeState,r=selected(),s=slice()
@@ -193,6 +209,11 @@ function dataField(){
   if(type==='receipt')return {...result('GPU state reuse','',1,3,()=>undefined,'M23 · Separate receipt',['Stage']),count:3,custom:true,profile:null,draw:drawReuse,sections:reuseSteps}
   const {H,M,E,Hn}=arch()
   if(['gate','up','down','router','input'].includes(type)){
+    if(meta.exampleTile?.layer===layer){
+      const {row,owner}=meta.exampleTile,snap=slice(row)
+      const f=tileField(type,tileFor(type,owner,snap),snap)
+      return {...f,preview:true,origin:f.origin+' · Step '+row.seq}
+    }
     const sample=matrixSample(type,r)
     if(sample){
       const snap=slice(sample),owner=rank===SH()?'shared':sample.routes[layer]?.[rank]
@@ -205,8 +226,13 @@ function dataField(){
     const owner=rank===SH()?'shared':route()[rank],ffn=['gate','up','down'].includes(type)
     const found=new Map()
     for(const t of s.taps??[])if(t.matrix===type&&(!ffn||t.expert===owner))found.set(t.row*dims[1]+t.col,t.value)
+    if(!found.size){
+      const name={down:'Down projection',up:'Up projection',gate:'Gate projection',router:'Router projection',input:'Router input'}[type]
+      return {...result(name,'',dims[1],dims[0],()=>undefined,'Architecture',type==='input'?['Input']:undefined),
+        ffn,plan:type,custom:true,count:dims[0]*dims[1],profile:null,draw:drawProjection}
+    }
     const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all '+Hn+' input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
-    return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),found.size?status+' · Sparse':'Shape only'),found,ffn}
+    return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),status+' · Sparse'),found,ffn}
   }
   throw new Error('Unknown inspector '+type)
 }
@@ -229,6 +255,7 @@ function drawScope(){
     else ss.mag=32
   }
   if(ss.type==='input'&&!!f.sample!==!!ss.fit){ss.fit=!!f.sample;ss.mag=ss.fit?1:32;ss.window=null}
+  if(f.plan)ss.mag=1
   // Stepping between a full 128 × 128 state and a 32 × 32 block average keeps the same place in the plane.
   if(ss.type==='surface'&&f.n){
     if(ss.n&&ss.n!==f.n&&ss.i>=0){
@@ -256,11 +283,12 @@ function drawScope(){
   ss.title=f.sections?.[ss.i]?.title??f.name
   $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
-  const key=[ss.type,f.width,f.height,!!f.tile,f.sections?.map(d=>d.name)].join()
+  const key=[ss.type,f.width,f.height,f.tile?.row0,f.tile?.col0,!!f.custom,!!f.e,f.sections?.map(d=>d.name)].join()
   if(axes.dataset.key!==key){
     $('#map').style.cursor='';$('#map').title=''
     axes.dataset.key=key
-    axes.innerHTML=f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex')+axis(f.labels[1],f.width,'columnIndex'))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
+    axes.innerHTML=f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex',f.tile?.row0)+axis(f.labels[1],f.width,'columnIndex',f.tile?.col0))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
+    if(ss.type==='engram'&&f.e)axes.insertAdjacentHTML('beforeend','<label>Stream<select id="engramStream"><option value="">All</option>'+[1,2,3,4].map(n=>'<option value="'+(n-1)+'">S'+n+'</option>').join('')+'</select></label>')
   }
   hcDiagram(ss.type)
   renderSample()
@@ -273,7 +301,7 @@ function renderSample(){
   const setIndex=(sel,n)=>{const e=$(sel);if(e&&document.activeElement!==e)e.value=n}
   const offset=oneBased(kind)?1:0
   const band=ss.meta.band
-  setIndex('#sample',i+offset);setIndex('#rowIndex',band==='column'?'':row+(f.tile?0:offset));setIndex('#columnIndex',band==='row'?'':col+(f.tile?0:offset))
+  setIndex('#sample',i+offset);setIndex('#rowIndex',band==='column'?'':row+(f.tile?.row0??offset));setIndex('#columnIndex',band==='row'?'':col+(f.tile?.col0??offset))
   if($('#magnify'))txt('#magnify',ss.mag+'×')
   const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
   txt('#context',(kind==='tree'||kind==='residual'?stepTitle():f.current)+'  /  '+detail)
@@ -348,12 +376,23 @@ function renderSample(){
   }else if(kind==='engram'){
     const e=f.e,gm=e?.ngrams?.[i],hi=e?e.heads.indexOf(Math.max(...e.heads)):-1
     txt('#context',f.current+'  /  '+(gm?gm.n+'-gram':'No lookup'))
-    value=e?'Gate '+e.gate.toFixed(3):'Unreported'
+    value=e?'Reported gate '+e.gate.toFixed(3):'Unreported'
     if(e){
-      lines=['Norm '+e.norm.toFixed(3)+'  ·  '+e.ngrams.length+' n-grams  ·  8 heads']
-      if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+' of 384M  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
+      lines=['Individual stream gates unavailable.','Update norm '+e.norm.toFixed(3)]
+      if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Sample row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+'  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
       lines.push('Strongest head H'+(hi+1)+'  '+e.heads[hi].toFixed(3))
     }else lines=[arch().engram.includes(layer)?'No lookup was recorded on this step.':'This layer has no Engram bank.']
+    if(f.e)$('#engramStream').value=ss.meta.stream??''
+    if(ss.meta.stream!=null&&arch().engram.includes(layer)){
+      txt('#proven',e?'Recorded lookup + diagram':'Architecture')
+      $('#proven').dataset.kind=provKind('Architecture')
+      const id='S'+(ss.meta.stream+1)
+      txt('#quantity','Engram gate · '+id)
+      value=id+' + gate × value'
+      f.desc='The model compares '+id+' with its own key using a normalized dot product. A signed square root and sigmoid turn that match into a gate. '+id+' adds the scaled value before attention.'
+      lines=e?['Bank summary  ·  reported gate '+e.gate.toFixed(3),id+' gate unavailable',...lines.slice(1)]:lines
+      ss.title='Engram gate · '+id
+    }
     for(const l of arch().engram)if(l!==layer)add('engram'+l,'Engram L'+pad(l+1))
     add('layer3d','L'+pad(layer+1)+' in 3D')
   }else if(hcView(kind)){
@@ -381,6 +420,7 @@ function renderSample(){
       'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum+'  ·  '+t.cols+' of '+(f.type==='down'?arch().Mn:arch().Hn)]
     $('#why').textContent=f.desc+' '+(Number.isFinite(term)?term===0?'This term contributes zero.':term>0?'Here the product is positive, so this term pushes '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' up.':'Here the product is negative, so this term pulls '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' down.':'')
     if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes',ds()?'Router scores':'Router logits')}
+    else if(f.preview)add('backDiagram','Back to diagram')
     else add('channel','Channel '+(f.type==='down'?C:R))
   }else if(kind==='input'&&f.sample){
     lines=['Input x['+i+']  ·  '+arch().Hn+' coordinates']
@@ -445,11 +485,13 @@ function renderSample(){
     value=d.value;lines=d.facts;f.desc=d.why
     add('ledger','M23 receipt')
     if(i===1&&qwen()){add('gdn-state','L18 · GDN');add('qsa-state','L20 · KV')}
+  }else if(f.plan){
+    value=describeProjection(f,row,col,lines,add)
+    $('#map').setAttribute('aria-label',f.name+'. '+value+'. '+lines.join('. ')+'. Use arrow keys to change selection.')
   }else if(f.found){
     lines=[f.name+'['+row+', '+col+']',f.found.size+' supplied / '+(f.width*f.height).toLocaleString('en-US')]
-    if(f.found.size)add('next','Next sample')
+    add('next','Next sample')
     if(f.ffn)add('channel','Channel '+(kind==='down'?col:row))
-    if(!f.found.size)lines.push(kind==='input'?'Input vector unreported.':'No weights sampled for this matrix.')
     if(kind!=='input')add('example','Try a dot product')
   }else if(kind==='pages'){
     lines=['Slot '+i+' of 0–511',ds()?'Up to 512 shared KV groups':'4 entries per group']
@@ -459,8 +501,6 @@ function renderSample(){
   else lines=['Stream '+(row+1)+' → '+(col+1)]
   if((hcView(kind)&&!ss.meta.band&&Number.isFinite(v))||(['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
   if(f.sample&&playing)add('capture','Inspect sample')
-  const held=!playing&&!f.sample&&['gate','up','down'].includes(kind)&&matrixSample(kind,r,true)
-  if(held&&held!==r)add('held','Inspect held step '+held.seq)
   if(f.sections){
     if(kind==='part'){
       txt('#proven',i===1?f.origin:'Architecture')
@@ -622,6 +662,11 @@ function scopeControls(){
         g.restore()
       }
       if(k===undefined)return
+      if(k.projection){if(commit)followInput(k.projection);return}
+      if(k.stream!==undefined){
+        if(commit){scopeState.meta.stream=k.stream;dirty()}
+        return
+      }
       if(k.layer!==undefined){if(commit){setLayer(k.layer);dive('state')}return}
       if(k.step){if(commit){const pos=rows.indexOf(k.step);if(pos>=0)seek(pos)}return}
       if(k!==scopeState.i||scopeState.meta.band){
@@ -647,7 +692,7 @@ function scopeControls(){
     renderSample()
   }
   map.onblur=()=>map.classList.remove('keyFocus')
-  map.onpointerdown=e=>{map.classList.remove('keyFocus');map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true);if(flight&&scopeState?.type==='journey')pause()}
+  map.onpointerdown=e=>{map.classList.remove('keyFocus');map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true)}
   map.onpointermove=e=>{
     if(scopeState?.type==='lookup'&&scopeState===renderedScope){lookupPick(e,false);return}
     if(field?.sections&&scopeState===renderedScope){
@@ -726,7 +771,8 @@ function scopeControls(){
     if(e.key==='Enter'&&field.activate){
       e.preventDefault();e.stopPropagation();field.activate(scopeState.i);return
     }
-    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width,PageUp:-field.visible,PageDown:field.visible,Home:-field.count,End:field.count}[e.key]
+    const count=field.count??field.width*field.height
+    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width,PageUp:-field.visible,PageDown:field.visible,Home:-count,End:count}[e.key]
     if(!d)return
     e.preventDefault();e.stopPropagation()
     if(scopeState.type==='mixer'&&e.key.startsWith('Arrow')){
@@ -741,10 +787,14 @@ function scopeControls(){
       if(Math.abs(d)===1&&Math.floor(next/field.width)!==Math.floor(scopeState.i/field.width))return
     }
     if(!e.key.startsWith('Arrow'))delete scopeState.meta.band
-    scopeState.i=cap(scopeState.i+d,0,(field.count??field.width*field.height)-1);renderSample()
+    scopeState.i=cap(scopeState.i+d,0,count-1);renderSample()
     if(['compare','lens','routes'].includes(scopeState.type))field.activate?.(scopeState.i)
   }
   $('#axes').onchange=e=>{
+    if(e.target.id==='engramStream'){
+      scopeState.meta.stream=e.target.value===''?undefined:+e.target.value
+      dirty();return
+    }
     if(e.target.value===''){
       e.target.value=scopeState.meta.band?'' : (e.target.id==='columnIndex'?scopeState.i%field.width:e.target.id==='rowIndex'?Math.floor(scopeState.i/field.width):scopeState.i)+Number(e.target.min)
       return
@@ -763,11 +813,12 @@ function scopeControls(){
     const action=e.target.closest('[data-action]')?.dataset.action
     if(!action||e.target.closest('button')?.disabled)return
     const {type,i}=scopeState
-    if(action==='held'){
-      const row=matrixSample(type,selected(),true)
-      if(row)seek(rows.indexOf(row))
+    if(action==='recordedTile'){
+      const sample=scopeState.weight?.example
+      if(sample)inspectPoint(type,-1,{exampleTile:{...sample,layer}},true)
       return
     }
+    if(action==='backDiagram')return scopeBack()
     if(type==='lookup'&&lookupAction(action))return
     if(field.sample&&['capture','channel','routes','bio'].includes(action)){
       const k=rows.indexOf(field.sample)
@@ -811,7 +862,7 @@ function scopeControls(){
     else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare={b:a,read:readText(a)};seek(k)}else toast('Pinned step has left the live buffer')}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
-    else if(action==='bioplay'){pause();bioPlay=bioPlay?null:{t:0};renderSample()}
+    else if(action==='bioplay'){if(sourceKind!=='file')pause();bioPlay=bioPlay?null:{t:0};renderSample()}
     else if(action==='bio')openBio(layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
     else if(action==='follow-id'){const n=field.width,id=selected().routes[i%n]?.[Math.floor(i/n)];openBio(i%n,id,true)}
     else if(action==='routes'){
@@ -848,7 +899,8 @@ function scopeControls(){
       const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%arch().M:Math.floor(i/arch().H)
       if(scopeStack.at(-1)?.type==='channels'){scopeBack();scopeState.i=j}
       else inspectPoint('channels',j,{},true)
-    }else if(action==='router'&&type==='routes')inspectPoint('router',i*arch().H+(tileFor('router',undefined)?.col0??0),{},true)
+    }else if(type==='input'&&['gate','up','router'].includes(action))followInput(action)
+    else if(action==='router'&&type==='routes')inspectPoint('router',i*arch().H+(tileFor('router',undefined)?.col0??0),{},true)
     else inspectPoint(action,action==='down'?i:i*arch().H,{},true)
   }
 }

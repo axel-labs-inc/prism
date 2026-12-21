@@ -997,7 +997,7 @@ function toggleVerify(on=!verifyOpen){
 function streamsTick(ms){
   if(!fourUp||!C4||capture)return
   const elapsed=lastMs?Math.max(0,(ms-lastMs)/1000):0,dt=Math.min(.1,elapsed);lastMs=ms
-  if(playing){
+  if(playing&&!inspectPress){
     stageClock+=elapsed*replay.rate
     if(stageClock>C4.end+(replay.rate===1?LOOP.hold:.04)){
       if(reduced||verifyOpen){stageClock=C4.end;pause()}
@@ -1082,13 +1082,13 @@ function currentTick(){
   return Math.max(0,lo-1)
 }
 function seekRound(index){
-  pause();clearTip()
+  lastMs=0;clearTip()
   stageClock=C4.ticks[cap(index,0,C4.ticks.length-1)].t
   replay.last=-1;redraw=true
 }
 function chooseLane(k,inspect=false){
   if(!inRun())return
-  if(inspect)pause()
+  if(inspect&&panelFolded&&innerWidth>940){panelFolded=false;syncPanel()}
   replay.lane=k;replay.last=-1;clearTip();redraw=true
   if(inspect&&innerWidth<=940)$('#runPanel').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'})
 }
@@ -1212,15 +1212,14 @@ function mountRun(c4,saved){
     panX=toX=c.panX;panY=toY=c.panY;overview=c.overview
     vcCam=vcOpen=+verifyOpen
   }
-  pause(!!saved||reduced);runUI();frameTargets(true)
+  syncPlayback();runUI();frameTargets(true)
 }
 async function inspectLayers(action){
   if(!inRun())return
   const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen,
     camera:{yaw,tilt,zoom,panX,panY,overview}}
-  pause()
   if(!await window.__loadPreset('deepseek',true,()=>inspectLayers(action)))return
-  pause();returnRun=saved;options()
+  returnRun=saved;options()
   document.body.classList.add('paired')
   txt('#sourceText',presetLabel)
   action?.()

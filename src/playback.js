@@ -3,13 +3,14 @@
 let flight=null, layerHz=2, paceHz=8, logKey='',logFrozen=false,spineDrag=null
 function leaveFlight(){
   if(!flight)return
+  const resume=flight.wasPlaying
   flight=null;document.body.classList.remove('travel');$('#flight').hidden=true
-  lastTick=stepAcc=0;runClock=rows[at]?.tUs??0;dirty()
+  stepAcc=0;runClock=rows[at]?.tUs??0;pause(!resume);dirty()
 }
 function traceToken(){
   if(inRun())return inspectLayers(traceToken)
   clearTip()
-  if(flight){leaveFlight();pause();return}
+  if(flight){leaveFlight();return}
   const r=selected()
   bioPlay=null
   flight={r,inputId:lookupToken(r).id,read:readText(r),snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
@@ -20,7 +21,7 @@ function traceToken(){
   $('#pinToken').title=(writes()?'Read → wrote · ':'')+stepPair(r)+' · Exit trace'
   html('#tracks',source.layers.map((k,i)=>'<button data-track="'+i+'" aria-label="Layer '+(i+1)+'" title="'+esc(layerName(i,true))+'" style="--hue:'+(r.routes[i]?attnLayer(i)?'var(--pink)':'var(--green)':'#544f49')+'"></button>').join(''))
   markLayer(Math.floor(flight.progress))
-  pause(reduced);dirty()
+  pause(reduced&&!flight.wasPlaying);dirty()
 }
 function markLayer(l){
   layer=cap(l,0,source.layers.length-1)
@@ -60,7 +61,7 @@ function travelHUD(){
 }
 function moveBy(i){
   if(inRun())return seekRound(currentTick()+i)
-  if(flight){pause();setLayer(layer+i)}
+  if(flight)setLayer(layer+i)
   else seek(at+i)
 }
 function paceLabel(){
@@ -128,7 +129,6 @@ function studyControls(){
   layers.onpointerdown=e=>{
     if(e.button!==0)return
     spineDrag=e.pointerId;layers.setPointerCapture(e.pointerId);clearTip()
-    if(flight)pause()
     sweep(e)
   }
   layers.onpointermove=sweep

@@ -507,16 +507,21 @@ function memory(){
 const mixCell=(r,c)=>[-.26+(c-1.5)*.51,3.97+(1.5-r)*.49,0]
 function deepFront(streamsX,c,q,label,wire,item,branch){
   const s=slice(),{Hn,kv,engram}=arch(),kind=source.layers[layer],kvs=kind.startsWith('KVS'),pre=s.hcPre,mx=s.mixer
+  const bank=engram.includes(layer),join=j=>[-6.47,(1.5-j)*.78,.24]
   for(let j=0;j<4;j++){
     const p=[streamsX,1.5-j,0]
     slab(p,.34,.42,.99,W,.9,8)
     item(p,.44,.48,1,'Incoming stream '+(j+1),Hn.toLocaleString('en-US')+' channels · 1 of 4','One of four vectors carrying this token’s state into the layer. Attention reads a weighted sum of all four. Its update joins a separate, unrecorded mix of the streams.','Architecture · attention read weights unreported',undefined,j)
-    wire(p,[-6.48,(1.5-j)*.38,(j-1.5)*.08],W,12,.26,.5,.1,.52)
+    if(bank){
+      wire(p,join(j),W,10,.26,.5,.04,.36)
+      wire(join(j),[-5.42,0,0],W,8,.09,.16,0,.4)
+    }else wire(p,[-6.48,(1.5-j)*.38,(j-1.5)*.08],W,12,.26,.5,.1,.52)
   }
   label([streamsX,-1.95,.58],'4 streams',W,-.94)
-  if(engram.includes(layer))engramDock(label,item)
-  else lens([-6.48,0,0],W,9)
-  wire([-6.48,0,0],[-4.2,0,0],c,30,1.25,1.05,.06,1.32)
+  if(bank)engramDock(label,item,join)
+  const read=[bank?-5.42:-6.48,0,0]
+  lens(read,W,9)
+  wire(read,[-4.2,0,0],c,30,bank?.15:1.25,bank?.32:1.05,.06,bank?9:1.32)
   if(q)sparsePages(false);else slidingWindow(false)
   rect(stateAnchor,2.25,1.64,c,.67,0,.025)
   const src=kv.filter(x=>x<=layer).at(-1)
@@ -539,7 +544,7 @@ function deepFront(streamsX,c,q,label,wire,item,branch){
   for(let r=0;r<4;r++){
     const p=[-.85,(1.5-r)*.93,0]
     wire([proj[0],p[1],0],p,W,7,.25,.52,0,.9)
-    const skip=curve([streamsX,1.5-r,-.8],[p[0],p[1],-.61],W,.14,r/4,2.9+.61*r,44)
+    const skip=curve(bank?join(r):[streamsX,1.5-r,-.8],[p[0],p[1],-.61],W,.14,r/4,2.9+.61*r,44)
     if(!matrix)pulse(skip,W,3,r/4,.31)
     slab(p,.28,.37,.63,W,.92,7)
     item(p,.39,.41,.66,'HC stream '+(r+1),Hn.toLocaleString('en-US')+' channels · 1 of 4','One of four vectors after attention. Its read weight scales the vector for the feed-forward input. The same vector also enters the mixer.','Read S'+(r+1)+' · '+coefficient(pre?.[r]),undefined,r)
@@ -572,27 +577,24 @@ function deepWrites(label,item,wire,merge){
   }
   label([8.44,-1.6,.56],'HC write',G,-1.46)
 }
-// Engram on L02 and L15: eight head bars on the dock's face and one fetch line per looked-up n-gram.
-function engramDock(label,item){
-  const e=slice().engram,x=-6.48,hp=Math.max(1e-6,...(e?.heads??[1]))
-  slab([x,0,0],.5,1.6,.9,W,.82,10)
-  for(let h=0;h<8;h++){
-    const y=1.26-h*.36,v=e?e.heads[h]/hp:0
-    rect([x-.27,y,0],.11,.72,W,.16,0,0,.02)
-    if(e&&v>0)rect([x-.27,y,-.72+.72*v],.11,.72*v,G,.92,0,.34,.02)
+// One fetched value branches into four separately gated additions.
+function engramDock(label,item,join){
+  const e=slice().engram,p=[-6.51,-2.05,-.6],hp=Math.max(1e-6,...(e?.heads??[1]))
+  slab(p,.54,.25,.98,G,.73,0)
+  for(let k=0;k<8;k++){
+    const z=(k-3.5)*.225,v=e?e.heads[k]/hp:0
+    rect([p[0]-.28,p[1],z],.18,.072,W,.42,0,0,.02)
+    if(v>0)rect([p[0]-.28,p[1]-.18+.18*v,z],.18*v,.072,G,.9,0,.44,.02)
   }
-  // Host RAM sits below the floor, as the Engram banks do under the Backbone; the fetch lines rise into the head bars.
-  const host=[x-.3,-3.05,-1.9]
-  lens(host,W,9,.8)
-  for(const [k,g] of (e?.ngrams??[]).entries()){
-    const path=curve([host[0]+(k-1)*.36,host[1],host[2]],[x-.26,1.3-k*.48,-.75],G,.25+.55*Math.min(1,(g.norm??.6)/2),k/3,.32,16)
-    pulse(path,G,3.5+g.n*.6,k/3,.28+.45*e.gate)
+  for(let j=0;j<4;j++){
+    const node=join(j),from=[p[0],p[1]+.25,p[2]+(j-1.5)*.53]
+    const path=curve(from,node,G,.65,e?j/4:-1,0,24)
+    if(e&&!matrix)pulse(path,G,4,j/4,.48)
+    ring(node,.12,G,.92,2,20);lens(node,G,5)
+    item(node,.36,.18,.18,'Engram gate · S'+(j+1),'Before attention','Stream '+(j+1)+' compares its state with its key. The resulting gate scales the shared value before addition.','Individual gate unavailable',undefined,j)
   }
-  lens([x+.32,0,0],G,6+14*(e?.gate??0),.9)
-  item([x,0,0],.56,1.6,.9,'Engram lookup','8 heads · n = 2, 3, 4','Hashed 2-, 3- and 4-grams of the latest tokens fetch static embeddings from host RAM. A gate decides how much joins the residual.',e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded')
-  // Below the dock the attention stage's own label already sits, so the dock is named above it and Host RAM leans right.
-  label([x,1.62,0],'Engram · 8 heads',G,1.05,-.45)
-  label(host,'Host RAM',W,-.75,.6)
+  item(p,.66,.35,1,'Engram lookup','24 rows · 4 gates',ENGRAM_JOIN,engramMetric(e))
+  label(p,'Engram',G,-.76,1.07)
 }
 // Sliding-window attention is architecture here: the trace records no window weights, so nothing is lit by value.
 function slidingWindow(wide){
@@ -658,7 +660,7 @@ function memoryDeep(){
     slab(p,1.1,1.55,.9,W,.82,12)
     if(e)lens([p[0],1.62,0],G,5+12*e.gate,.9)
     tag([p[0],-1.75,.9],'L'+pad(el+1),G,0,-.7,'node')
-    pick(p,[1.4,3.4,2.2],{engram:el,title:'Engram bank · L'+pad(el+1),desc:'This bank reads short token sequences from host memory.',metric:e?'Gate '+coefficient(e.gate):'Unreported'})
+    pick(p,[1.4,3.4,2.2],{engram:el,title:'Engram bank · L'+pad(el+1),desc:ENGRAM_JOIN,metric:engramMetric(e)})
   }
   tag([xs[0],1.5,-2],'Host RAM',W,0,.89)
   tag([xs[0],-1.4,2],'188.8 GiB Engram',W,0,-1.04,'node')

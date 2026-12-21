@@ -69,6 +69,11 @@ function frame(ms){
     panX=mix(panX,toX,t);panY=mix(panY,toY,t);zoom=mix(zoom,destZoom,t);redraw=true
   }
   if(changed||redraw||playing&&!reduced)paint(frameT)
+  // A stationary wheel pointer gets no pointermove at the close-up stop.
+  if(zoomPointer&&zoom>=MAX_ZOOM-.1){
+    const e=zoomPointer;zoomPointer=null
+    if(!scopeState&&!drag&&!transition&&document.elementFromPoint(e.clientX,e.clientY)===gl)hoverAt(e)
+  }
 }
 
 function grow(target){
@@ -87,7 +92,7 @@ function changeView(i){
   grow(i===1?1:0)
 }
 function setLayer(l,open=false){
-  clearTip();if(flight)pause()
+  clearTip()
   markLayer(l)
   if(open)changeView(1)
 }
@@ -117,9 +122,7 @@ function enter(h){
     if(h)return inspectLayers(()=>openHit({...h,fromRun:true}))
     return
   }
-  // Hold the exact frame being inspected. The dock can resume playback in the detail view.
   if(h&&h.l===undefined&&(!h.kind||micro||h.id!==undefined&&h.kind==='router')){
-    if(playing)pause()
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
   }
@@ -134,13 +137,14 @@ function enter(h){
 function cueFor(h){
   const t=h.title??''
   if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
-  if(h.stage)return h.lane!=null?'Click to pause and inspect':''
+  if(h.stage)return h.lane!=null?'Inspect this stream':''
   if(inRun())return 'Inspect in the separate 1 GPU recording'
   if(t==='LM head'||t==='Cert-LM')return selected()?.logitLens?'Open the final logit lens':'Inspect the output head'
   if(t==='Output token')return 'Inspect this prediction'
   if(h.kind==='router'&&h.id!==undefined)return 'Inspect E'+pad(h.id,3)
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
+  if(h.l!==undefined&&view===0&&zoom>=MAX_ZOOM-.1)return 'Scroll or click to open L'+(h.l+1)
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
   if(h.node!==undefined)return view===0?'Click to open the spec tree':'Click to inspect this branch'
   if(view===1&&!micro){
@@ -148,11 +152,12 @@ function cueFor(h){
     if(h.kind==='router')return 'Click to see all '+arch().En+' router scores'
     if(h.kind==='state')return ds()?isSparse()?'Click to open the sparse indexer':'Click to open the sliding window':isSparse()?'Click to open sparse attention':'Click to open the recurrent state'
   }
+  if(t.startsWith('Engram gate'))return 'Follow the update to S'+(h.slot+1)
   if(h.engram!==undefined||t==='Engram lookup')return 'Click to open the Engram microscope'
   if(micro&&h.id!==undefined)return 'Click to inspect E'+pad(h.id,3)
-  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'Click to open the weight matrix'}
+  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'See how this projection works'}
   if(t==='Input token'||t?.startsWith('Embedding'))return 'Inspect the embedding lookup'
-  if(t==='Input vector')return 'Click to read the '+arch().Hn+' inputs'
+  if(t==='Input vector')return !slice().inputVec?'Follow the input vector':'Click to read the '+arch().Hn+' inputs'
   if(t==='SiLU(gate) ⊙ up')return 'Click to read '+arch().Mn+' channels'
   if(/^Gated stream/.test(t))return 'Inspect the gated mean from S'+(h.slot+1)
   if(t==='Stream mixer')return ds()&&hcTap()?'Inspect this feed-forward mix':'Inspect this mixer cell'
@@ -174,6 +179,16 @@ function tipContent(h){
 
 
 const labelParts={output:'Output token',input:'Input token',lm:'LM head',embedding:'Embedding',verify:'Verify · DSpark'}
+function hoverAt(e){
+  const h=rayHit(e)
+  if(!h){if(hoverHit)clearTip();return}
+  // In the schematic, hovering must not move the layer away from the pointer.
+  const id=h.id??-1,l=inRun()?-1:h.l??-1
+  if(id!==hoverExpert||l!==hoverLayer){hoverExpert=id;hoverLayer=l;dirty()}
+  hoverHit=h;redraw=true
+  gl.toggleAttribute('data-hot',true)
+  tipContent(h)
+}
 function rayHit(e){
   if(transition)return
   // Floating labels are redrawn on every token. Resolve them from the stable stage.
@@ -220,7 +235,7 @@ function play(){
   runClock=timeOrigin();pause(false)
 }
 function reset(){dismissScope();drag=null;clearTip();chosen=-1;if(inRun())toggleVerify(false);pose=inRun()?3:0;aim();options();dirty()}
-let panX=0,panY=0,toX=0,toY=0,overview=false
+let panX=0,panY=0,toX=0,toY=0,overview=false,zoomPointer=null
 const MIN_ZOOM=.72,MAX_ZOOM=10
 function resetMagnification(){overview=false;toX=toY=0;destZoom=1}
 function magnifyAround(factor,x,y){
@@ -237,6 +252,18 @@ function magnifyAround(factor,x,y){
   toY=panY+(y-b.top-stageSize.cy)*k
   destZoom=scale
 }
+// Keep the visitor's desktop preference when the Guide needs its column
+// or a narrow viewport stacks the inspector below the transport.
+let panelFolded=false
+function syncPanel(){
+  const panel=$('#panelToggle'),folded=panelFolded&&!tour&&innerWidth>940
+  document.body.classList.toggle('folded',folded)
+  $('#inspector').inert=folded||document.body.classList.contains('cinema')
+  panel.setAttribute('aria-expanded',!folded)
+  panel.title=folded?'Expand inspector':'Collapse inspector'
+  panel.setAttribute('aria-label',panel.title)
+  clearTip();frameTargets(false);dirty()
+}
 function inputs(){
   studyControls()
   $('#resetZoom').onclick=()=>{resetMagnification();clearTip()}
@@ -246,11 +273,11 @@ function inputs(){
   window.addEventListener('pointercancel',releaseTape)
   // Resolve a press against the displayed step, even across a slow click. Ingestion stays open.
   document.addEventListener('pointerdown',e=>{
-    if(e.button===0&&e.isPrimary&&e.target.closest('#weights button,#further button,#log [data-log]'))inspectPress={pointer:e.pointerId}
+    if(e.button===0&&e.isPrimary&&(e.target.closest('#weights button,#further button,#log [data-log],#scrub')||flight&&e.target.closest('#layers')))inspectPress={pointer:e.pointerId}
   },true)
   const releaseInspect=e=>{
     if(!inspectPress||e.type!=='blur'&&e.pointerId!==inspectPress.pointer)return
-    inspectPress=null;lastTick=0
+    inspectPress=null;lastTick=0;if(inRun())lastMs=0
     if(sourceKind==='net'&&playing&&speed==='live'&&!flight)requestAnimationFrame(()=>{
       if(sourceKind==='net'&&playing&&speed==='live'&&!flight&&!inspectPress){at=rows.length-1;dirty()}
     })
@@ -283,14 +310,7 @@ function inputs(){
       return
     }
     if(e.pointerType==='touch')return
-    const h=rayHit(e)
-    if(!h){if(hoverHit)clearTip();return}
-    // In the schematic, hovering must not move the layer away from the pointer.
-    const id=h.id??-1,l=inRun()?-1:h.l??-1
-    if(id!==hoverExpert||l!==hoverLayer){hoverExpert=id;hoverLayer=l;dirty()}
-    hoverHit=h;redraw=true
-    gl.toggleAttribute('data-hot',true)
-    tipContent(h)
+    zoomPointer=null;hoverAt(e)
   }
   gl.onpointercancel=gl.onpointerup=e=>{
     pointers.delete(e.pointerId);distance=0
@@ -301,25 +321,26 @@ function inputs(){
     drag=null;pointers.clear()
   }
   gl.onpointerleave=clearTip
-  let wheel=0,lastWheel=-Infinity,lockUntil=0,atLimit=false
+  let wheel=0,lastWheel=-Infinity,lockUntil=0,threshold=48
   gl.addEventListener('wheel',e=>{
     e.preventDefault()
     const now=performance.now(),dt=now-lastWheel;lastWheel=now
     if(dt>200)lockUntil=0
-    if(now<lockUntil||transition){wheel=0;atLimit=false;return}
+    if(now<lockUntil||transition){wheel=0;return}
     const dy=e.deltaY*(e.deltaMode?22:1)
     if(!dy)return
     // Pinch stays pure continuous magnification.
-    if(e.ctrlKey){wheel=0;atLimit=false;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
-    // Momentum from reaching the stop must never open the next level.
-    if(dt>200){wheel=0;atLimit=destZoom===MAX_ZOOM&&zoom>MAX_ZOOM-.01}
-    if(dy>0)atLimit=false
-    const opening=dy<0&&atLimit&&destZoom===MAX_ZOOM&&!inRun()&&view<2
+    if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
+    // The wheel event that reaches 10× only magnifies. Once the close-up is
+    // visible, accept a fresh notch or sustained travel past the stop.
+    if(dt>200||wheel*dy<0)wheel=0
+    const opening=dy<0&&destZoom===MAX_ZOOM&&zoom>=MAX_ZOOM-.1&&!inRun()&&view<2
     const closing=dy>0&&(view===1||verifyOpen)&&destZoom<=MIN_ZOOM
     if(opening||closing){
+      if(!wheel)threshold=opening&&dt<=200?120:48
       wheel+=dy
-      if(Math.abs(wheel)<48)return
-      wheel=0;atLimit=false
+      if(Math.abs(wheel)<threshold)return
+      wheel=0
       if(opening){
         const h=rayHit(e)
         if(!h)return
@@ -331,6 +352,7 @@ function inputs(){
     }
     wheel=0
     magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
+    if(destZoom===MAX_ZOOM&&!inRun()&&view<2)zoomPointer={clientX:e.clientX,clientY:e.clientY}
   },{passive:false})
   $('#layers').onpointerover=e=>{const b=e.target.closest('[data-layer]');if(b&&spineDrag===null){hoverLayer=+b.dataset.layer;dirty()}}
   $('#layers').onpointerleave=clearTip
@@ -386,7 +408,9 @@ function inputs(){
   beamControls();tourControls();finderControls()
   // One click from the empty Spec Tree into a recording with real trees, staying on Spec Tree so the tree blooms at once.
   all('[data-spec-preset]').forEach(b=>b.onclick=async()=>{await window.__loadPreset(b.dataset.specPreset,true);changeView(2)})
-  click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));clearTip();frameTargets(false)});click('reset',reset)
+  matchMedia('(min-width:941px)').addEventListener('change',syncPanel)
+  click('panelToggle',()=>{panelFolded=!panelFolded;syncPanel()})
+  click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));syncPanel()});click('reset',reset)
   click('toggle',()=>all('.metric').forEach(el=>el.hidden=!el.hidden))
   click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));window.syncModels?.();$('#connection').showModal();$('#connection').focus()})
   click('receipts',()=>{
@@ -520,7 +544,7 @@ function inputs(){
   window.onkeydown=e=>{
     if(!$('#traceLoad').hidden||$('#rates').matches(':popover-open'))return
     if(scopeState&&document.activeElement===gl&&e.key==='Enter')return
-    if(e.target.matches('button[data-bin],button[data-turn]')&&['Enter',' '].includes(e.key))return
+    if(e.target.matches('button[data-bin],button[data-turn],#panelToggle')&&['Enter',' '].includes(e.key))return
     if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()

@@ -17,9 +17,9 @@ function lessonField(meta){
       note='Architecture · memory layout'
       if(meta.tier===0){
         for(const l of engram)actions.push(['engram'+l,'Lookup L'+pad(l+1)])
-        return [['Recent tokens','2, 3 or 4 tokens','The tokens ending at the current input form short sequences. Each sequence selects a table row by its hash.'],
+        return [['Recent tokens','2, 3 or 4 tokens','The tokens ending at the current input form short sequences. Eight hashes per length select 24 rows in all.'],
           ['Engram banks',layers(engram),'Two banks keep 188.8 GiB of precomputed vectors in host memory. Only the selected rows need to be read.'],
-          ['Gated update','8 heads','The heads read the retrieved vectors. A gate controls how much of the result enters the residual.']]
+          ['Gated update','4 gates',ENGRAM_JOIN]]
       }
       if(meta.tier===1){
         actions.push(['scores','Router at L'+pad(layer+1)])
@@ -34,9 +34,10 @@ function lessonField(meta){
         ['Context read','Window or indexer','A sliding window limits the read to recent positions. A sparse indexer can select groups from farther back. Stored keys and values are not in the recording.']]
     }
     if(deep&&/^Incoming stream/.test(t)){
+      if(arch().engram.includes(layer))actions.push(['engram'+layer,'Engram lookup'])
       actions.push(['inside',q?'Sparse attention':'Sliding window'])
       return [['Residuals','4 × '+Hn,'Four streams carry the token’s state into the layer. Each has its own vector.'],
-        [t,Hn+' channels','Attention reads a weighted sum of the streams. The incoming vectors and the weights for this sum are unreported.'],
+        [t,Hn+' channels',arch().engram.includes(layer)?'This stream adds its own gated share of the Engram value. Attention then reads a weighted sum of the four updated streams.':'Attention reads a weighted sum of the streams. The incoming vectors and the weights for this sum are unreported.'],
         ['Attention write','4 streams','The attention update joins the mixed residuals. The resulting four vectors feed both the expert path and the feed-forward mixer.']]
     }
     if(/^Incoming stream/.test(t)){
@@ -204,5 +205,79 @@ function drawDistribution(g,w,h,f){
     tokenInk(g,f.label(k),0,y+size*.34,{max:left-8,size,color:sel===k?IVORY:SOFT})
     ink(g,percent(f.get(k)),w,y+size*.34,{align:'right',size,color:col})
     hits.push([0,y-step/2,w,y+step/2,k])
+  }
+}
+
+// Without samples the inspector shows connectivity. Highlighted cells encode
+// the selected path only. No activation magnitude or weight is inferred.
+function describeProjection(f,row,col,lines,add){
+  const type=f.plan,n=f.width.toLocaleString('en-US')
+  if(type==='input'){
+    f.desc='The router reads all '+n+' coordinates to score the experts. The selected experts and the shared expert each read that same vector for their gate and up projections.'
+    lines.push('Input values unavailable for this step.')
+    for(const name of ['Router','Gate','Up'])add(name.toLowerCase(),name)
+    return 'Input '+col
+  }
+  const down=type==='down',input=down?'channel':'input'
+  const out={down:'Output '+row,up:'Feature '+row,gate:'Gate '+row,router:'Expert E'+pad(row,3)}[type]
+  f.desc={
+    down:'Row '+row+' combines all '+n+' gated channels into one output coordinate. Column '+col+' carries channel '+col+' into that sum.',
+    up:'Row '+row+' combines '+n+' inputs into a candidate feature. The matching gate scales it before the down projection.',
+    gate:'Row '+row+' combines '+n+' inputs into a gate. SiLU turns the result into a scale for feature '+row+' of the up projection.',
+    router:'Each row scores one expert from '+n+' inputs. The router uses these scores to choose which experts run.'
+  }[type]
+  const w=f.ffn&&scopeState.weight,owner=rank===SH()?'shared':route()[rank]
+  const expert=e=>e==='shared'?'Shared':'E'+pad(e,3)
+  const missing=w&&owner!=null&&!w.owners.has(owner)
+  lines.push('W_'+type+'['+row+', '+col+'] × '+input+' '+col,
+    missing?'No '+expert(owner)+' tile recorded here.':w?.example?'Diagram only. Weights stay fixed across steps.':'Weights unavailable for this step.')
+  if(w?.example)add('recordedTile',expert(w.example.owner)+' tile · step '+w.example.row.seq)
+  if(f.ffn)add('channel',(channels().measured?'Channel ':'Example channel ')+(down?col:row))
+  add('example','Try a dot product')
+  return out
+}
+function drawProjection(g,w,h,f){
+  const {plan,width:cols,height:rows}=f,hits=f.hits=[],i=scopeState.i,r=Math.floor(i/cols),c=i%cols
+  const small=w<400||h<340,vector=plan==='input',nx=small?5:9,ny=Math.min(rows,small?3:5)
+  // A block stays still while the pointer moves within it.
+  const left=Math.min(cols-nx,Math.floor(c/nx)*nx),top=Math.min(rows-ny,Math.floor(r/ny)*ny)
+  const x0=small?34:50,dx=(w-x0-(small?46:82))/nx,dy=Math.max(6,Math.min(dx*1.15,(h-36)/(ny+4.5)))
+  const y0=vector?h*.26:Math.max(34+dy*.4,(h-dy*(ny+2.7))*.5),cy=y0+2.25*dy
+  const label=(text,x,y,color=BODY,align='center',size=small?10:12)=>ink(g,text,x,y,{color,align,size,base:'middle',max:typeof text==='number'?dx-4:w})
+  const cell=(x,y,a,b,color)=>{g.fillStyle=color;roundRect(g,x-a/2,y-b/2,a,b,Math.min(7,b/4))}
+  const rule=(x,y,u,v,color)=>{g.strokeStyle=color;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
+  const cx=x0+(c-left+.5)*dx,mid=cy+(r-top)*dy,edge=x0+nx*dx
+  const n=cols.toLocaleString('en-US'),name=vector?'x':'W_'+plan
+  label(name+'   '+(vector?'':rows.toLocaleString('en-US')+' × ')+n,0,13,IVORY,'left',small?11:13)
+  label(plan==='down'?'GATED CHANNELS':vector?'INPUT VECTOR':'INPUTS',w,13,SOFT,'right',10)
+  if(!vector){
+    rule(cx,y0,cx,mid,GREEN)
+    rule(x0,mid,edge+dx*.45,mid,GREEN)
+    label('Σ',edge+dx*.64,mid,GREEN,'center',small?18:24)
+    for(let b=0;b<ny;b++){
+      const y=cy+b*dy,row=top+b
+      label(row,x0-8,y,row===r?GREEN:SOFT,'right')
+      for(let a=0;a<nx;a++){
+        const x=x0+(a+.5)*dx,col=left+a,active=row===r&&col===c
+        cell(x,y,dx-4,dy-4,active?IVORY:row===r?'#405333':col===c?'#363c2e':'#242422')
+        if(row===r)label('×',x,y,active?'#171914':GREEN,'center',active?(small?17:22):13)
+        hits.push([x-dx/2,y-dy/2,x+dx/2,y+dy/2,row*cols+col])
+      }
+    }
+    label(n+' products → '+(plan==='router'?'score':plan==='down'?'output':plan)+' '+r,w/2,Math.min(h-10,cy+(ny+.65)*dy),GREEN)
+  }else{
+    for(const [j,t] of ['Router','Gate','Up'].entries()){
+      const x=(j+.5)*w/3,y=h*.74
+      g.strokeStyle=GREEN;g.beginPath();g.moveTo(cx,y0);g.bezierCurveTo(cx,h*.56,x,h*.45,x,y);g.stroke()
+      cell(x,y,w*.29,dy,'#293222');label(t,x,y,GREEN)
+      hits.push([x-w*.145,y-dy/2,x+w*.145,y+dy/2,{projection:t.toLowerCase()}])
+    }
+    label('One coordinate feeds all three',w/2,h*.92,SOFT)
+  }
+  for(let a=0;a<nx;a++){
+    const col=left+a,x=x0+(a+.5)*dx
+    cell(x,y0,dx-4,dy*.78,col===c?GREEN:'#302f2d')
+    label(col,x,y0,col===c?'#151a10':BODY)
+    hits.push([x-dx/2,y0-dy*.5,x+dx/2,y0+dy*.5,r*cols+col])
   }
 }

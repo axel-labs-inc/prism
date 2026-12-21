@@ -87,7 +87,7 @@ const inset={t:0,r:0,b:0},insetTo={t:0,r:0,b:0}
 function frameTargets(snap){
   const desk=!film&&innerWidth>940,cine=document.body.classList.contains('cinema'),gap=12
   const dock=desk?$('footer').offsetHeight+gap:0
-  insetTo.r=desk&&!cine?$('aside').offsetWidth+gap*2:0
+  insetTo.r=desk&&!cine&&!document.body.classList.contains('folded')?$('aside').offsetWidth+gap*2:0
   // Attention beams lift the stage controls; in an open Layer X-Ray the frame lifts with them so the layer never slides
   // under its own controls. Backbone framing never moves for beams: the camera stays put however the cursor sweeps the stack.
   const beaming=view===1&&!micro&&document.body.classList.contains('beaming')
@@ -218,6 +218,7 @@ function drawText(){
 }
 let tipTimer,tipSide=''
 function clearTip(){
+  zoomPointer=null
   gl.removeAttribute('data-hot');hoverHit=null
   const tip=$('#tip')
   if(!tip.hidden&&!tip.classList.contains('leaving')){tip.classList.add('leaving');clearTimeout(tipTimer);tipTimer=setTimeout(()=>{tip.hidden=true;tip.classList.remove('leaving')},reduced?0:150)}

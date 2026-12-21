@@ -57,7 +57,7 @@ code,.mono,output,kbd,#log{font-family:var(--mono);font-size:12px;letter-spacing
 .world .grain{inset:0;opacity:.04;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
 /* Glass */
-.glass,nav,.cluster,#source,#cinema,.tele,.tabs,#tip,dialog,#notice{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-md)}
+.glass,nav,.cluster,#source,#cinema,#panelToggle,.tele,.tabs,#tip,dialog,#notice{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-md)}
 
 /* Command rail */
 header{z-index:6;height:var(--head);gap:14px}
@@ -80,8 +80,11 @@ nav.ready .glide{transition:clip-path 540ms var(--spring)}
 #source svg{width:15px;height:15px;color:var(--soft)}
 .cluster{gap:1px;padding:3px;border-radius:14px}
 .cluster .tool{height:30px;padding:0 9px;border-radius:11px;font:500 13px/1 var(--sans)}
-#cinema{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;padding:0;color:var(--text)}
-#cinema:hover{background-color:rgba(40,39,36,.6)}
+#panelToggle,#cinema{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;padding:0;color:var(--text)}
+#panelToggle .foldArrow{transform-origin:6px 8px;transition:transform 240ms var(--out)}
+#panelToggle[aria-expanded=false] .foldArrow{transform:rotate(180deg)}
+.touring #panelToggle,.cinema #panelToggle{visibility:hidden}
+#panelToggle:hover,#cinema:hover{background-color:rgba(40,39,36,.6)}
 #reset:hover svg{transform:rotate(-32deg)}
 #help:hover svg,#receipts:hover svg{transform:translateY(-1px)}
 #cinema:hover svg{transform:scale(1.1)}
@@ -298,7 +301,8 @@ kbd svg{width:13px;height:13px}
   header{position:fixed;top:0;left:0;right:0;padding:0 var(--gap) 0 calc(var(--pad) + 2px);pointer-events:none}
   header>*,header .tools>*{pointer-events:auto}
   header .tools{pointer-events:none}
-  nav{position:absolute;top:12px;left:calc((100vw - var(--insp) - var(--gap)*2)/2);translate:-50% 0}
+  header{justify-content:space-between}
+  header .tools{margin-left:0}
   #workspace{position:fixed;inset:0;z-index:1}
   #stage{position:absolute;inset:0}
   .tele{top:calc(var(--head) + 2px)}
@@ -309,7 +313,9 @@ kbd svg{width:13px;height:13px}
   #inspect{height:100%;overflow-y:auto}
   footer{position:fixed;z-index:5;left:var(--gap);right:calc(var(--insp) + var(--gap)*2);bottom:var(--gap);border-radius:22px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg)}
   aside,footer,nav,#source,.cluster,#options,#legend,.tele{transition:transform 560ms var(--spring),opacity 320ms var(--out)}
-  .cinema aside{transform:translateX(calc(100% + var(--gap)*3));opacity:0;pointer-events:none;transition:transform 340ms var(--in),opacity 260ms var(--in)}
+  footer{transition:transform 560ms var(--spring),opacity 320ms var(--out),right 360ms var(--out)}
+  .folded footer{right:var(--gap);transition-timing-function:var(--spring),var(--out),var(--in)}
+  .folded aside,.cinema aside{transform:translateX(calc(100% + var(--gap)*3));opacity:0;pointer-events:none;transition:transform 340ms var(--in),opacity 260ms var(--in)}
   .cinema footer{transform:translateY(calc(100% + var(--gap)*3));opacity:0;pointer-events:none;transition:transform 340ms var(--in),opacity 260ms var(--in)}
   .cinema nav,.cinema #source,.cinema .cluster{opacity:0;transform:translateY(-10px);pointer-events:none;transition:transform 300ms var(--in),opacity 220ms var(--in)}
   .cinema #options,.cinema #legend{transform:translateY(var(--dock))}
@@ -339,6 +345,7 @@ kbd svg{width:13px;height:13px}
   #source{height:34px;padding:0 12px 0 10px;font-size:12.5px}
   #receipts b,#export b{display:none}
   .cluster .tool{padding:0 8px}
+  #panelToggle{display:none}
   #cinema{width:34px;height:34px}
   #workspace{display:flex;flex-direction:column}
   #stage{height:clamp(380px,54svh,615px);order:0}
@@ -960,13 +967,15 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 #acceptedWords{color:var(--green)}#targetWord{color:var(--pink)}#rejectedWords{color:#f1929c}
 .run #position{width:6.5ch;white-space:nowrap}
 @media(min-width:941px){
+  #scope,#resetZoom{transition:right 360ms var(--out)}
+  .folded #scope,.folded #resetZoom{right:var(--pad)}
   #runPanel{height:100%}
   #laneText{flex-basis:0}
 }
 @media(min-width:941px) and (max-width:1350px){
   :root{--head:108px}
   body:not(.embed) header{height:56px}
-  body:not(.embed) nav{top:56px;left:50%}
+  body:not(.embed) nav{position:absolute;top:56px;left:50%;translate:-50% 0}
   body:not(.embed) #source{max-width:300px}
   body.run #options #filters,.paired .mini,.paired #import{display:none}
   #runPanel{padding:16px;gap:10px}
@@ -1131,6 +1140,7 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 <nav aria-label="Views"><i class="glide" aria-hidden="true"></i><button data-view="0">Backbone</button><button data-view="1">Layer X-Ray</button><button data-view="2">Spec Tree</button><button data-view="3">Context &amp; Tiers</button></nav>
 <div class="tools"><button id="source" class="tool" title="Switch recorded run or live engine"><span id="sourceText">Batch 100 · 6,465 tok/s</span></button>
 <div class="cluster"><button class="tool" id="guide" title="Guided tour"><b>Guide</b></button><button class="tool" id="receipts" title="Receipts"><b>Receipts</b></button><button class="tool" id="reset" title="Reset camera"></button><button class="tool" id="help" title="Controls"></button></div>
+<button class="tool" id="panelToggle" title="Collapse inspector" aria-expanded="true" aria-controls="inspector"></button>
 <button class="tool" id="cinema" title="Cinema mode" aria-pressed="false"></button></div></header>
 <main id="workspace"><div id="stage">
 <canvas id="gl" tabindex="0" aria-label="Orbit, zoom or pick a plate"></canvas>
@@ -1153,7 +1163,7 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 <div id="specEmpty" hidden><small id="specKicker">No draft model in this run</small><h2 id="specTitle">This capture ran greedy (K=1)</h2><p id="specBody">Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button class="spec-pri" id="seeVerify" hidden>Verify · 4 Streams</button><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
 <div id="filmMeta"><img class="logo" alt="Axel Labs"><span>Axel Engine &nbsp; / &nbsp; Qwen4-35B-A3B-FP8</span></div><div id="caption"></div><div id="tip" hidden></div>
 </div>
-<aside><section id="runPanel" aria-label="Selected stream">
+<aside id="inspector" aria-label="Inspector"><section id="runPanel" aria-label="Selected stream">
   <div class="row"><small>Stream output</small><output id="laneRate" title="Decode speed for this stream over the run"></output></div>
   <h2 id="laneName"></h2>
   <pre id="laneText" tabindex="0" aria-label="Recorded output to this point"></pre>
@@ -1182,7 +1192,7 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 <div id="flight" hidden><button id="pinToken"></button><div id="tracks"></div><output id="checkpoint"></output></div>
 <div class="rail"><button class="tool" id="prev" title="Previous token"></button><button id="play" title="Play or pause"></button><button class="tool" id="next" title="Next token"></button><output id="position"></output>
 <input id="scrub" type="range" aria-label="Token position" min="0"><output id="traceState"></output>
-<button id="returnRun" title="Return to the paused four-stream recording">← 4 Streams</button><button id="follow" title="Trace this token through the model (T)" aria-pressed="false">Trace token</button><button id="compare" title="Compare two tokens" aria-pressed="false"><b>Compare</b></button><button id="pace" popovertarget="rates"></button><select hidden id="speed" aria-label="Speed"><option value="step4">4 steps/s</option><option value="step8" selected>8 steps/s</option><option value=".25">0.25×</option><option value="1">1×</option><option value="live">Live</option></select>
+<button id="returnRun" title="Return to the four-stream recording">← 4 Streams</button><button id="follow" title="Trace this token through the model (T)" aria-pressed="false">Trace token</button><button id="compare" title="Compare two tokens" aria-pressed="false"><b>Compare</b></button><button id="pace" popovertarget="rates"></button><select hidden id="speed" aria-label="Speed"><option value="step4">4 steps/s</option><option value="step8" selected>8 steps/s</option><option value=".25">0.25×</option><option value="1">1×</option><option value="live">Live</option></select>
 <div class="mini"><small>Trail</small><select id="trail" aria-label="Trail persistence"><option value="0">1 tok</option><option value="5" selected>5 s</option><option value="15">15 s</option><option value="60">60 s</option></select></div>
 <button class="tool" id="import" title="Load trace JSON"></button><button class="tool" id="export" title="Export trace JSON"><b>Export trace</b></button></div></footer></main>
 <div id="traceLoad" role="status" hidden>
@@ -1235,7 +1245,7 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 <section><small>RTX 4090 · Gate 3A · 8994a3c6 · shot 5</small><p>DeepSeek V4.1 Flash 748B native MXFP4, below the Pod precision floor. Pelican SVG decode <code>77.94 tok/s</code>, end to end <code>69.22 tok/s</code>. EngineCore peak <code>246.73 GiB</code> on a <code>755.20 GiB</code> host, observed swap <code>0 B</code>.</p></section>
 <section><small>RTX PRO 6000 · M25 · Live Telemetry Tap</small><p>The Qwen4 traces in Prism are real GPU recordings from our C++/CUDA Qwen4-35B-A3B-FP8 engine with measured rates of <code>199.80</code> and <code>199.60 tok/s</code> in the detached comparison. The recordings include routing shares and final residual samples; where those older traces lack GDN or SwiGLU values, Prism shows labelled worked examples. Shapes, gate illustrations and motion timing are schematic.</p></section>
 <section><small>Credits &amp; Research</small><p>Visual inspiration from <a href="https://sashasaw.github.io/qwen-atlas/" target="_blank" rel="noopener">qwen-atlas by @SashaSawX</a>; live telemetry framing inspired by <a href="https://github.com/raspy135/SmallTide" target="_blank" rel="noopener">SmallTide</a>. Read more at <a href="https://axel-labs.com/research" target="_top">axel-labs.com/research</a>.</p></section></dialog>
-<dialog id="keys" closedby="any" tabindex="-1"><div class="row"><h2>Controls</h2><button class="tool close" title="Close"></button></div><p class="note">Drag to orbit. Hold Shift mid-drag to pan, then release it to keep orbiting. Scroll to zoom at the pointer. Click to inspect a detail, or in the layer recording, pause at 10× and scroll in again. Scroll out or press Esc to go back.</p>
+<dialog id="keys" closedby="any" tabindex="-1"><div class="row"><h2>Controls</h2><button class="tool close" title="Close"></button></div><p class="note">Drag to orbit. Hold Shift mid-drag to pan, then release it to keep orbiting. Scroll to zoom at the pointer. Click to inspect a detail. In Backbone and Layer X-Ray, keep scrolling over a part at 10× to open it. Playback continues as you explore. Scroll out or press Esc to go back.</p>
 <p><span class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span>Switch views</p>
 <p><span class="k"><kbd>Space</kbd></span>Play or pause</p>
 <p><span class="k"><kbd aria-label="Left arrow"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8H3M7 3.5 2.5 8 7 12.5"/></svg></kbd><kbd aria-label="Right arrow"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10.5M9 3.5 13.5 8 9 12.5"/></svg></kbd></span>Step one token</p>
@@ -5879,6 +5889,7 @@ const FILL='fill="currentColor" stroke="none"'
 const icons={
   source:'<path d="M1.75 8.25h2.5l1.75-4.5 2.5 8.5 2.25-6.25 1.25 2.25h2.25"/>',
   receipts:'<path d="M4 2.25h8v11.5l-1.33-.85-1.34.85L8 12.9l-1.33.85-1.34-.85L4 13.75z"/><path d="M6.25 6h3.5M6.25 8.75h3.5"/>',
+  panelToggle:'<rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><path d="M10.25 3v10"/><path class="foldArrow" d="m5 6 2 2-2 2"/>',
   cinema:'<path d="M2.75 6V3.75a1 1 0 0 1 1-1H6M10 2.75h2.25a1 1 0 0 1 1 1V6M13.25 10v2.25a1 1 0 0 1-1 1H10M6 13.25H3.75a1 1 0 0 1-1-1V10"/>',
   reset:'<path d="M2.9 6.4A5.25 5.25 0 1 1 3 10"/><path d="M2.75 3.25v3.4h3.4"/>',
   help:'<circle cx="8" cy="8" r="6"/><path d="M6.3 6.4a1.75 1.75 0 0 1 3.4.55c0 1.15-1.7 1.35-1.7 2.5"/><rect x="7.4" y="11.05" width="1.2" height="1.2" rx=".2" '+FILL+'/>',
@@ -5947,17 +5958,21 @@ function toast(s){
 function dirty(){changed=true;redraw=true}
 function pause(on=true){
   if(inRun()){lastMs=0;redraw=true}
-  if(!on)bioPlay=null
+  if(!on||sourceKind==='file')bioPlay=null
   const wasPlaying=playing
   playing=!on
   if(playing!==wasPlaying&&(tour||scopeState))dirty()
+  syncPlayback()
+}
+function syncPlayback(){
   lastTick=0
   bufferLabel()
   html('#play',icon(playing?'pause':'play'))
   $('#play').setAttribute('aria-pressed',playing)
   $('#play').setAttribute('aria-label',playing?'Pause':'Play')
 }
-function seek(i,stop=true){
+// Selecting a recorded step moves the playhead without changing play/pause.
+function seek(i,stop=sourceKind==='net'){
   leaveFlight();stepAcc=0
   if(stop)pause()
   at=cap(i,0,rows.length-1)
@@ -6025,7 +6040,7 @@ function loadTrace(data,custom=false){
   const quiet=!!loadTrace._quiet
   loadTrace._start=loadTrace._view=loadTrace._quiet=undefined
   paceHz=8;speed=$('#speed').value='step8'
-  seek(startStep,false);tiers=!rich3d()||data.mode==='nvme-3tier';changeView(startView);pause(reduced)
+  seek(startStep,false);tiers=!rich3d()||data.mode==='nvme-3tier';changeView(startView);syncPlayback()
   if(!quiet)toast((presetLabel||'Recorded trace')+' · '+rows.length+' steps')
 }
 async function loadFile(f){
@@ -6175,7 +6190,9 @@ function connect(base){
 }
 const STEP_RATES={step4:4,step8:8}
 function tick(ms){
-  if(inspectPress){lastTick=ms;return}
+  // An expert replay drives the same playhead, leaving the recording's
+  // play/pause intent intact for Stop, Back and other view changes.
+  if(inspectPress||bioPlay){lastTick=ms;return}
   if(flight){routeTime(lastTick?cap((ms-lastTick)/1000,0,.25):0);lastTick=ms;return}
   if(lastTick&&playing&&speed!=='live'){
     const dt=Math.max(0,ms-lastTick)
@@ -6685,9 +6702,9 @@ function bundle(a,b,c,n=24,dy=1,dz=.5,bend=0,spread=1){
 }
 
 // DeepSeek-V4.1-Flash around the stack: Hyper-Connection rails, shared-KV buses, the compression boundary and two Engram banks.
-// Rails cross by each layer's recorded Sinkhorn mixer; conduits pulse by each Engram bank's recorded gate and norm.
+// Rails cross by each layer's recorded Sinkhorn mixer; the four Engram joins show architecture.
 function deepStructures(g,port,headX){
-  const a=arch(),r=selected(),railY=-g.h-.5,rz=j=>(j-1.5)*.46,x0=plate(0)-.32,x1=plate(39)+.32,mobile=stageSize.w<600
+  const a=arch(),r=selected(),railY=-g.h-.64,rz=j=>(j-1.5)*.46,x0=plate(0)-.32,x1=plate(39)+.32,mobile=stageSize.w<600
   for(let j=0;j<4;j++){
     const s=curve([port,-1.3,rz(j)*.7],[x0,railY,rz(j)],W,.34,j/4,0,10)
     const t=curve([x0,railY,rz(j)],[x1,railY,rz(j)],W,.46,j/4+.1,0,60)
@@ -6696,12 +6713,13 @@ function deepStructures(g,port,headX){
   }
   for(let l=0;l<40;l++){
     const x=plate(l),m=dense(r.slices?.[l]).mixer
-    edge([x,railY+.06,0],[x,-g.h+.05,0],W,.1)
+    const readX=x+(a.engram.includes(l) ? .12 : 0)
+    edge([readX,railY,0],[readX,-g.h+.05,0],W,.1)
     if(!m)continue
     for(let i=0;i<4;i++)for(let j=0;j<4;j++){
       const v=m[i*4+j]
       if(i===j)dot([x,railY,rz(i)],W,2+4.5*v,.28+.55*v)
-      else if(v>.04)edge([x-.08,railY,rz(j)],[x+.08,railY,rz(i)],G,Math.min(.9,.08+1.5*v))
+      else if(v>.04)edge([x-.08,railY,rz(i)],[x+.08,railY,rz(j)],G,Math.min(.9,.08+1.5*v))
     }
   }
   // Each KV source arches over the layers that reuse its cache until the next source takes over.
@@ -6721,18 +6739,24 @@ function deepStructures(g,port,headX){
     const x=plate(a.boundary)
     rect([x-.16,0,0],g.h+.3,g.d+.3,W,.5,0,0,.32);rect([x-.16,0,0],g.h+.44,g.d+.44,W,.15,0,0,.38)
   }
-  // Engram: a recessed smoked-glass tier tucked under each Engram layer, its eight head bars etched along the
-  // underside from the recorded lookup. No towers, no floating callouts; the pick still opens the full story.
-  const banks=a.engram.map(l=>({l,e:r.slices?.[l]?.engram}))
-  for(const {l,e} of banks){
-    const x=plate(l),p=[x,-g.h-.2,0],hp=Math.max(1e-6,...(e?.heads??[1]))
-    slab(p,.17,.045,g.d*.86,W,.42,0)
-    for(let h=0;h<8;h++){
-      const z=-g.d*.72+h*g.d*1.44/7,v=e?e.heads[h]/hp:0
-      edge([x,p[1]-.05,z-.09],[x,p[1]-.05,z+.09],W,.12)
-      if(e)edge([x,p[1]-.05,z-.09],[x,p[1]-.05,z-.09+.18*v],G,.85)
+  // Engram adds to each stream before attention. The bank sits off the
+  // continuous rails. Only the eight bars encode recorded head norms.
+  for(const l of a.engram){
+    const e=r.slices?.[l]?.engram,x=plate(l),p=[x,-g.h-.2,0],hp=Math.max(1e-6,...(e?.heads??[1]))
+    slab(p,.17,.068,g.d*.86,G,.76,0)
+    rect([x-.087,p[1],0],.068,g.d*.86,G,.67,0,0,.04)
+    for(let k=0;k<8;k++){
+      const z=(k-3.5)*g.d*.2,v=e?e.heads[k]/hp:0
+      edge([x-.09,p[1],z-.1],[x-.09,p[1],z+.1],W,.2)
+      if(e)edge([x-.09,p[1],z-.1],[x-.09,p[1],z-.1+.2*v],G,.95)
     }
-    pick(p,[.5,.5,g.d*1.8],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M hashed n-grams',desc:'A static table of 2-, 3- and 4-gram embeddings kept in host RAM. A gate decides how much of each lookup joins the residual.',metric:e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded'})
+    for(let j=0;j<4;j++){
+      const from=[x,p[1]-.068,rz(j)*1.55],to=[x-.1,railY,rz(j)]
+      const path=curve(from,to,G,.83,e?j/4:-1,0,12)
+      lens(from,G,2.7,.9);ring(to,.024,G,.95,0,16);dot(to,G,3.4,.92)
+      if(e)pulse(path,G,3.5,j/4,.61)
+    }
+    pick(p,[.31,.23,g.d*1.74],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M rows',desc:ENGRAM_JOIN,metric:engramMetric(e)})
   }
 }
 
@@ -7245,16 +7269,21 @@ function memory(){
 const mixCell=(r,c)=>[-.26+(c-1.5)*.51,3.97+(1.5-r)*.49,0]
 function deepFront(streamsX,c,q,label,wire,item,branch){
   const s=slice(),{Hn,kv,engram}=arch(),kind=source.layers[layer],kvs=kind.startsWith('KVS'),pre=s.hcPre,mx=s.mixer
+  const bank=engram.includes(layer),join=j=>[-6.47,(1.5-j)*.78,.24]
   for(let j=0;j<4;j++){
     const p=[streamsX,1.5-j,0]
     slab(p,.34,.42,.99,W,.9,8)
     item(p,.44,.48,1,'Incoming stream '+(j+1),Hn.toLocaleString('en-US')+' channels · 1 of 4','One of four vectors carrying this token’s state into the layer. Attention reads a weighted sum of all four. Its update joins a separate, unrecorded mix of the streams.','Architecture · attention read weights unreported',undefined,j)
-    wire(p,[-6.48,(1.5-j)*.38,(j-1.5)*.08],W,12,.26,.5,.1,.52)
+    if(bank){
+      wire(p,join(j),W,10,.26,.5,.04,.36)
+      wire(join(j),[-5.42,0,0],W,8,.09,.16,0,.4)
+    }else wire(p,[-6.48,(1.5-j)*.38,(j-1.5)*.08],W,12,.26,.5,.1,.52)
   }
   label([streamsX,-1.95,.58],'4 streams',W,-.94)
-  if(engram.includes(layer))engramDock(label,item)
-  else lens([-6.48,0,0],W,9)
-  wire([-6.48,0,0],[-4.2,0,0],c,30,1.25,1.05,.06,1.32)
+  if(bank)engramDock(label,item,join)
+  const read=[bank?-5.42:-6.48,0,0]
+  lens(read,W,9)
+  wire(read,[-4.2,0,0],c,30,bank?.15:1.25,bank?.32:1.05,.06,bank?9:1.32)
   if(q)sparsePages(false);else slidingWindow(false)
   rect(stateAnchor,2.25,1.64,c,.67,0,.025)
   const src=kv.filter(x=>x<=layer).at(-1)
@@ -7277,7 +7306,7 @@ function deepFront(streamsX,c,q,label,wire,item,branch){
   for(let r=0;r<4;r++){
     const p=[-.85,(1.5-r)*.93,0]
     wire([proj[0],p[1],0],p,W,7,.25,.52,0,.9)
-    const skip=curve([streamsX,1.5-r,-.8],[p[0],p[1],-.61],W,.14,r/4,2.9+.61*r,44)
+    const skip=curve(bank?join(r):[streamsX,1.5-r,-.8],[p[0],p[1],-.61],W,.14,r/4,2.9+.61*r,44)
     if(!matrix)pulse(skip,W,3,r/4,.31)
     slab(p,.28,.37,.63,W,.92,7)
     item(p,.39,.41,.66,'HC stream '+(r+1),Hn.toLocaleString('en-US')+' channels · 1 of 4','One of four vectors after attention. Its read weight scales the vector for the feed-forward input. The same vector also enters the mixer.','Read S'+(r+1)+' · '+coefficient(pre?.[r]),undefined,r)
@@ -7310,27 +7339,24 @@ function deepWrites(label,item,wire,merge){
   }
   label([8.44,-1.6,.56],'HC write',G,-1.46)
 }
-// Engram on L02 and L15: eight head bars on the dock's face and one fetch line per looked-up n-gram.
-function engramDock(label,item){
-  const e=slice().engram,x=-6.48,hp=Math.max(1e-6,...(e?.heads??[1]))
-  slab([x,0,0],.5,1.6,.9,W,.82,10)
-  for(let h=0;h<8;h++){
-    const y=1.26-h*.36,v=e?e.heads[h]/hp:0
-    rect([x-.27,y,0],.11,.72,W,.16,0,0,.02)
-    if(e&&v>0)rect([x-.27,y,-.72+.72*v],.11,.72*v,G,.92,0,.34,.02)
+// One fetched value branches into four separately gated additions.
+function engramDock(label,item,join){
+  const e=slice().engram,p=[-6.51,-2.05,-.6],hp=Math.max(1e-6,...(e?.heads??[1]))
+  slab(p,.54,.25,.98,G,.73,0)
+  for(let k=0;k<8;k++){
+    const z=(k-3.5)*.225,v=e?e.heads[k]/hp:0
+    rect([p[0]-.28,p[1],z],.18,.072,W,.42,0,0,.02)
+    if(v>0)rect([p[0]-.28,p[1]-.18+.18*v,z],.18*v,.072,G,.9,0,.44,.02)
   }
-  // Host RAM sits below the floor, as the Engram banks do under the Backbone; the fetch lines rise into the head bars.
-  const host=[x-.3,-3.05,-1.9]
-  lens(host,W,9,.8)
-  for(const [k,g] of (e?.ngrams??[]).entries()){
-    const path=curve([host[0]+(k-1)*.36,host[1],host[2]],[x-.26,1.3-k*.48,-.75],G,.25+.55*Math.min(1,(g.norm??.6)/2),k/3,.32,16)
-    pulse(path,G,3.5+g.n*.6,k/3,.28+.45*e.gate)
+  for(let j=0;j<4;j++){
+    const node=join(j),from=[p[0],p[1]+.25,p[2]+(j-1.5)*.53]
+    const path=curve(from,node,G,.65,e?j/4:-1,0,24)
+    if(e&&!matrix)pulse(path,G,4,j/4,.48)
+    ring(node,.12,G,.92,2,20);lens(node,G,5)
+    item(node,.36,.18,.18,'Engram gate · S'+(j+1),'Before attention','Stream '+(j+1)+' compares its state with its key. The resulting gate scales the shared value before addition.','Individual gate unavailable',undefined,j)
   }
-  lens([x+.32,0,0],G,6+14*(e?.gate??0),.9)
-  item([x,0,0],.56,1.6,.9,'Engram lookup','8 heads · n = 2, 3, 4','Hashed 2-, 3- and 4-grams of the latest tokens fetch static embeddings from host RAM. A gate decides how much joins the residual.',e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded')
-  // Below the dock the attention stage's own label already sits, so the dock is named above it and Host RAM leans right.
-  label([x,1.62,0],'Engram · 8 heads',G,1.05,-.45)
-  label(host,'Host RAM',W,-.75,.6)
+  item(p,.66,.35,1,'Engram lookup','24 rows · 4 gates',ENGRAM_JOIN,engramMetric(e))
+  label(p,'Engram',G,-.76,1.07)
 }
 // Sliding-window attention is architecture here: the trace records no window weights, so nothing is lit by value.
 function slidingWindow(wide){
@@ -7396,7 +7422,7 @@ function memoryDeep(){
     slab(p,1.1,1.55,.9,W,.82,12)
     if(e)lens([p[0],1.62,0],G,5+12*e.gate,.9)
     tag([p[0],-1.75,.9],'L'+pad(el+1),G,0,-.7,'node')
-    pick(p,[1.4,3.4,2.2],{engram:el,title:'Engram bank · L'+pad(el+1),desc:'This bank reads short token sequences from host memory.',metric:e?'Gate '+coefficient(e.gate):'Unreported'})
+    pick(p,[1.4,3.4,2.2],{engram:el,title:'Engram bank · L'+pad(el+1),desc:ENGRAM_JOIN,metric:engramMetric(e)})
   }
   tag([xs[0],1.5,-2],'Host RAM',W,0,.89)
   tag([xs[0],-1.4,2],'188.8 GiB Engram',W,0,-1.04,'node')
@@ -7525,7 +7551,7 @@ const inset={t:0,r:0,b:0},insetTo={t:0,r:0,b:0}
 function frameTargets(snap){
   const desk=!film&&innerWidth>940,cine=document.body.classList.contains('cinema'),gap=12
   const dock=desk?$('footer').offsetHeight+gap:0
-  insetTo.r=desk&&!cine?$('aside').offsetWidth+gap*2:0
+  insetTo.r=desk&&!cine&&!document.body.classList.contains('folded')?$('aside').offsetWidth+gap*2:0
   // Attention beams lift the stage controls; in an open Layer X-Ray the frame lifts with them so the layer never slides
   // under its own controls. Backbone framing never moves for beams: the camera stays put however the cursor sweeps the stack.
   const beaming=view===1&&!micro&&document.body.classList.contains('beaming')
@@ -7656,6 +7682,7 @@ function drawText(){
 }
 let tipTimer,tipSide=''
 function clearTip(){
+  zoomPointer=null
   gl.removeAttribute('data-hot');hoverHit=null
   const tip=$('#tip')
   if(!tip.hidden&&!tip.classList.contains('leaving')){tip.classList.add('leaving');clearTimeout(tipTimer);tipTimer=setTimeout(()=>{tip.hidden=true;tip.classList.remove('leaving')},reduced?0:150)}
@@ -7766,6 +7793,11 @@ function frame(ms){
     panX=mix(panX,toX,t);panY=mix(panY,toY,t);zoom=mix(zoom,destZoom,t);redraw=true
   }
   if(changed||redraw||playing&&!reduced)paint(frameT)
+  // A stationary wheel pointer gets no pointermove at the close-up stop.
+  if(zoomPointer&&zoom>=MAX_ZOOM-.1){
+    const e=zoomPointer;zoomPointer=null
+    if(!scopeState&&!drag&&!transition&&document.elementFromPoint(e.clientX,e.clientY)===gl)hoverAt(e)
+  }
 }
 
 function grow(target){
@@ -7784,7 +7816,7 @@ function changeView(i){
   grow(i===1?1:0)
 }
 function setLayer(l,open=false){
-  clearTip();if(flight)pause()
+  clearTip()
   markLayer(l)
   if(open)changeView(1)
 }
@@ -7814,9 +7846,7 @@ function enter(h){
     if(h)return inspectLayers(()=>openHit({...h,fromRun:true}))
     return
   }
-  // Hold the exact frame being inspected. The dock can resume playback in the detail view.
   if(h&&h.l===undefined&&(!h.kind||micro||h.id!==undefined&&h.kind==='router')){
-    if(playing)pause()
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
   }
@@ -7831,13 +7861,14 @@ function enter(h){
 function cueFor(h){
   const t=h.title??''
   if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
-  if(h.stage)return h.lane!=null?'Click to pause and inspect':''
+  if(h.stage)return h.lane!=null?'Inspect this stream':''
   if(inRun())return 'Inspect in the separate 1 GPU recording'
   if(t==='LM head'||t==='Cert-LM')return selected()?.logitLens?'Open the final logit lens':'Inspect the output head'
   if(t==='Output token')return 'Inspect this prediction'
   if(h.kind==='router'&&h.id!==undefined)return 'Inspect E'+pad(h.id,3)
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
+  if(h.l!==undefined&&view===0&&zoom>=MAX_ZOOM-.1)return 'Scroll or click to open L'+(h.l+1)
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
   if(h.node!==undefined)return view===0?'Click to open the spec tree':'Click to inspect this branch'
   if(view===1&&!micro){
@@ -7845,11 +7876,12 @@ function cueFor(h){
     if(h.kind==='router')return 'Click to see all '+arch().En+' router scores'
     if(h.kind==='state')return ds()?isSparse()?'Click to open the sparse indexer':'Click to open the sliding window':isSparse()?'Click to open sparse attention':'Click to open the recurrent state'
   }
+  if(t.startsWith('Engram gate'))return 'Follow the update to S'+(h.slot+1)
   if(h.engram!==undefined||t==='Engram lookup')return 'Click to open the Engram microscope'
   if(micro&&h.id!==undefined)return 'Click to inspect E'+pad(h.id,3)
-  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'Click to open the weight matrix'}
+  if(micro==='expert'&&/Gate|Up|Down/.test(t)&&/projection/.test(t)){const m=t.split(' ')[0].toLowerCase(),o=rank===SH()?'shared':route()[rank];return tileFor(m,o)?'Click to open the real '+(rank===SH()&&ds()?'':arch().routed+' ')+'weight tile':'See how this projection works'}
   if(t==='Input token'||t?.startsWith('Embedding'))return 'Inspect the embedding lookup'
-  if(t==='Input vector')return 'Click to read the '+arch().Hn+' inputs'
+  if(t==='Input vector')return !slice().inputVec?'Follow the input vector':'Click to read the '+arch().Hn+' inputs'
   if(t==='SiLU(gate) ⊙ up')return 'Click to read '+arch().Mn+' channels'
   if(/^Gated stream/.test(t))return 'Inspect the gated mean from S'+(h.slot+1)
   if(t==='Stream mixer')return ds()&&hcTap()?'Inspect this feed-forward mix':'Inspect this mixer cell'
@@ -7871,6 +7903,16 @@ function tipContent(h){
 
 
 const labelParts={output:'Output token',input:'Input token',lm:'LM head',embedding:'Embedding',verify:'Verify · DSpark'}
+function hoverAt(e){
+  const h=rayHit(e)
+  if(!h){if(hoverHit)clearTip();return}
+  // In the schematic, hovering must not move the layer away from the pointer.
+  const id=h.id??-1,l=inRun()?-1:h.l??-1
+  if(id!==hoverExpert||l!==hoverLayer){hoverExpert=id;hoverLayer=l;dirty()}
+  hoverHit=h;redraw=true
+  gl.toggleAttribute('data-hot',true)
+  tipContent(h)
+}
 function rayHit(e){
   if(transition)return
   // Floating labels are redrawn on every token. Resolve them from the stable stage.
@@ -7917,7 +7959,7 @@ function play(){
   runClock=timeOrigin();pause(false)
 }
 function reset(){dismissScope();drag=null;clearTip();chosen=-1;if(inRun())toggleVerify(false);pose=inRun()?3:0;aim();options();dirty()}
-let panX=0,panY=0,toX=0,toY=0,overview=false
+let panX=0,panY=0,toX=0,toY=0,overview=false,zoomPointer=null
 const MIN_ZOOM=.72,MAX_ZOOM=10
 function resetMagnification(){overview=false;toX=toY=0;destZoom=1}
 function magnifyAround(factor,x,y){
@@ -7934,6 +7976,18 @@ function magnifyAround(factor,x,y){
   toY=panY+(y-b.top-stageSize.cy)*k
   destZoom=scale
 }
+// Keep the visitor's desktop preference when the Guide needs its column
+// or a narrow viewport stacks the inspector below the transport.
+let panelFolded=false
+function syncPanel(){
+  const panel=$('#panelToggle'),folded=panelFolded&&!tour&&innerWidth>940
+  document.body.classList.toggle('folded',folded)
+  $('#inspector').inert=folded||document.body.classList.contains('cinema')
+  panel.setAttribute('aria-expanded',!folded)
+  panel.title=folded?'Expand inspector':'Collapse inspector'
+  panel.setAttribute('aria-label',panel.title)
+  clearTip();frameTargets(false);dirty()
+}
 function inputs(){
   studyControls()
   $('#resetZoom').onclick=()=>{resetMagnification();clearTip()}
@@ -7943,11 +7997,11 @@ function inputs(){
   window.addEventListener('pointercancel',releaseTape)
   // Resolve a press against the displayed step, even across a slow click. Ingestion stays open.
   document.addEventListener('pointerdown',e=>{
-    if(e.button===0&&e.isPrimary&&e.target.closest('#weights button,#further button,#log [data-log]'))inspectPress={pointer:e.pointerId}
+    if(e.button===0&&e.isPrimary&&(e.target.closest('#weights button,#further button,#log [data-log],#scrub')||flight&&e.target.closest('#layers')))inspectPress={pointer:e.pointerId}
   },true)
   const releaseInspect=e=>{
     if(!inspectPress||e.type!=='blur'&&e.pointerId!==inspectPress.pointer)return
-    inspectPress=null;lastTick=0
+    inspectPress=null;lastTick=0;if(inRun())lastMs=0
     if(sourceKind==='net'&&playing&&speed==='live'&&!flight)requestAnimationFrame(()=>{
       if(sourceKind==='net'&&playing&&speed==='live'&&!flight&&!inspectPress){at=rows.length-1;dirty()}
     })
@@ -7980,14 +8034,7 @@ function inputs(){
       return
     }
     if(e.pointerType==='touch')return
-    const h=rayHit(e)
-    if(!h){if(hoverHit)clearTip();return}
-    // In the schematic, hovering must not move the layer away from the pointer.
-    const id=h.id??-1,l=inRun()?-1:h.l??-1
-    if(id!==hoverExpert||l!==hoverLayer){hoverExpert=id;hoverLayer=l;dirty()}
-    hoverHit=h;redraw=true
-    gl.toggleAttribute('data-hot',true)
-    tipContent(h)
+    zoomPointer=null;hoverAt(e)
   }
   gl.onpointercancel=gl.onpointerup=e=>{
     pointers.delete(e.pointerId);distance=0
@@ -7998,25 +8045,26 @@ function inputs(){
     drag=null;pointers.clear()
   }
   gl.onpointerleave=clearTip
-  let wheel=0,lastWheel=-Infinity,lockUntil=0,atLimit=false
+  let wheel=0,lastWheel=-Infinity,lockUntil=0,threshold=48
   gl.addEventListener('wheel',e=>{
     e.preventDefault()
     const now=performance.now(),dt=now-lastWheel;lastWheel=now
     if(dt>200)lockUntil=0
-    if(now<lockUntil||transition){wheel=0;atLimit=false;return}
+    if(now<lockUntil||transition){wheel=0;return}
     const dy=e.deltaY*(e.deltaMode?22:1)
     if(!dy)return
     // Pinch stays pure continuous magnification.
-    if(e.ctrlKey){wheel=0;atLimit=false;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
-    // Momentum from reaching the stop must never open the next level.
-    if(dt>200){wheel=0;atLimit=destZoom===MAX_ZOOM&&zoom>MAX_ZOOM-.01}
-    if(dy>0)atLimit=false
-    const opening=dy<0&&atLimit&&destZoom===MAX_ZOOM&&!inRun()&&view<2
+    if(e.ctrlKey){wheel=0;magnifyAround(Math.exp(-dy*.009),e.clientX,e.clientY);return}
+    // The wheel event that reaches 10× only magnifies. Once the close-up is
+    // visible, accept a fresh notch or sustained travel past the stop.
+    if(dt>200||wheel*dy<0)wheel=0
+    const opening=dy<0&&destZoom===MAX_ZOOM&&zoom>=MAX_ZOOM-.1&&!inRun()&&view<2
     const closing=dy>0&&(view===1||verifyOpen)&&destZoom<=MIN_ZOOM
     if(opening||closing){
+      if(!wheel)threshold=opening&&dt<=200?120:48
       wheel+=dy
-      if(Math.abs(wheel)<48)return
-      wheel=0;atLimit=false
+      if(Math.abs(wheel)<threshold)return
+      wheel=0
       if(opening){
         const h=rayHit(e)
         if(!h)return
@@ -8028,6 +8076,7 @@ function inputs(){
     }
     wheel=0
     magnifyAround(Math.exp(-dy*.0024),e.clientX,e.clientY)
+    if(destZoom===MAX_ZOOM&&!inRun()&&view<2)zoomPointer={clientX:e.clientX,clientY:e.clientY}
   },{passive:false})
   $('#layers').onpointerover=e=>{const b=e.target.closest('[data-layer]');if(b&&spineDrag===null){hoverLayer=+b.dataset.layer;dirty()}}
   $('#layers').onpointerleave=clearTip
@@ -8083,7 +8132,9 @@ function inputs(){
   beamControls();tourControls();finderControls()
   // One click from the empty Spec Tree into a recording with real trees, staying on Spec Tree so the tree blooms at once.
   all('[data-spec-preset]').forEach(b=>b.onclick=async()=>{await window.__loadPreset(b.dataset.specPreset,true);changeView(2)})
-  click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));clearTip();frameTargets(false)});click('reset',reset)
+  matchMedia('(min-width:941px)').addEventListener('change',syncPanel)
+  click('panelToggle',()=>{panelFolded=!panelFolded;syncPanel()})
+  click('cinema',()=>{const on=document.body.classList.toggle('cinema');$('#cinema').setAttribute('aria-pressed',on);html('#cinema',icon(on?'uncinema':'cinema'));syncPanel()});click('reset',reset)
   click('toggle',()=>all('.metric').forEach(el=>el.hidden=!el.hidden))
   click('source',()=>{txt('#origin',source.model+' · '+(transport||source.truth));window.syncModels?.();$('#connection').showModal();$('#connection').focus()})
   click('receipts',()=>{
@@ -8217,7 +8268,7 @@ function inputs(){
   window.onkeydown=e=>{
     if(!$('#traceLoad').hidden||$('#rates').matches(':popover-open'))return
     if(scopeState&&document.activeElement===gl&&e.key==='Enter')return
-    if(e.target.matches('button[data-bin],button[data-turn]')&&['Enter',' '].includes(e.key))return
+    if(e.target.matches('button[data-bin],button[data-turn],#panelToggle')&&['Enter',' '].includes(e.key))return
     if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
     if(e.ctrlKey||e.metaKey||e.altKey||$('dialog[open]')||e.target.matches('input[type=url],input[type=number]')&&e.key!=='Escape'||e.target.matches('select')&&e.key!=='Escape')return
     const k=e.key.toLowerCase()
@@ -8349,13 +8400,14 @@ function finderControls(){
 let flight=null, layerHz=2, paceHz=8, logKey='',logFrozen=false,spineDrag=null
 function leaveFlight(){
   if(!flight)return
+  const resume=flight.wasPlaying
   flight=null;document.body.classList.remove('travel');$('#flight').hidden=true
-  lastTick=stepAcc=0;runClock=rows[at]?.tUs??0;dirty()
+  stepAcc=0;runClock=rows[at]?.tUs??0;pause(!resume);dirty()
 }
 function traceToken(){
   if(inRun())return inspectLayers(traceToken)
   clearTip()
-  if(flight){leaveFlight();pause();return}
+  if(flight){leaveFlight();return}
   const r=selected()
   bioPlay=null
   flight={r,inputId:lookupToken(r).id,read:readText(r),snapshot:stateOf(r),progress:view===0?0:layer,wasPlaying:playing}
@@ -8366,7 +8418,7 @@ function traceToken(){
   $('#pinToken').title=(writes()?'Read → wrote · ':'')+stepPair(r)+' · Exit trace'
   html('#tracks',source.layers.map((k,i)=>'<button data-track="'+i+'" aria-label="Layer '+(i+1)+'" title="'+esc(layerName(i,true))+'" style="--hue:'+(r.routes[i]?attnLayer(i)?'var(--pink)':'var(--green)':'#544f49')+'"></button>').join(''))
   markLayer(Math.floor(flight.progress))
-  pause(reduced);dirty()
+  pause(reduced&&!flight.wasPlaying);dirty()
 }
 function markLayer(l){
   layer=cap(l,0,source.layers.length-1)
@@ -8406,7 +8458,7 @@ function travelHUD(){
 }
 function moveBy(i){
   if(inRun())return seekRound(currentTick()+i)
-  if(flight){pause();setLayer(layer+i)}
+  if(flight)setLayer(layer+i)
   else seek(at+i)
 }
 function paceLabel(){
@@ -8474,7 +8526,6 @@ function studyControls(){
   layers.onpointerdown=e=>{
     if(e.button!==0)return
     spineDrag=e.pointerId;layers.setPointerCapture(e.pointerId);clearTip()
-    if(flight)pause()
     sweep(e)
   }
   layers.onpointermove=sweep
@@ -8634,8 +8685,7 @@ function nearestPoint(x,y){
 // The microscope preserves source coordinates. Unknown samples stay empty.
 let scopeState=null,scopeStack=[],renderedScope=null,field=null,heatBounds,draggingMap=false
 const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||['mixer','hcPre','hcPost','qRead','attention'].includes(t)
-const axis=(label,n,id)=>{
-  const start=oneBased(scopeState.type)?1:0
+const axis=(label,n,id,start=oneBased(scopeState.type)?1:0)=>{
   return '<label>'+label+'<input type="number" min="'+start+'" max="'+(n-1+start)+'" id="'+id+'"></label>'
 }
 let returnMarks=null
@@ -8720,6 +8770,7 @@ function openHit(h){
   if(matrix[t])return inspectPoint(matrix[t],-1)
   if(h.engram!==undefined)return openEngram(h.engram)
   if(t==='Engram lookup')return openEngram(layer)
+  if(t?.startsWith('Engram gate'))return openEngram(layer,h.slot)
   if(/^Gated stream/.test(t))return inspectPoint('qRead',h.slot)
   if(t==='Stream mixer')return inspectPoint('mixer',h.slot??0)
   if(t==='HC write')return inspectPoint('hcPost',h.slot)
@@ -8748,20 +8799,36 @@ function ssExperiment(a){
 }
 // A sparse capture belongs to one forward pass. Never combine a sampled
 // weight with an input or expert activation from a different step.
-function matrixSample(type,r,prior=false){
+function matrixSample(type,r){
   const owner=row=>rank===SH()?'shared':row.routes?.[layer]?.[rank]
   const has=row=>{
     const raw=row?.slices?.[layer]
     return type==='input'?raw?.inputVec:raw&&tileFor(type,owner(row),raw)
   }
   const ss=scopeState
+  if(sourceKind==='file'&&['gate','up','down'].includes(type)){
+    // A rank can resolve to a different expert every frame. Choose the
+    // representation once on entry so a passing capture never moves a cell.
+    const w=ss.weight
+    if(w?.type===type&&w.layer===layer&&w.rank===rank&&w.rows===rows)return w.sample
+    const tiles=[]
+    for(const row of rows)for(const t of row.slices?.[layer]?.tiles??[]){
+      if(t.matrix===type)tiles.push({row,owner:t.expert})
+    }
+    const own=tiles.filter(t=>t.owner===owner(r)),pool=own.length?own:tiles
+    const example=pool.findLast(t=>t.row.seq<=r.seq)??pool[0]
+    ss.weight={type,layer,rank,rows,example,owners:new Set(tiles.map(t=>t.owner)),sample:!playing&&has(r)?r:null}
+    return ss.weight.sample
+  }
   if(has(r))return r
-  if((!playing&&!prior)||flight||sourceKind!=='file'||r.slices?.[layer]?.taps?.length)return
-  // The file is immutable. Resolve the last sampled step by position, even
-  // after a seek, a loop, or playback fast enough to skip a capture.
-  if(ss.captures?.layer!==layer||ss.captures.rank!==rank||ss.captures.rows!==rows)
-    ss.captures={layer,rank,rows,list:rows.filter(has)}
+  if(!playing||flight||sourceKind!=='file'||r.slices?.[layer]?.taps?.length)return
+  if(ss.captures?.layer!==layer||ss.captures.rows!==rows||ss.captures.type!==type)
+    ss.captures={layer,rows,type,list:rows.filter(has)}
   return ss.captures.list.findLast(row=>row.seq<r.seq)
+}
+function followInput(type){
+  const row=type==='router'&&micro==='expert'?route()[rank]??0:0
+  inspectPoint(type,row*arch().H+scopeState.i,{},true)
 }
 function dataField(){
   const {type,meta}=scopeState,r=selected(),s=slice()
@@ -8826,6 +8893,11 @@ function dataField(){
   if(type==='receipt')return {...result('GPU state reuse','',1,3,()=>undefined,'M23 · Separate receipt',['Stage']),count:3,custom:true,profile:null,draw:drawReuse,sections:reuseSteps}
   const {H,M,E,Hn}=arch()
   if(['gate','up','down','router','input'].includes(type)){
+    if(meta.exampleTile?.layer===layer){
+      const {row,owner}=meta.exampleTile,snap=slice(row)
+      const f=tileField(type,tileFor(type,owner,snap),snap)
+      return {...f,preview:true,origin:f.origin+' · Step '+row.seq}
+    }
     const sample=matrixSample(type,r)
     if(sample){
       const snap=slice(sample),owner=rank===SH()?'shared':sample.routes[layer]?.[rank]
@@ -8838,8 +8910,13 @@ function dataField(){
     const owner=rank===SH()?'shared':route()[rank],ffn=['gate','up','down'].includes(type)
     const found=new Map()
     for(const t of s.taps??[])if(t.matrix===type&&(!ffn||t.expert===owner))found.set(t.row*dims[1]+t.col,t.value)
+    if(!found.size){
+      const name={down:'Down projection',up:'Up projection',gate:'Gate projection',router:'Router projection',input:'Router input'}[type]
+      return {...result(name,'',dims[1],dims[0],()=>undefined,'Architecture',type==='input'?['Input']:undefined),
+        ffn,plan:type,custom:true,count:dims[0]*dims[1],profile:null,draw:drawProjection}
+    }
     const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all '+Hn+' input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
-    return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),found.size?status+' · Sparse':'Shape only'),found,ffn}
+    return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),status+' · Sparse'),found,ffn}
   }
   throw new Error('Unknown inspector '+type)
 }
@@ -8862,6 +8939,7 @@ function drawScope(){
     else ss.mag=32
   }
   if(ss.type==='input'&&!!f.sample!==!!ss.fit){ss.fit=!!f.sample;ss.mag=ss.fit?1:32;ss.window=null}
+  if(f.plan)ss.mag=1
   // Stepping between a full 128 × 128 state and a 32 × 32 block average keeps the same place in the plane.
   if(ss.type==='surface'&&f.n){
     if(ss.n&&ss.n!==f.n&&ss.i>=0){
@@ -8889,11 +8967,12 @@ function drawScope(){
   ss.title=f.sections?.[ss.i]?.title??f.name
   $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
-  const key=[ss.type,f.width,f.height,!!f.tile,f.sections?.map(d=>d.name)].join()
+  const key=[ss.type,f.width,f.height,f.tile?.row0,f.tile?.col0,!!f.custom,!!f.e,f.sections?.map(d=>d.name)].join()
   if(axes.dataset.key!==key){
     $('#map').style.cursor='';$('#map').title=''
     axes.dataset.key=key
-    axes.innerHTML=f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex')+axis(f.labels[1],f.width,'columnIndex'))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
+    axes.innerHTML=f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex',f.tile?.row0)+axis(f.labels[1],f.width,'columnIndex',f.tile?.col0))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
+    if(ss.type==='engram'&&f.e)axes.insertAdjacentHTML('beforeend','<label>Stream<select id="engramStream"><option value="">All</option>'+[1,2,3,4].map(n=>'<option value="'+(n-1)+'">S'+n+'</option>').join('')+'</select></label>')
   }
   hcDiagram(ss.type)
   renderSample()
@@ -8906,7 +8985,7 @@ function renderSample(){
   const setIndex=(sel,n)=>{const e=$(sel);if(e&&document.activeElement!==e)e.value=n}
   const offset=oneBased(kind)?1:0
   const band=ss.meta.band
-  setIndex('#sample',i+offset);setIndex('#rowIndex',band==='column'?'':row+(f.tile?0:offset));setIndex('#columnIndex',band==='row'?'':col+(f.tile?0:offset))
+  setIndex('#sample',i+offset);setIndex('#rowIndex',band==='column'?'':row+(f.tile?.row0??offset));setIndex('#columnIndex',band==='row'?'':col+(f.tile?.col0??offset))
   if($('#magnify'))txt('#magnify',ss.mag+'×')
   const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
   txt('#context',(kind==='tree'||kind==='residual'?stepTitle():f.current)+'  /  '+detail)
@@ -8981,12 +9060,23 @@ function renderSample(){
   }else if(kind==='engram'){
     const e=f.e,gm=e?.ngrams?.[i],hi=e?e.heads.indexOf(Math.max(...e.heads)):-1
     txt('#context',f.current+'  /  '+(gm?gm.n+'-gram':'No lookup'))
-    value=e?'Gate '+e.gate.toFixed(3):'Unreported'
+    value=e?'Reported gate '+e.gate.toFixed(3):'Unreported'
     if(e){
-      lines=['Norm '+e.norm.toFixed(3)+'  ·  '+e.ngrams.length+' n-grams  ·  8 heads']
-      if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+' of 384M  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
+      lines=['Individual stream gates unavailable.','Update norm '+e.norm.toFixed(3)]
+      if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Sample row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+'  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
       lines.push('Strongest head H'+(hi+1)+'  '+e.heads[hi].toFixed(3))
     }else lines=[arch().engram.includes(layer)?'No lookup was recorded on this step.':'This layer has no Engram bank.']
+    if(f.e)$('#engramStream').value=ss.meta.stream??''
+    if(ss.meta.stream!=null&&arch().engram.includes(layer)){
+      txt('#proven',e?'Recorded lookup + diagram':'Architecture')
+      $('#proven').dataset.kind=provKind('Architecture')
+      const id='S'+(ss.meta.stream+1)
+      txt('#quantity','Engram gate · '+id)
+      value=id+' + gate × value'
+      f.desc='The model compares '+id+' with its own key using a normalized dot product. A signed square root and sigmoid turn that match into a gate. '+id+' adds the scaled value before attention.'
+      lines=e?['Bank summary  ·  reported gate '+e.gate.toFixed(3),id+' gate unavailable',...lines.slice(1)]:lines
+      ss.title='Engram gate · '+id
+    }
     for(const l of arch().engram)if(l!==layer)add('engram'+l,'Engram L'+pad(l+1))
     add('layer3d','L'+pad(layer+1)+' in 3D')
   }else if(hcView(kind)){
@@ -9014,6 +9104,7 @@ function renderSample(){
       'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum+'  ·  '+t.cols+' of '+(f.type==='down'?arch().Mn:arch().Hn)]
     $('#why').textContent=f.desc+' '+(Number.isFinite(term)?term===0?'This term contributes zero.':term>0?'Here the product is positive, so this term pushes '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' up.':'Here the product is negative, so this term pulls '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' down.':'')
     if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes',ds()?'Router scores':'Router logits')}
+    else if(f.preview)add('backDiagram','Back to diagram')
     else add('channel','Channel '+(f.type==='down'?C:R))
   }else if(kind==='input'&&f.sample){
     lines=['Input x['+i+']  ·  '+arch().Hn+' coordinates']
@@ -9078,11 +9169,13 @@ function renderSample(){
     value=d.value;lines=d.facts;f.desc=d.why
     add('ledger','M23 receipt')
     if(i===1&&qwen()){add('gdn-state','L18 · GDN');add('qsa-state','L20 · KV')}
+  }else if(f.plan){
+    value=describeProjection(f,row,col,lines,add)
+    $('#map').setAttribute('aria-label',f.name+'. '+value+'. '+lines.join('. ')+'. Use arrow keys to change selection.')
   }else if(f.found){
     lines=[f.name+'['+row+', '+col+']',f.found.size+' supplied / '+(f.width*f.height).toLocaleString('en-US')]
-    if(f.found.size)add('next','Next sample')
+    add('next','Next sample')
     if(f.ffn)add('channel','Channel '+(kind==='down'?col:row))
-    if(!f.found.size)lines.push(kind==='input'?'Input vector unreported.':'No weights sampled for this matrix.')
     if(kind!=='input')add('example','Try a dot product')
   }else if(kind==='pages'){
     lines=['Slot '+i+' of 0–511',ds()?'Up to 512 shared KV groups':'4 entries per group']
@@ -9092,8 +9185,6 @@ function renderSample(){
   else lines=['Stream '+(row+1)+' → '+(col+1)]
   if((hcView(kind)&&!ss.meta.band&&Number.isFinite(v))||(['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
   if(f.sample&&playing)add('capture','Inspect sample')
-  const held=!playing&&!f.sample&&['gate','up','down'].includes(kind)&&matrixSample(kind,r,true)
-  if(held&&held!==r)add('held','Inspect held step '+held.seq)
   if(f.sections){
     if(kind==='part'){
       txt('#proven',i===1?f.origin:'Architecture')
@@ -9255,6 +9346,11 @@ function scopeControls(){
         g.restore()
       }
       if(k===undefined)return
+      if(k.projection){if(commit)followInput(k.projection);return}
+      if(k.stream!==undefined){
+        if(commit){scopeState.meta.stream=k.stream;dirty()}
+        return
+      }
       if(k.layer!==undefined){if(commit){setLayer(k.layer);dive('state')}return}
       if(k.step){if(commit){const pos=rows.indexOf(k.step);if(pos>=0)seek(pos)}return}
       if(k!==scopeState.i||scopeState.meta.band){
@@ -9280,7 +9376,7 @@ function scopeControls(){
     renderSample()
   }
   map.onblur=()=>map.classList.remove('keyFocus')
-  map.onpointerdown=e=>{map.classList.remove('keyFocus');map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true);if(flight&&scopeState?.type==='journey')pause()}
+  map.onpointerdown=e=>{map.classList.remove('keyFocus');map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true)}
   map.onpointermove=e=>{
     if(scopeState?.type==='lookup'&&scopeState===renderedScope){lookupPick(e,false);return}
     if(field?.sections&&scopeState===renderedScope){
@@ -9359,7 +9455,8 @@ function scopeControls(){
     if(e.key==='Enter'&&field.activate){
       e.preventDefault();e.stopPropagation();field.activate(scopeState.i);return
     }
-    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width,PageUp:-field.visible,PageDown:field.visible,Home:-field.count,End:field.count}[e.key]
+    const count=field.count??field.width*field.height
+    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width,PageUp:-field.visible,PageDown:field.visible,Home:-count,End:count}[e.key]
     if(!d)return
     e.preventDefault();e.stopPropagation()
     if(scopeState.type==='mixer'&&e.key.startsWith('Arrow')){
@@ -9374,10 +9471,14 @@ function scopeControls(){
       if(Math.abs(d)===1&&Math.floor(next/field.width)!==Math.floor(scopeState.i/field.width))return
     }
     if(!e.key.startsWith('Arrow'))delete scopeState.meta.band
-    scopeState.i=cap(scopeState.i+d,0,(field.count??field.width*field.height)-1);renderSample()
+    scopeState.i=cap(scopeState.i+d,0,count-1);renderSample()
     if(['compare','lens','routes'].includes(scopeState.type))field.activate?.(scopeState.i)
   }
   $('#axes').onchange=e=>{
+    if(e.target.id==='engramStream'){
+      scopeState.meta.stream=e.target.value===''?undefined:+e.target.value
+      dirty();return
+    }
     if(e.target.value===''){
       e.target.value=scopeState.meta.band?'' : (e.target.id==='columnIndex'?scopeState.i%field.width:e.target.id==='rowIndex'?Math.floor(scopeState.i/field.width):scopeState.i)+Number(e.target.min)
       return
@@ -9396,11 +9497,12 @@ function scopeControls(){
     const action=e.target.closest('[data-action]')?.dataset.action
     if(!action||e.target.closest('button')?.disabled)return
     const {type,i}=scopeState
-    if(action==='held'){
-      const row=matrixSample(type,selected(),true)
-      if(row)seek(rows.indexOf(row))
+    if(action==='recordedTile'){
+      const sample=scopeState.weight?.example
+      if(sample)inspectPoint(type,-1,{exampleTile:{...sample,layer}},true)
       return
     }
+    if(action==='backDiagram')return scopeBack()
     if(type==='lookup'&&lookupAction(action))return
     if(field.sample&&['capture','channel','routes','bio'].includes(action)){
       const k=rows.indexOf(field.sample)
@@ -9444,7 +9546,7 @@ function scopeControls(){
     else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare={b:a,read:readText(a)};seek(k)}else toast('Pinned step has left the live buffer')}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
-    else if(action==='bioplay'){pause();bioPlay=bioPlay?null:{t:0};renderSample()}
+    else if(action==='bioplay'){if(sourceKind!=='file')pause();bioPlay=bioPlay?null:{t:0};renderSample()}
     else if(action==='bio')openBio(layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
     else if(action==='follow-id'){const n=field.width,id=selected().routes[i%n]?.[Math.floor(i/n)];openBio(i%n,id,true)}
     else if(action==='routes'){
@@ -9481,7 +9583,8 @@ function scopeControls(){
       const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%arch().M:Math.floor(i/arch().H)
       if(scopeStack.at(-1)?.type==='channels'){scopeBack();scopeState.i=j}
       else inspectPoint('channels',j,{},true)
-    }else if(action==='router'&&type==='routes')inspectPoint('router',i*arch().H+(tileFor('router',undefined)?.col0??0),{},true)
+    }else if(type==='input'&&['gate','up','router'].includes(action))followInput(action)
+    else if(action==='router'&&type==='routes')inspectPoint('router',i*arch().H+(tileFor('router',undefined)?.col0??0),{},true)
     else inspectPoint(action,action==='down'?i:i*arch().H,{},true)
   }
 }
@@ -9705,7 +9808,7 @@ function beamControls(){
   const svg=$('#beams'),tape=$('.tape')
   const inspect=k=>{
     if(!beamTargets()?.attn[k])return
-    pause();hideBeamTip();inspectPoint('attention',k)
+    hideBeamTip();inspectPoint('attention',k)
   }
   $('#beamLabel').onclick=()=>inspect(0)
   svg.addEventListener('click',e=>{const p=e.target.closest('.hit');if(p)inspect(+p.dataset.k)})
@@ -10140,45 +10243,47 @@ function bars(p,w,h,vals,mark,color,cut){
 }
 
 // ---------- DeepSeek-V4.1 · Engram microscope ----------
-// Hashed 2-, 3- and 4-grams of the latest tokens fetch static rows from a 384M-row table in host RAM.
-// Eight heads read the fetched rows; one gate decides how much joins the residual. All values come from the trace.
-const ENGRAM_LINE='Short token sequences address a table in host RAM.'
-function openEngram(l){
+// The public trace supplies one gate number per bank, not a vector of
+// four gates. Draw the topology separately from the recorded quantities.
+const ENGRAM_JOIN='Engram looks up recent token sequences in host memory. Before attention, each of the four streams adds its own gated share of one common value.'
+const engramMetric=e=>'Reported gate '+(e?e.gate.toFixed(3)+' · update norm '+e.norm.toFixed(2):'unavailable')
+const ENGRAM_LINE='Each sequence selects eight rows in host RAM.'
+function openEngram(l,stream=scopeState?.type==='engram'?scopeState.meta.stream:undefined){
   if(!ds())return
   const banks=arch().engram
   if(!banks.includes(l))l=banks[0]
   // Keep the memory overview on Back, including a jump between banks.
   if(scopeState?.meta.tier===0||scopeState?.type==='engram'&&scopeStack.at(-1)?.meta.tier===0){
     const switching=scopeState.type==='engram'
-    inspectPoint('engram',0,{l},true)
+    inspectPoint('engram',0,{l,stream},true)
     if(switching)scopeStack.pop()
     markLayer(l)
     return
   }
   if(l!==layer)markLayer(l)
-  inspectPoint('engram',0,{l},!!scopeState&&scopeState.type!=='engram')
+  inspectPoint('engram',0,{l,stream},!!scopeState&&scopeState.type!=='engram')
 }
 function engramField(){
   const l=layer,e=slice().engram,n=Math.max(1,e?.ngrams?.length??0)
   const run=rows.map(r=>r.slices?.[l]?.engram?.gate)
-  return {custom:true,name:'Engram lookup',desc:ENGRAM_LINE+' Each n-gram hashes to a row in a 384M-row table. Eight heads read the result and a gate scales its contribution to the residual.',
+  return {custom:true,name:'Engram lookup',desc:'The 24 rows produce four keys and one shared value. Each stream compares its key with its current state. A stronger match adds more of that value before attention.',
     width:n,height:1,count:n,labels:['N-gram'],origin:e?provenance(true,'engram'):'Unreported',current:'L'+pad(l+1)+' · '+source.layers[l],e,run,
     get:k=>e?.ngrams?.[k]?.norm,draw:drawEngram,
-    profile:(p,w,h)=>{ink(p,'GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
+    profile:(p,w,h)=>{ink(p,'REPORTED GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
 }
 function drawEngram(g,w,h,f){
   const {e,run}=f,hits=f.hits=[],l=layer,narrow=w<440
   ink(g,'L'+pad(l+1)+' · Engram lookup',0,16,{size:13,weight:500})
-  ink(g,e?'Gate '+e.gate.toFixed(3):'No lookup recorded',w,16,{align:'right',color:GREEN,size:11})
+  ink(g,e?'24 rows':narrow?'No data':'No lookup recorded',w,16,{align:'right',color:IVORY,size:11})
   // The sentence that explains why Engram exists, set as the view's thesis.
   g.font='400 12.5px "Instrument Sans","Helvetica Neue",Helvetica,Arial,sans-serif'
   const words=ENGRAM_LINE.split(' '),lines=[''];for(const wd of words){const t=(lines.at(-1)+' '+wd).trim();if(g.measureText(t).width>w&&lines.at(-1))lines.push(wd);else lines[lines.length-1]=t}
   g.fillStyle=BODY;g.textAlign='left';lines.forEach((t,k)=>g.fillText(t,0,42+k*17))
   if(!e)return
   // N-gram rows: order, text, hash row in the 384M table, fetched-row norm.
-  const ty=42+lines.length*17+22,rh=Math.min(30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
+  const ty=42+lines.length*17+(narrow?11:22),rh=Math.min(narrow?25:30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
   ink(g,'N',0,ty-8,{size:9.5,color:SOFT});ink(g,'TOKENS',28,ty-8,{size:9.5,color:SOFT})
-  ink(g,'TABLE ROW',w*.56,ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
+  ink(g,'SAMPLE ROW',w*.56,ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
   e.ngrams.forEach((x,k)=>{
     const y=ty+k*rh,sel=k===scopeState.i
     if(sel){g.fillStyle='rgba(238,235,229,.08)';roundRect(g,-6,y-2,w+12,rh-2,8)}
@@ -10192,7 +10297,7 @@ function drawEngram(g,w,h,f){
     hits.push([-6,y-2,w+6,y+rh-2,k])
   })
   // The 384M-row table as one rail; each lookup lands at its hash row.
-  const ry=ty+e.ngrams.length*rh+30
+  const ry=ty+e.ngrams.length*rh+(narrow?23:30)
   ink(g,'HOST RAM TABLE · 384M ROWS',0,ry-9,{size:9.5,color:SOFT})
   g.fillStyle='rgba(238,235,229,.12)';g.fillRect(0,ry+6,w,2)
   e.ngrams.forEach((x,k)=>{
@@ -10202,9 +10307,9 @@ function drawEngram(g,w,h,f){
     g.fillRect(xx-.75,ry-2+(x.n-2)*1.5,1.5,14-(x.n-2)*1.5)
   })
   g.globalAlpha=1
-  // Eight heads and the gate.
-  const hy=ry+(narrow?36:44),hh=cap(h-hy-24,28,150),hw=Math.min(w*.55,300),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
-  ink(g,'8 HEADS',0,hy-8,{size:9.5,color:SOFT})
+  // Recorded norms at left. The joins are equally drawn schematic paths.
+  const hy=ry+(narrow?34:44),hh=cap(h-hy-24,28,150),hw=Math.min(w*.5,270),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
+  ink(g,'HEAD NORMS',0,hy-8,{size:9.5,color:SOFT})
   e.heads.forEach((v,k)=>{
     const a=Math.abs(v)/hp,x=k*bw
     g.fillStyle=v<0?PINK:GREEN;g.globalAlpha=.35+.65*a
@@ -10212,12 +10317,25 @@ function drawEngram(g,w,h,f){
     g.globalAlpha=1;ink(g,'H'+(k+1),x+bw/2,hy+hh+14,{size:9.5,color:SOFT,align:'center'})
   })
   const gx=hw+(narrow?12:28),gw=w-gx
-  if(gw>76){
-    ink(g,'GATE',gx,hy-8,{size:9.5,color:SOFT})
-    g.fillStyle='rgba(238,235,229,.09)';roundRect(g,gx,hy+hh/2-3,gw,6,3)
-    g.fillStyle=GREEN;roundRect(g,gx,hy+hh/2-3,Math.max(4,gw*e.gate),6,3)
-    ink(g,(e.gate*100).toFixed(1)+'% joins the residual',gx,hy+hh/2+22,{size:10.5,color:BODY,max:gw})
-    if(hh>48)ink(g,'Norm '+e.norm.toFixed(2),gx,hy+hh/2-12,{size:10.5,color:SOFT,max:gw})
+  if(gw>90&&hh>=48){
+    ink(g,'VALUE → 4 GATES',gx,hy-8,{size:9.5,color:SOFT})
+    const start=gx+5,gate=gx+gw*.27,x=gx+gw*.65,mid=hy+hh/2,d=Math.min(9,hh/9)
+    for(let j=0;j<4;j++){
+      const y=hy+(j+.56)*hh/4,focus=scopeState.meta.stream
+      g.globalAlpha=focus==null||j===focus?1:.35
+      g.strokeStyle=GREEN;g.beginPath();g.moveTo(start,mid);g.bezierCurveTo(start+5,mid,start+7,y,gate-13,y);g.stroke()
+      ink(g,'× g'+(j+1),gate,y,{size:9,color:GREEN,base:'middle',align:'center'})
+      g.beginPath();g.moveTo(gate+13,y);g.bezierCurveTo(gate+17,y-d,x,y-d,x,y-3);g.stroke()
+      // The residual is continuous. The green branch adds to it from above.
+      g.strokeStyle=IVORY;g.beginPath();g.moveTo(gx+gw*.47,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(w-22,y);g.stroke()
+      if(focus===j){g.fillStyle='#34432b';roundRect(g,w-20,y-7,21,14,4)}
+      ink(g,'+',x,y,{size:12,color:IVORY,base:'middle',align:'center'})
+      ink(g,'S'+(j+1),w-3,y,{size:10,color:focus===j?GREEN:IVORY,base:'middle',align:'right'})
+      hits.push([gx,y-hh/8,w,y+hh/8,{stream:j}])
+    }
+    g.globalAlpha=1
+    g.fillStyle=GREEN;roundRect(g,start-4,mid-4,8,8,4)
+    ink(g,'SCHEMATIC',gx,hy+hh+14,{size:9.5,color:SOFT})
   }
 }
 
@@ -10688,9 +10806,9 @@ function lessonField(meta){
       note='Architecture · memory layout'
       if(meta.tier===0){
         for(const l of engram)actions.push(['engram'+l,'Lookup L'+pad(l+1)])
-        return [['Recent tokens','2, 3 or 4 tokens','The tokens ending at the current input form short sequences. Each sequence selects a table row by its hash.'],
+        return [['Recent tokens','2, 3 or 4 tokens','The tokens ending at the current input form short sequences. Eight hashes per length select 24 rows in all.'],
           ['Engram banks',layers(engram),'Two banks keep 188.8 GiB of precomputed vectors in host memory. Only the selected rows need to be read.'],
-          ['Gated update','8 heads','The heads read the retrieved vectors. A gate controls how much of the result enters the residual.']]
+          ['Gated update','4 gates',ENGRAM_JOIN]]
       }
       if(meta.tier===1){
         actions.push(['scores','Router at L'+pad(layer+1)])
@@ -10705,9 +10823,10 @@ function lessonField(meta){
         ['Context read','Window or indexer','A sliding window limits the read to recent positions. A sparse indexer can select groups from farther back. Stored keys and values are not in the recording.']]
     }
     if(deep&&/^Incoming stream/.test(t)){
+      if(arch().engram.includes(layer))actions.push(['engram'+layer,'Engram lookup'])
       actions.push(['inside',q?'Sparse attention':'Sliding window'])
       return [['Residuals','4 × '+Hn,'Four streams carry the token’s state into the layer. Each has its own vector.'],
-        [t,Hn+' channels','Attention reads a weighted sum of the streams. The incoming vectors and the weights for this sum are unreported.'],
+        [t,Hn+' channels',arch().engram.includes(layer)?'This stream adds its own gated share of the Engram value. Attention then reads a weighted sum of the four updated streams.':'Attention reads a weighted sum of the streams. The incoming vectors and the weights for this sum are unreported.'],
         ['Attention write','4 streams','The attention update joins the mixed residuals. The resulting four vectors feed both the expert path and the feed-forward mixer.']]
     }
     if(/^Incoming stream/.test(t)){
@@ -10875,6 +10994,80 @@ function drawDistribution(g,w,h,f){
     tokenInk(g,f.label(k),0,y+size*.34,{max:left-8,size,color:sel===k?IVORY:SOFT})
     ink(g,percent(f.get(k)),w,y+size*.34,{align:'right',size,color:col})
     hits.push([0,y-step/2,w,y+step/2,k])
+  }
+}
+
+// Without samples the inspector shows connectivity. Highlighted cells encode
+// the selected path only. No activation magnitude or weight is inferred.
+function describeProjection(f,row,col,lines,add){
+  const type=f.plan,n=f.width.toLocaleString('en-US')
+  if(type==='input'){
+    f.desc='The router reads all '+n+' coordinates to score the experts. The selected experts and the shared expert each read that same vector for their gate and up projections.'
+    lines.push('Input values unavailable for this step.')
+    for(const name of ['Router','Gate','Up'])add(name.toLowerCase(),name)
+    return 'Input '+col
+  }
+  const down=type==='down',input=down?'channel':'input'
+  const out={down:'Output '+row,up:'Feature '+row,gate:'Gate '+row,router:'Expert E'+pad(row,3)}[type]
+  f.desc={
+    down:'Row '+row+' combines all '+n+' gated channels into one output coordinate. Column '+col+' carries channel '+col+' into that sum.',
+    up:'Row '+row+' combines '+n+' inputs into a candidate feature. The matching gate scales it before the down projection.',
+    gate:'Row '+row+' combines '+n+' inputs into a gate. SiLU turns the result into a scale for feature '+row+' of the up projection.',
+    router:'Each row scores one expert from '+n+' inputs. The router uses these scores to choose which experts run.'
+  }[type]
+  const w=f.ffn&&scopeState.weight,owner=rank===SH()?'shared':route()[rank]
+  const expert=e=>e==='shared'?'Shared':'E'+pad(e,3)
+  const missing=w&&owner!=null&&!w.owners.has(owner)
+  lines.push('W_'+type+'['+row+', '+col+'] × '+input+' '+col,
+    missing?'No '+expert(owner)+' tile recorded here.':w?.example?'Diagram only. Weights stay fixed across steps.':'Weights unavailable for this step.')
+  if(w?.example)add('recordedTile',expert(w.example.owner)+' tile · step '+w.example.row.seq)
+  if(f.ffn)add('channel',(channels().measured?'Channel ':'Example channel ')+(down?col:row))
+  add('example','Try a dot product')
+  return out
+}
+function drawProjection(g,w,h,f){
+  const {plan,width:cols,height:rows}=f,hits=f.hits=[],i=scopeState.i,r=Math.floor(i/cols),c=i%cols
+  const small=w<400||h<340,vector=plan==='input',nx=small?5:9,ny=Math.min(rows,small?3:5)
+  // A block stays still while the pointer moves within it.
+  const left=Math.min(cols-nx,Math.floor(c/nx)*nx),top=Math.min(rows-ny,Math.floor(r/ny)*ny)
+  const x0=small?34:50,dx=(w-x0-(small?46:82))/nx,dy=Math.max(6,Math.min(dx*1.15,(h-36)/(ny+4.5)))
+  const y0=vector?h*.26:Math.max(34+dy*.4,(h-dy*(ny+2.7))*.5),cy=y0+2.25*dy
+  const label=(text,x,y,color=BODY,align='center',size=small?10:12)=>ink(g,text,x,y,{color,align,size,base:'middle',max:typeof text==='number'?dx-4:w})
+  const cell=(x,y,a,b,color)=>{g.fillStyle=color;roundRect(g,x-a/2,y-b/2,a,b,Math.min(7,b/4))}
+  const rule=(x,y,u,v,color)=>{g.strokeStyle=color;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
+  const cx=x0+(c-left+.5)*dx,mid=cy+(r-top)*dy,edge=x0+nx*dx
+  const n=cols.toLocaleString('en-US'),name=vector?'x':'W_'+plan
+  label(name+'   '+(vector?'':rows.toLocaleString('en-US')+' × ')+n,0,13,IVORY,'left',small?11:13)
+  label(plan==='down'?'GATED CHANNELS':vector?'INPUT VECTOR':'INPUTS',w,13,SOFT,'right',10)
+  if(!vector){
+    rule(cx,y0,cx,mid,GREEN)
+    rule(x0,mid,edge+dx*.45,mid,GREEN)
+    label('Σ',edge+dx*.64,mid,GREEN,'center',small?18:24)
+    for(let b=0;b<ny;b++){
+      const y=cy+b*dy,row=top+b
+      label(row,x0-8,y,row===r?GREEN:SOFT,'right')
+      for(let a=0;a<nx;a++){
+        const x=x0+(a+.5)*dx,col=left+a,active=row===r&&col===c
+        cell(x,y,dx-4,dy-4,active?IVORY:row===r?'#405333':col===c?'#363c2e':'#242422')
+        if(row===r)label('×',x,y,active?'#171914':GREEN,'center',active?(small?17:22):13)
+        hits.push([x-dx/2,y-dy/2,x+dx/2,y+dy/2,row*cols+col])
+      }
+    }
+    label(n+' products → '+(plan==='router'?'score':plan==='down'?'output':plan)+' '+r,w/2,Math.min(h-10,cy+(ny+.65)*dy),GREEN)
+  }else{
+    for(const [j,t] of ['Router','Gate','Up'].entries()){
+      const x=(j+.5)*w/3,y=h*.74
+      g.strokeStyle=GREEN;g.beginPath();g.moveTo(cx,y0);g.bezierCurveTo(cx,h*.56,x,h*.45,x,y);g.stroke()
+      cell(x,y,w*.29,dy,'#293222');label(t,x,y,GREEN)
+      hits.push([x-w*.145,y-dy/2,x+w*.145,y+dy/2,{projection:t.toLowerCase()}])
+    }
+    label('One coordinate feeds all three',w/2,h*.92,SOFT)
+  }
+  for(let a=0;a<nx;a++){
+    const col=left+a,x=x0+(a+.5)*dx
+    cell(x,y0,dx-4,dy*.78,col===c?GREEN:'#302f2d')
+    label(col,x,y0,col===c?'#151a10':BODY)
+    hits.push([x-dx/2,y0-dy*.5,x+dx/2,y0+dy*.5,r*cols+col])
   }
 }
 
@@ -11676,7 +11869,7 @@ function weightFacts(){
   const e=route()[0],t=tileFor('gate',e)
   const name=e==null?'—':'E'+pad(e,3)
   // A tile exists only on spotlight steps. Keep a continuous channel readout during playback.
-  if(playing||!t){
+  if(playing||!t||scopeState?.weight&&!scopeState.weight.sample){
     const v=slice().channels?.[e]
     if(!v)return ['Expert',name,'Peak channel','Unreported']
     let peak=0
@@ -11695,7 +11888,7 @@ function engramFacts(){
   const e=slice().engram
   if(!e)return ['Lookup','Unreported','Gate','—']
   const g=e.ngrams.slice().sort((a,b)=>(b.norm??0)-(a.norm??0))[0]
-  return ['Top lookup',showText(g?.text),'Gate',fmt(e.gate*100,1)+'%']
+  return ['Top lookup',showText(g?.text),'Reported gate',fmt(e.gate,3)]
 }
 
 const tourStops=[
@@ -11744,9 +11937,7 @@ const tourStops=[
 const hcSteps=['hcPre','mixer','hcPost'].map((type,k)=>({
   type,title:['Read four streams','Follow a crossing','Write the update'][k],
   go(){
-    pause()
     const t=tour.hc
-    if(t.at!==at)seek(t.at,false)
     if(view!==1||micro||layer!==t.layer)setLayer(t.layer,true)
     const {read,from,to}=t
     inspectPoint(type,[read,from*4+to,to][k],k===0?{}:{from,to})
@@ -11781,7 +11972,7 @@ function syncHCTour(ss){
     if(a!=null)t.from=a
     if(b!=null)t.to=b
   }
-  t.at=at;t.layer=layer
+  t.layer=layer
   const moved=target!==tour.i
   tour.i=target
   renderTourCard(moved)
@@ -11798,7 +11989,7 @@ const deepTourStops=[
       const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
       setLayer(l,true);openEngram(l)
     },
-    body:'Short token sequences select rows in host RAM. The gate controls how much of that memory enters the next layer.',facts:engramFacts},
+    body:ENGRAM_JOIN,facts:engramFacts},
   {title:'Shared KV cache',go(){
       dismissScope()
       const l=arch().indexLayers.filter(i=>!source.layers[i].startsWith('KVS')).find(i=>selected().slices?.[i]?.attn)??arch().indexLayers.find(i=>selected().slices?.[i]?.attn)??24
@@ -11834,16 +12025,14 @@ async function startTour(){
   if(flight)leaveFlight()
   if(!tourHas()&&traceSlots.includes('microscope')&&activePreset!=='microscope')await window.__loadPreset('microscope',true)
   if(!rich3d())return
-  const wasPlaying=playing
   // The three HC stops can follow the visitor's token. Wait until the Engram
   // stop to move to a spotlight sample with the additional tensors.
-  if(ds()&&hcTap())pause()
-  else{
+  if(!ds()||!hcTap()){
     const k=tourStep()
     if(k!==at)seek(k,false)
   }
-  tour={i:-1,wasPlaying,origin,hc:{at,layer:9,read:1,from:1,to:2}}
-  document.body.classList.add('touring')
+  tour={i:-1,origin,hc:{layer:9,read:1,from:1,to:2}}
+  document.body.classList.add('touring');syncPanel()
   const card=$('#tour')
   card.hidden=false
   html('#tourDots',stops().map((s,i)=>'<button data-i="'+i+'" aria-label="'+esc(s.title)+'"></button>').join(''))
@@ -11899,19 +12088,18 @@ function closeTourCard(){
   tour=null
   document.body.classList.remove('touring')
   $('#tour').hidden=true
-  placeTour()
+  placeTour();syncPanel()
 }
 function endTour(){
   if(!tour)return
-  const {origin:o,wasPlaying}=tour
+  const {origin:o}=tour
   closeTourCard()
-  dismissScope();endCompare();seek(o.at,false);setLayer(o.layer)
+  dismissScope();endCompare();if(!playing)seek(o.at,false);setLayer(o.layer)
   if(o.micro)dive(o.micro,o.rank)
   else changeView(o.view)
   destYaw=o.yaw;destTilt=o.tilt;toX=o.panX;toY=o.panY;destZoom=o.zoom;head=o.head;pose=o.pose
   if(o.scope){scopeState=o.scope;scopeStack=o.stack;$('#scope').hidden=false;gl.inert=true;stage.classList.add('studying')}
   frameTargets(false);dirty()
-  pause(!wasPlaying)
 }
 function tourControls(){
   $('#tourNext').onclick=()=>{if(!tour)return;tour.i<stops().length-1?goStop(tour.i+1):endTour()}
@@ -12919,7 +13107,7 @@ function toggleVerify(on=!verifyOpen){
 function streamsTick(ms){
   if(!fourUp||!C4||capture)return
   const elapsed=lastMs?Math.max(0,(ms-lastMs)/1000):0,dt=Math.min(.1,elapsed);lastMs=ms
-  if(playing){
+  if(playing&&!inspectPress){
     stageClock+=elapsed*replay.rate
     if(stageClock>C4.end+(replay.rate===1?LOOP.hold:.04)){
       if(reduced||verifyOpen){stageClock=C4.end;pause()}
@@ -13004,13 +13192,13 @@ function currentTick(){
   return Math.max(0,lo-1)
 }
 function seekRound(index){
-  pause();clearTip()
+  lastMs=0;clearTip()
   stageClock=C4.ticks[cap(index,0,C4.ticks.length-1)].t
   replay.last=-1;redraw=true
 }
 function chooseLane(k,inspect=false){
   if(!inRun())return
-  if(inspect)pause()
+  if(inspect&&panelFolded&&innerWidth>940){panelFolded=false;syncPanel()}
   replay.lane=k;replay.last=-1;clearTip();redraw=true
   if(inspect&&innerWidth<=940)$('#runPanel').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'})
 }
@@ -13134,15 +13322,14 @@ function mountRun(c4,saved){
     panX=toX=c.panX;panY=toY=c.panY;overview=c.overview
     vcCam=vcOpen=+verifyOpen
   }
-  pause(!!saved||reduced);runUI();frameTargets(true)
+  syncPlayback();runUI();frameTargets(true)
 }
 async function inspectLayers(action){
   if(!inRun())return
   const saved={data:C4,time:stageClock,lane:replay.lane,rate:replay.rate,previousRate:replay.previousRate,verify:verifyOpen,
     camera:{yaw,tilt,zoom,panX,panY,overview}}
-  pause()
   if(!await window.__loadPreset('deepseek',true,()=>inspectLayers(action)))return
-  pause();returnRun=saved;options()
+  returnRun=saved;options()
   document.body.classList.add('paired')
   txt('#sourceText',presetLabel)
   action?.()
@@ -13186,7 +13373,12 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     seekOrbit(0);return
   }
   options();inputs();aim();yaw=destYaw;tilt=destTilt
-  const ro=new ResizeObserver(size);for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
+  // A dock width change only changes the available frame, never the WebGL buffer.
+  const ro=new ResizeObserver(entries=>{
+    if(entries.some(e=>e.target===stage))size()
+    else{frameTargets(false);dirty()}
+  })
+  for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
   requestAnimationFrame(frame)
   if(query.has('live')){try{connect(query.get('live'))}catch{toast('Invalid live source')}}
   else{
@@ -13199,7 +13391,7 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
         await inspectLayers()
         if(inRun())return
       }else{
-        if(/^\d+$/.test(query.get('step')))seekRound(+query.get('step')-1)
+        if(/^\d+$/.test(query.get('step'))){pause();seekRound(+query.get('step')-1)}
         if(query.get('verify')==='1')toggleVerify(true)
         return
       }
@@ -13208,8 +13400,9 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     if(reqView!==null&&'0123'.includes(reqView)&&reqView.length===1)changeView(+reqView)
     const layerNo=Number(query.get('layer')),which=query.get('micro')
     if(Number.isInteger(layerNo)&&layerNo>=1&&layerNo<=source.layers.length)setLayer(layerNo-1)
-    if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1)
-    if(['router','state','expert'].includes(which))dive(which)
+    if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1,true)
+    const slot=Number(query.get('slot'))
+    if(['router','state','expert'].includes(which))dive(which,which==='expert'&&Number.isInteger(slot)&&slot>0&&slot<=route().length?slot-1:0)
     const hc=query.get('hc')?.match(/^(read|write|mix)([1-4])(?:,([1-4]))?$/)
     if(ds()&&hc&&(hc[1]==='mix')===!!hc[3]){
       pause();changeView(1)

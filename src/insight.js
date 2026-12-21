@@ -217,7 +217,7 @@ function beamControls(){
   const svg=$('#beams'),tape=$('.tape')
   const inspect=k=>{
     if(!beamTargets()?.attn[k])return
-    pause();hideBeamTip();inspectPoint('attention',k)
+    hideBeamTip();inspectPoint('attention',k)
   }
   $('#beamLabel').onclick=()=>inspect(0)
   svg.addEventListener('click',e=>{const p=e.target.closest('.hit');if(p)inspect(+p.dataset.k)})
@@ -652,45 +652,47 @@ function bars(p,w,h,vals,mark,color,cut){
 }
 
 // ---------- DeepSeek-V4.1 · Engram microscope ----------
-// Hashed 2-, 3- and 4-grams of the latest tokens fetch static rows from a 384M-row table in host RAM.
-// Eight heads read the fetched rows; one gate decides how much joins the residual. All values come from the trace.
-const ENGRAM_LINE='Short token sequences address a table in host RAM.'
-function openEngram(l){
+// The public trace supplies one gate number per bank, not a vector of
+// four gates. Draw the topology separately from the recorded quantities.
+const ENGRAM_JOIN='Engram looks up recent token sequences in host memory. Before attention, each of the four streams adds its own gated share of one common value.'
+const engramMetric=e=>'Reported gate '+(e?e.gate.toFixed(3)+' · update norm '+e.norm.toFixed(2):'unavailable')
+const ENGRAM_LINE='Each sequence selects eight rows in host RAM.'
+function openEngram(l,stream=scopeState?.type==='engram'?scopeState.meta.stream:undefined){
   if(!ds())return
   const banks=arch().engram
   if(!banks.includes(l))l=banks[0]
   // Keep the memory overview on Back, including a jump between banks.
   if(scopeState?.meta.tier===0||scopeState?.type==='engram'&&scopeStack.at(-1)?.meta.tier===0){
     const switching=scopeState.type==='engram'
-    inspectPoint('engram',0,{l},true)
+    inspectPoint('engram',0,{l,stream},true)
     if(switching)scopeStack.pop()
     markLayer(l)
     return
   }
   if(l!==layer)markLayer(l)
-  inspectPoint('engram',0,{l},!!scopeState&&scopeState.type!=='engram')
+  inspectPoint('engram',0,{l,stream},!!scopeState&&scopeState.type!=='engram')
 }
 function engramField(){
   const l=layer,e=slice().engram,n=Math.max(1,e?.ngrams?.length??0)
   const run=rows.map(r=>r.slices?.[l]?.engram?.gate)
-  return {custom:true,name:'Engram lookup',desc:ENGRAM_LINE+' Each n-gram hashes to a row in a 384M-row table. Eight heads read the result and a gate scales its contribution to the residual.',
+  return {custom:true,name:'Engram lookup',desc:'The 24 rows produce four keys and one shared value. Each stream compares its key with its current state. A stronger match adds more of that value before attention.',
     width:n,height:1,count:n,labels:['N-gram'],origin:e?provenance(true,'engram'):'Unreported',current:'L'+pad(l+1)+' · '+source.layers[l],e,run,
     get:k=>e?.ngrams?.[k]?.norm,draw:drawEngram,
-    profile:(p,w,h)=>{ink(p,'GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
+    profile:(p,w,h)=>{ink(p,'REPORTED GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
 }
 function drawEngram(g,w,h,f){
   const {e,run}=f,hits=f.hits=[],l=layer,narrow=w<440
   ink(g,'L'+pad(l+1)+' · Engram lookup',0,16,{size:13,weight:500})
-  ink(g,e?'Gate '+e.gate.toFixed(3):'No lookup recorded',w,16,{align:'right',color:GREEN,size:11})
+  ink(g,e?'24 rows':narrow?'No data':'No lookup recorded',w,16,{align:'right',color:IVORY,size:11})
   // The sentence that explains why Engram exists, set as the view's thesis.
   g.font='400 12.5px "Instrument Sans","Helvetica Neue",Helvetica,Arial,sans-serif'
   const words=ENGRAM_LINE.split(' '),lines=[''];for(const wd of words){const t=(lines.at(-1)+' '+wd).trim();if(g.measureText(t).width>w&&lines.at(-1))lines.push(wd);else lines[lines.length-1]=t}
   g.fillStyle=BODY;g.textAlign='left';lines.forEach((t,k)=>g.fillText(t,0,42+k*17))
   if(!e)return
   // N-gram rows: order, text, hash row in the 384M table, fetched-row norm.
-  const ty=42+lines.length*17+22,rh=Math.min(30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
+  const ty=42+lines.length*17+(narrow?11:22),rh=Math.min(narrow?25:30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
   ink(g,'N',0,ty-8,{size:9.5,color:SOFT});ink(g,'TOKENS',28,ty-8,{size:9.5,color:SOFT})
-  ink(g,'TABLE ROW',w*.56,ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
+  ink(g,'SAMPLE ROW',w*.56,ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
   e.ngrams.forEach((x,k)=>{
     const y=ty+k*rh,sel=k===scopeState.i
     if(sel){g.fillStyle='rgba(238,235,229,.08)';roundRect(g,-6,y-2,w+12,rh-2,8)}
@@ -704,7 +706,7 @@ function drawEngram(g,w,h,f){
     hits.push([-6,y-2,w+6,y+rh-2,k])
   })
   // The 384M-row table as one rail; each lookup lands at its hash row.
-  const ry=ty+e.ngrams.length*rh+30
+  const ry=ty+e.ngrams.length*rh+(narrow?23:30)
   ink(g,'HOST RAM TABLE · 384M ROWS',0,ry-9,{size:9.5,color:SOFT})
   g.fillStyle='rgba(238,235,229,.12)';g.fillRect(0,ry+6,w,2)
   e.ngrams.forEach((x,k)=>{
@@ -714,9 +716,9 @@ function drawEngram(g,w,h,f){
     g.fillRect(xx-.75,ry-2+(x.n-2)*1.5,1.5,14-(x.n-2)*1.5)
   })
   g.globalAlpha=1
-  // Eight heads and the gate.
-  const hy=ry+(narrow?36:44),hh=cap(h-hy-24,28,150),hw=Math.min(w*.55,300),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
-  ink(g,'8 HEADS',0,hy-8,{size:9.5,color:SOFT})
+  // Recorded norms at left. The joins are equally drawn schematic paths.
+  const hy=ry+(narrow?34:44),hh=cap(h-hy-24,28,150),hw=Math.min(w*.5,270),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
+  ink(g,'HEAD NORMS',0,hy-8,{size:9.5,color:SOFT})
   e.heads.forEach((v,k)=>{
     const a=Math.abs(v)/hp,x=k*bw
     g.fillStyle=v<0?PINK:GREEN;g.globalAlpha=.35+.65*a
@@ -724,12 +726,25 @@ function drawEngram(g,w,h,f){
     g.globalAlpha=1;ink(g,'H'+(k+1),x+bw/2,hy+hh+14,{size:9.5,color:SOFT,align:'center'})
   })
   const gx=hw+(narrow?12:28),gw=w-gx
-  if(gw>76){
-    ink(g,'GATE',gx,hy-8,{size:9.5,color:SOFT})
-    g.fillStyle='rgba(238,235,229,.09)';roundRect(g,gx,hy+hh/2-3,gw,6,3)
-    g.fillStyle=GREEN;roundRect(g,gx,hy+hh/2-3,Math.max(4,gw*e.gate),6,3)
-    ink(g,(e.gate*100).toFixed(1)+'% joins the residual',gx,hy+hh/2+22,{size:10.5,color:BODY,max:gw})
-    if(hh>48)ink(g,'Norm '+e.norm.toFixed(2),gx,hy+hh/2-12,{size:10.5,color:SOFT,max:gw})
+  if(gw>90&&hh>=48){
+    ink(g,'VALUE → 4 GATES',gx,hy-8,{size:9.5,color:SOFT})
+    const start=gx+5,gate=gx+gw*.27,x=gx+gw*.65,mid=hy+hh/2,d=Math.min(9,hh/9)
+    for(let j=0;j<4;j++){
+      const y=hy+(j+.56)*hh/4,focus=scopeState.meta.stream
+      g.globalAlpha=focus==null||j===focus?1:.35
+      g.strokeStyle=GREEN;g.beginPath();g.moveTo(start,mid);g.bezierCurveTo(start+5,mid,start+7,y,gate-13,y);g.stroke()
+      ink(g,'× g'+(j+1),gate,y,{size:9,color:GREEN,base:'middle',align:'center'})
+      g.beginPath();g.moveTo(gate+13,y);g.bezierCurveTo(gate+17,y-d,x,y-d,x,y-3);g.stroke()
+      // The residual is continuous. The green branch adds to it from above.
+      g.strokeStyle=IVORY;g.beginPath();g.moveTo(gx+gw*.47,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(w-22,y);g.stroke()
+      if(focus===j){g.fillStyle='#34432b';roundRect(g,w-20,y-7,21,14,4)}
+      ink(g,'+',x,y,{size:12,color:IVORY,base:'middle',align:'center'})
+      ink(g,'S'+(j+1),w-3,y,{size:10,color:focus===j?GREEN:IVORY,base:'middle',align:'right'})
+      hits.push([gx,y-hh/8,w,y+hh/8,{stream:j}])
+    }
+    g.globalAlpha=1
+    g.fillStyle=GREEN;roundRect(g,start-4,mid-4,8,8,4)
+    ink(g,'SCHEMATIC',gx,hy+hh+14,{size:9.5,color:SOFT})
   }
 }
 

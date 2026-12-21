@@ -18,6 +18,7 @@ test('3D navigation keeps the pointer, level and recording stable', {skip: !PLAY
   // Read the real projection in the test page only. Use browser input for every change.
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace('window.__PRISM_READY=', `
     window.cameraSample=()=>({yaw,tilt,panX,panY,zoom,verifyOpen,vcOpen,stageClock,
+      view,layer,playing,at,ready:!changed&&!redraw,right:inset.r,plate27:project([plate(26),0,0]),
       lm:project([plate(39)+1.89,0,0]),
       channels:picks.filter(m=>m.userData.title==='SiLU(gate) ⊙ up').map(m=>project(m.position.toArray()))[0]})
     window.__PRISM_READY=`)
@@ -86,5 +87,52 @@ test('3D navigation keeps the pointer, level and recording stable', {skip: !PLAY
   await wheel(u,v,-100)
   await page.waitForSelector('#scope:not([hidden])')
   assert.equal(await page.textContent('#quantity'),'SwiGLU channels')
+  await open('trace=microscope&layer=27&step=20')
+  const initialStep=(await sample()).at
+  const toggle=page.locator('#panelToggle')
+  await toggle.click()
+  await page.waitForFunction(()=>cameraSample().right===0)
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+  assert.ok(await page.locator('aside').evaluate(el=>el.inert))
+  assert.equal((await sample()).at,initialStep)
+  await toggle.press('Space')
+  await page.waitForFunction(()=>cameraSample().right>300)
+  assert.equal((await sample()).playing,false)
+
+  await page.click('#play')
+  const token=await page.locator('.tag.input').boundingBox()
+  await page.mouse.click(token.x+token.width/2,token.y+token.height/2)
+  await page.waitForSelector('#scope[data-view="lookup"]')
+  const advancing=async()=>{
+    const {at,playing}=await sample()
+    assert.ok(playing)
+    await page.waitForFunction(i=>cameraSample().at!==i,at)
+  }
+  await advancing()
+  await page.click('#axes [data-turn="1"]')
+  await toggle.click()
+  await advancing()
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(()=>cameraSample().ready&&cameraSample().right===0&&document.querySelector('#scope').hidden)
+  const [px,py]=(await sample()).plate27
+  await wheel(px,py,-1150)
+  await page.waitForFunction(()=>cameraSample().zoom===10)
+  assert.equal((await sample()).view,0)
+  await page.waitForSelector('#tip .cue:visible')
+  assert.match(await page.textContent('#tip .cue'),/Scroll or click to open L27/)
+  // Dispatch a continuous wheel burst in one task so a slow GPU cannot
+  // accidentally insert the 200 ms break the old handler required.
+  await page.evaluate(([x,y])=>{
+    const roll=(deltaY,ctrlKey=false)=>document.querySelector('#gl').dispatchEvent(
+      new WheelEvent('wheel',{clientX:x,clientY:y,deltaY,ctrlKey,cancelable:true}))
+    roll(-10,true)
+    for(let i=0;i<4;i++)roll(-32)
+  },[px,py])
+  await page.waitForFunction(()=>cameraSample().view===1)
+  assert.equal((await sample()).layer,26)
+  await advancing()
+  await page.click('#play')
+  await page.click('nav [data-view="0"]')
+  assert.equal((await sample()).playing,false)
   assert.deepEqual(errors,[])
 })

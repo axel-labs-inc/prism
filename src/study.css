@@ -438,13 +438,15 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 #acceptedWords{color:var(--green)}#targetWord{color:var(--pink)}#rejectedWords{color:#f1929c}
 .run #position{width:6.5ch;white-space:nowrap}
 @media(min-width:941px){
+  #scope,#resetZoom{transition:right 360ms var(--out)}
+  .folded #scope,.folded #resetZoom{right:var(--pad)}
   #runPanel{height:100%}
   #laneText{flex-basis:0}
 }
 @media(min-width:941px) and (max-width:1350px){
   :root{--head:108px}
   body:not(.embed) header{height:56px}
-  body:not(.embed) nav{top:56px;left:50%}
+  body:not(.embed) nav{position:absolute;top:56px;left:50%;translate:-50% 0}
   body:not(.embed) #source{max-width:300px}
   body.run #options #filters,.paired .mini,.paired #import{display:none}
   #runPanel{padding:16px;gap:10px}

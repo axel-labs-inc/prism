@@ -369,9 +369,9 @@ function bundle(a,b,c,n=24,dy=1,dz=.5,bend=0,spread=1){
 }
 
 // DeepSeek-V4.1-Flash around the stack: Hyper-Connection rails, shared-KV buses, the compression boundary and two Engram banks.
-// Rails cross by each layer's recorded Sinkhorn mixer; conduits pulse by each Engram bank's recorded gate and norm.
+// Rails cross by each layer's recorded Sinkhorn mixer; the four Engram joins show architecture.
 function deepStructures(g,port,headX){
-  const a=arch(),r=selected(),railY=-g.h-.5,rz=j=>(j-1.5)*.46,x0=plate(0)-.32,x1=plate(39)+.32,mobile=stageSize.w<600
+  const a=arch(),r=selected(),railY=-g.h-.64,rz=j=>(j-1.5)*.46,x0=plate(0)-.32,x1=plate(39)+.32,mobile=stageSize.w<600
   for(let j=0;j<4;j++){
     const s=curve([port,-1.3,rz(j)*.7],[x0,railY,rz(j)],W,.34,j/4,0,10)
     const t=curve([x0,railY,rz(j)],[x1,railY,rz(j)],W,.46,j/4+.1,0,60)
@@ -380,12 +380,13 @@ function deepStructures(g,port,headX){
   }
   for(let l=0;l<40;l++){
     const x=plate(l),m=dense(r.slices?.[l]).mixer
-    edge([x,railY+.06,0],[x,-g.h+.05,0],W,.1)
+    const readX=x+(a.engram.includes(l) ? .12 : 0)
+    edge([readX,railY,0],[readX,-g.h+.05,0],W,.1)
     if(!m)continue
     for(let i=0;i<4;i++)for(let j=0;j<4;j++){
       const v=m[i*4+j]
       if(i===j)dot([x,railY,rz(i)],W,2+4.5*v,.28+.55*v)
-      else if(v>.04)edge([x-.08,railY,rz(j)],[x+.08,railY,rz(i)],G,Math.min(.9,.08+1.5*v))
+      else if(v>.04)edge([x-.08,railY,rz(i)],[x+.08,railY,rz(j)],G,Math.min(.9,.08+1.5*v))
     }
   }
   // Each KV source arches over the layers that reuse its cache until the next source takes over.
@@ -405,17 +406,23 @@ function deepStructures(g,port,headX){
     const x=plate(a.boundary)
     rect([x-.16,0,0],g.h+.3,g.d+.3,W,.5,0,0,.32);rect([x-.16,0,0],g.h+.44,g.d+.44,W,.15,0,0,.38)
   }
-  // Engram: a recessed smoked-glass tier tucked under each Engram layer, its eight head bars etched along the
-  // underside from the recorded lookup. No towers, no floating callouts; the pick still opens the full story.
-  const banks=a.engram.map(l=>({l,e:r.slices?.[l]?.engram}))
-  for(const {l,e} of banks){
-    const x=plate(l),p=[x,-g.h-.2,0],hp=Math.max(1e-6,...(e?.heads??[1]))
-    slab(p,.17,.045,g.d*.86,W,.42,0)
-    for(let h=0;h<8;h++){
-      const z=-g.d*.72+h*g.d*1.44/7,v=e?e.heads[h]/hp:0
-      edge([x,p[1]-.05,z-.09],[x,p[1]-.05,z+.09],W,.12)
-      if(e)edge([x,p[1]-.05,z-.09],[x,p[1]-.05,z-.09+.18*v],G,.85)
+  // Engram adds to each stream before attention. The bank sits off the
+  // continuous rails. Only the eight bars encode recorded head norms.
+  for(const l of a.engram){
+    const e=r.slices?.[l]?.engram,x=plate(l),p=[x,-g.h-.2,0],hp=Math.max(1e-6,...(e?.heads??[1]))
+    slab(p,.17,.068,g.d*.86,G,.76,0)
+    rect([x-.087,p[1],0],.068,g.d*.86,G,.67,0,0,.04)
+    for(let k=0;k<8;k++){
+      const z=(k-3.5)*g.d*.2,v=e?e.heads[k]/hp:0
+      edge([x-.09,p[1],z-.1],[x-.09,p[1],z+.1],W,.2)
+      if(e)edge([x-.09,p[1],z-.1],[x-.09,p[1],z-.1+.2*v],G,.95)
     }
-    pick(p,[.5,.5,g.d*1.8],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M hashed n-grams',desc:'A static table of 2-, 3- and 4-gram embeddings kept in host RAM. A gate decides how much of each lookup joins the residual.',metric:e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded'})
+    for(let j=0;j<4;j++){
+      const from=[x,p[1]-.068,rz(j)*1.55],to=[x-.1,railY,rz(j)]
+      const path=curve(from,to,G,.83,e?j/4:-1,0,12)
+      lens(from,G,2.7,.9);ring(to,.024,G,.95,0,16);dot(to,G,3.4,.92)
+      if(e)pulse(path,G,3.5,j/4,.61)
+    }
+    pick(p,[.31,.23,g.d*1.74],{engram:l,title:'Engram bank · L'+pad(l+1),dims:'Host RAM · 384M rows',desc:ENGRAM_JOIN,metric:engramMetric(e)})
   }
 }

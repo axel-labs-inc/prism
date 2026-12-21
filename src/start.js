@@ -32,7 +32,12 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     seekOrbit(0);return
   }
   options();inputs();aim();yaw=destYaw;tilt=destTilt
-  const ro=new ResizeObserver(size);for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
+  // A dock width change only changes the available frame, never the WebGL buffer.
+  const ro=new ResizeObserver(entries=>{
+    if(entries.some(e=>e.target===stage))size()
+    else{frameTargets(false);dirty()}
+  })
+  for(const el of [stage,$('aside'),$('footer')])ro.observe(el)
   requestAnimationFrame(frame)
   if(query.has('live')){try{connect(query.get('live'))}catch{toast('Invalid live source')}}
   else{
@@ -45,7 +50,7 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
         await inspectLayers()
         if(inRun())return
       }else{
-        if(/^\d+$/.test(query.get('step')))seekRound(+query.get('step')-1)
+        if(/^\d+$/.test(query.get('step'))){pause();seekRound(+query.get('step')-1)}
         if(query.get('verify')==='1')toggleVerify(true)
         return
       }
@@ -54,8 +59,9 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     if(reqView!==null&&'0123'.includes(reqView)&&reqView.length===1)changeView(+reqView)
     const layerNo=Number(query.get('layer')),which=query.get('micro')
     if(Number.isInteger(layerNo)&&layerNo>=1&&layerNo<=source.layers.length)setLayer(layerNo-1)
-    if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1)
-    if(['router','state','expert'].includes(which))dive(which)
+    if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1,true)
+    const slot=Number(query.get('slot'))
+    if(['router','state','expert'].includes(which))dive(which,which==='expert'&&Number.isInteger(slot)&&slot>0&&slot<=route().length?slot-1:0)
     const hc=query.get('hc')?.match(/^(read|write|mix)([1-4])(?:,([1-4]))?$/)
     if(ds()&&hc&&(hc[1]==='mix')===!!hc[3]){
       pause();changeView(1)

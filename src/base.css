@@ -57,7 +57,7 @@ code,.mono,output,kbd,#log{font-family:var(--mono);font-size:12px;letter-spacing
 .world .grain{inset:0;opacity:.04;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
 /* Glass */
-.glass,nav,.cluster,#source,#cinema,.tele,.tabs,#tip,dialog,#notice{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-md)}
+.glass,nav,.cluster,#source,#cinema,#panelToggle,.tele,.tabs,#tip,dialog,#notice{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-md)}
 
 /* Command rail */
 header{z-index:6;height:var(--head);gap:14px}
@@ -80,8 +80,11 @@ nav.ready .glide{transition:clip-path 540ms var(--spring)}
 #source svg{width:15px;height:15px;color:var(--soft)}
 .cluster{gap:1px;padding:3px;border-radius:14px}
 .cluster .tool{height:30px;padding:0 9px;border-radius:11px;font:500 13px/1 var(--sans)}
-#cinema{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;padding:0;color:var(--text)}
-#cinema:hover{background-color:rgba(40,39,36,.6)}
+#panelToggle,#cinema{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;padding:0;color:var(--text)}
+#panelToggle .foldArrow{transform-origin:6px 8px;transition:transform 240ms var(--out)}
+#panelToggle[aria-expanded=false] .foldArrow{transform:rotate(180deg)}
+.touring #panelToggle,.cinema #panelToggle{visibility:hidden}
+#panelToggle:hover,#cinema:hover{background-color:rgba(40,39,36,.6)}
 #reset:hover svg{transform:rotate(-32deg)}
 #help:hover svg,#receipts:hover svg{transform:translateY(-1px)}
 #cinema:hover svg{transform:scale(1.1)}
@@ -298,7 +301,8 @@ kbd svg{width:13px;height:13px}
   header{position:fixed;top:0;left:0;right:0;padding:0 var(--gap) 0 calc(var(--pad) + 2px);pointer-events:none}
   header>*,header .tools>*{pointer-events:auto}
   header .tools{pointer-events:none}
-  nav{position:absolute;top:12px;left:calc((100vw - var(--insp) - var(--gap)*2)/2);translate:-50% 0}
+  header{justify-content:space-between}
+  header .tools{margin-left:0}
   #workspace{position:fixed;inset:0;z-index:1}
   #stage{position:absolute;inset:0}
   .tele{top:calc(var(--head) + 2px)}
@@ -309,7 +313,9 @@ kbd svg{width:13px;height:13px}
   #inspect{height:100%;overflow-y:auto}
   footer{position:fixed;z-index:5;left:var(--gap);right:calc(var(--insp) + var(--gap)*2);bottom:var(--gap);border-radius:22px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg)}
   aside,footer,nav,#source,.cluster,#options,#legend,.tele{transition:transform 560ms var(--spring),opacity 320ms var(--out)}
-  .cinema aside{transform:translateX(calc(100% + var(--gap)*3));opacity:0;pointer-events:none;transition:transform 340ms var(--in),opacity 260ms var(--in)}
+  footer{transition:transform 560ms var(--spring),opacity 320ms var(--out),right 360ms var(--out)}
+  .folded footer{right:var(--gap);transition-timing-function:var(--spring),var(--out),var(--in)}
+  .folded aside,.cinema aside{transform:translateX(calc(100% + var(--gap)*3));opacity:0;pointer-events:none;transition:transform 340ms var(--in),opacity 260ms var(--in)}
   .cinema footer{transform:translateY(calc(100% + var(--gap)*3));opacity:0;pointer-events:none;transition:transform 340ms var(--in),opacity 260ms var(--in)}
   .cinema nav,.cinema #source,.cinema .cluster{opacity:0;transform:translateY(-10px);pointer-events:none;transition:transform 300ms var(--in),opacity 220ms var(--in)}
   .cinema #options,.cinema #legend{transform:translateY(var(--dock))}
@@ -339,6 +345,7 @@ kbd svg{width:13px;height:13px}
   #source{height:34px;padding:0 12px 0 10px;font-size:12.5px}
   #receipts b,#export b{display:none}
   .cluster .tool{padding:0 8px}
+  #panelToggle{display:none}
   #cinema{width:34px;height:34px}
   #workspace{display:flex;flex-direction:column}
   #stage{height:clamp(380px,54svh,615px);order:0}
