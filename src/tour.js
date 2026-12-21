@@ -1,4 +1,4 @@
-// Prism v5 · six-stop guided discovery over the live scene. Camera glides come from the scene's own easing.
+// Prism · guided discovery over the live scene. Camera glides come from the scene's own easing.
 // Every figure on a card is read from the loaded trace; a stop without the tensor says so instead of inventing one.
 let tour=null,tourTimer
 const tourHas=()=>rows.some(r=>r.logitLens||Object.values(r.slices??{}).some(s=>s.attn||s.logits))
@@ -69,9 +69,9 @@ const tourStops=[
     body:'Each head updates a 128 × 128 memory. Decay keeps part of the previous state. The write gate scales the correction.',facts:stateFacts},
   {title:'Looking back',go(){
       const l=source.layers.findIndex((k,i)=>k==='QSA'&&i>=19&&selected().slices?.[i]?.attn)
-      setLayer(l<0?19:l);changeView(1);destYaw+=.08
+      setLayer(l<0?19:l);dive('state');destYaw+=.08
     },
-    body:'The pink beams connect this token to earlier ones. The strongest beam shows where attention put the most weight.',facts:attentionFacts},
+    body:'The pink arcs start at the token being read. The widest arc shows the strongest visible attention weight.',facts:attentionFacts},
   {title:'Inside an FP8 expert',go(){
       let l=tourTile()
       if(l<0){const k=tourStep();if(k!==at)seek(k,false);l=tourTile()}
@@ -79,7 +79,7 @@ const tourStops=[
       setLayer(l);dive('expert',0)
       clearTimeout(tourTimer)
       if(!playing)tourTimer=setTimeout(()=>{
-        if(tour?.i!==4||playing)return
+        if(!tour||stops()[tour.i]!==tourStops[4]&&stops()[tour.i]!==deepTourStops[4]||playing)return
         const t=tileFor('gate',route()[0])
         if(!t)return
         const f=tileField('gate',t),k=best(f)
@@ -101,10 +101,56 @@ const tourStops=[
     },
     body:'Green and pink show the two routes. Ivory marks shared experts. Shift-click a token to change the comparison.',facts:compareFacts}
 ]
-// DeepSeek-V4.1-Flash · six stops: backbone, Engram, shared KV + indexer, 384/6 router, MXFP4 tile, compare.
+// The lesson and the chart read a single selection. The initial crossing is
+// a worked route through real data. A visitor's explicit choice takes priority.
+const hcSteps=['hcPre','mixer','hcPost'].map((type,k)=>({
+  type,title:['Read four streams','Follow a crossing','Write the update'][k],
+  go(){
+    pause()
+    const t=tour.hc
+    if(t.at!==at)seek(t.at,false)
+    if(view!==1||micro||layer!==t.layer)setLayer(t.layer,true)
+    const {read,from,to}=t
+    inspectPoint(type,[read,from*4+to,to][k],k===0?{}:{from,to})
+  },
+  facts(){
+    const {read,from,to}=tour.hc,s=slice(),i=k===0?read:to
+    const r='S'+(from+1),c='S'+(to+1),other=i===2?0:2
+    if(type==='mixer'){
+      const band=scopeState?.meta.band
+      if(band){
+        txt('#tourBody',band==='row'?'Pick a destination in the highlighted row. Each cell scales one source for a different destination.':'Pick a source in the highlighted column. Each cell scales one input for this destination.')
+        return [band==='row'?'Source':'Destination',band==='row'?r:c,'Next','Pick a cell']
+      }
+      const j=from===to?(to+1)%4:to
+      txt('#tourBody','The mixer sends part of '+r+' into '+c+'. Read down column '+(to+1)+' to see all four inputs to '+c+'.')
+      return [r+' into '+c,coefficient(s.mixer?.[from*4+to]),'S'+(j+1)+' into '+c,coefficient(s.mixer?.[j*4+to])]
+    }
+    txt('#tourBody',k===0?'After attention, four streams form one input to the feed-forward network. A thicker line means a larger read weight.':
+      'Add the scaled feed-forward update to the mixed residual in column '+(to+1)+'. A scale above one amplifies the update.')
+    const label=n=>'S'+(n+1)+(k===0?' weight':' scale')
+    return [label(i),coefficient(s[type]?.[i]),label(other),coefficient(s[type]?.[other])]
+  }
+}))
+function syncHCTour(ss){
+  if(!tour||!hcSteps.includes(stops()[tour.i]))return
+  const t=tour.hc,[a,b]=hcAxes(ss),target=hcSteps.findIndex(s=>s.type===ss.type)+1
+  if(!target)return
+  if(target===1){
+    t.from=ss.i
+    t.read=ss.i
+  }else{
+    if(a!=null)t.from=a
+    if(b!=null)t.to=b
+  }
+  t.at=at;t.layer=layer
+  const moved=target!==tour.i
+  tour.i=target
+  renderTourCard(moved)
+}
 const deepTourStops=[
   {title:'DeepSeek-V4.1-Flash',go(){setLayer(14);changeView(0);destYaw+=.1;destTilt+=.03},
-    body:'Four streams cross 40 layers. Pink layers use a sparse index. Green paths show the six experts each layer chose.',facts:overviewFacts},
+    body:'Each token crosses 40 layers in four residual streams. Pink layers use a sparse index. Green paths show the experts each layer chose.',facts:overviewFacts},
   {title:'Engram memory',go(){
       // Land on the spotlight step and bank where the Engram gate opens widest, so the rest of the guide keeps full tensors.
       let top=null
@@ -112,13 +158,13 @@ const deepTourStops=[
       for(const k of pool)for(const l of arch().engram){const g=rows[k].slices?.[l]?.engram?.gate;if(finite(g)&&(!top||g>top.g))top={k,l,g}}
       if(top&&top.k!==at)seek(top.k,false)
       const banks=arch().engram,r=selected(),l=top?top.l:banks.slice().sort((a,b)=>(r.slices?.[b]?.engram?.gate??0)-(r.slices?.[a]?.engram?.gate??0))[0]
-      setLayer(l);changeView(1);openEngram(l)
+      setLayer(l,true);openEngram(l)
     },
     body:'Short token sequences select rows in host RAM. The gate controls how much of that memory enters the next layer.',facts:engramFacts},
   {title:'Shared KV cache',go(){
       dismissScope()
       const l=arch().indexLayers.filter(i=>!source.layers[i].startsWith('KVS')).find(i=>selected().slices?.[i]?.attn)??arch().indexLayers.find(i=>selected().slices?.[i]?.attn)??24
-      setLayer(l);changeView(1);destYaw+=.08
+      setLayer(l);dive('state');destYaw+=.08
     },
     body:'Four layers write keys and values. The indexer picks up to 512 groups to read. Pink beams show the attention weights.',facts:attentionFacts},
   {title:'384 experts, 6 chosen',go(){setLayer(14);dive('router')},
@@ -130,7 +176,7 @@ const deepTourStops=[
       setLayer(l);dive('expert',0)
       clearTimeout(tourTimer)
       if(!playing)tourTimer=setTimeout(()=>{
-        if(tour?.i!==4||playing)return
+        if(!tour||stops()[tour.i]!==tourStops[4]&&stops()[tour.i]!==deepTourStops[4]||playing)return
         const t=tileFor('gate',route()[0])
         if(!t)return
         const f=tileField('gate',t),k=best(f)
@@ -141,30 +187,39 @@ const deepTourStops=[
     body:'Each of 2,304 gates takes a weighted sum of inputs. Groups of 32 four-bit weights share a scale.',facts:weightFacts},
   tourStops[5]
 ]
-const stops=()=>ds()?deepTourStops:tourStops
+const fullDeepTour=[deepTourStops[0],...hcSteps,...deepTourStops.slice(1)]
+const stops=()=>!ds()?tourStops:hcTap()?fullDeepTour:deepTourStops
 async function startTour(){
   if(tour||!rich3d()&&!traceSlots.includes('microscope'))return
+  const origin={at,view,layer,micro,rank,scope:scopeState,stack:scopeStack,yaw,tilt,panX,panY,zoom,head,pose}
   if(scopeState)dismissScope()
   if(flight)leaveFlight()
   if(!tourHas()&&traceSlots.includes('microscope')&&activePreset!=='microscope')await window.__loadPreset('microscope',true)
   if(!rich3d())return
   const wasPlaying=playing
-  const k=tourStep()
-  if(k!==at)seek(k,false)
-  tour={i:-1,wasPlaying}
+  // The three HC stops can follow the visitor's token. Wait until the Engram
+  // stop to move to a spotlight sample with the additional tensors.
+  if(ds()&&hcTap())pause()
+  else{
+    const k=tourStep()
+    if(k!==at)seek(k,false)
+  }
+  tour={i:-1,wasPlaying,origin,hc:{at,layer:9,read:1,from:1,to:2}}
   document.body.classList.add('touring')
   const card=$('#tour')
   card.hidden=false
-  html('#tourDots',stops().map((_,i)=>'<i data-i="'+i+'"></i>').join(''))
+  html('#tourDots',stops().map((s,i)=>'<button data-i="'+i+'" aria-label="'+esc(s.title)+'"></button>').join(''))
   goStop(0)
-  $('#tourNext').focus({preventScroll:true})
 }
 function goStop(i){
   if(!tour)return
+  clearTimeout(tourTimer)
+  if(compare)endCompare()
   tour.i=i
   stops()[i].go()
   frameTargets(false)
   renderTourCard(true)
+  $('#tourNext').focus({preventScroll:true})
 }
 function renderTourCard(fresh=false){
   if(!tour)return
@@ -172,12 +227,14 @@ function renderTourCard(fresh=false){
   if(fresh){
     txt('#tourStep','Guide · '+(i+1)+' / '+steps.length)
     txt('#tourTitle',s.title)
-    txt('#tourBody',s.body)
+    if(s.body)txt('#tourBody',s.body)
+    $('#tourBack').hidden=i===0
     txt('#tourNext',i===steps.length-1?'Done':'Next')
-    all('#tourDots i').forEach((d,k)=>d.setAttribute('aria-current',k===i))
+    all('#tourDots button').forEach((d,k)=>d.setAttribute('aria-current',k===i))
     card.dataset.stop=i
     if(!reduced){card.classList.remove('swap');void card.offsetWidth;card.classList.add('swap')}
   }
+  $('#tourNext').disabled=s.type==='mixer'&&!!scopeState?.meta.band
   const values=s.facts()
   all('#tourFacts > *').forEach((el,k)=>{
     const text=String(values[k])
@@ -189,20 +246,38 @@ function renderTourCard(fresh=false){
   tour.row=selected();tour.layer=layer;tour.head=head;tour.other=compare?.b;tour.playing=playing
 }
 
+// In a narrow inspector the lesson belongs between the diagram and its full readout.
+// Use one card and one set of controls, even when a delayed weight tile opens.
+function placeTour(){
+  const card=$('#tour'),inline=tour&&scopeState&&innerWidth<=940
+  const parent=inline?$('#field'):document.body
+  if(card.parentNode===parent)return
+  const focused=card.contains(document.activeElement)?document.activeElement:null
+  parent.insertBefore(card,inline?$('#readout'):null)
+  focused?.focus({preventScroll:true})
+}
 function closeTourCard(){
   clearTimeout(tourTimer)
   tour=null
   document.body.classList.remove('touring')
   $('#tour').hidden=true
+  placeTour()
 }
 function endTour(){
   if(!tour)return
+  const {origin:o,wasPlaying}=tour
   closeTourCard()
-  dismissScope();endCompare();changeView(0);aim()
-  frameTargets(false)
+  dismissScope();endCompare();seek(o.at,false);setLayer(o.layer)
+  if(o.micro)dive(o.micro,o.rank)
+  else changeView(o.view)
+  destYaw=o.yaw;destTilt=o.tilt;toX=o.panX;toY=o.panY;destZoom=o.zoom;head=o.head;pose=o.pose
+  if(o.scope){scopeState=o.scope;scopeStack=o.stack;$('#scope').hidden=false;gl.inert=true;stage.classList.add('studying')}
+  frameTargets(false);dirty()
+  pause(!wasPlaying)
 }
 function tourControls(){
   $('#tourNext').onclick=()=>{if(!tour)return;tour.i<stops().length-1?goStop(tour.i+1):endTour()}
-  $('#tourSkip').onclick=endTour
+  $('#tourBack').onclick=()=>{if(tour&&tour.i>0)goStop(tour.i-1)}
+  $('#tourSkip').onclick=()=>{closeTourCard();dirty();(scopeState?$('#map'):gl).focus({preventScroll:true})}
   $('#tourDots').onclick=e=>{const d=e.target.closest('[data-i]');if(d&&tour)goStop(+d.dataset.i)}
 }

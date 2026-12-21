@@ -165,7 +165,9 @@ function drawBeams(){
   document.documentElement.style.setProperty('--beamH',(H+34)+'px')
   const cur=tape.querySelector('[aria-current=true]')
   if(!cur){svg.innerHTML='';return}
-  const cr=cur.getBoundingClientRect(),cx=cr.left+cr.width/2-foot.left
+  const read=tape.querySelector('[data-pos="'+t.read+'"]')
+  // The first prompt token may be folded away. Keep the origin at the visible edge.
+  const cr=(read??cur).getBoundingClientRect(),cx=cap(cr.left+cr.width/2,tb.left+10,tb.right-10)-foot.left
   let off=0,offN=0,out=''
   const paths=[]
   t.attn.forEach((a,k)=>{
@@ -174,7 +176,7 @@ function drawBeams(){
     if(!visible){off+=a.w;offN++;return}
     const tx=r.left+r.width/2-foot.left
     let d
-    if(a.pos===t.cur)d='M'+(cx-7)+' '+H+' C'+(cx-13)+' '+(H-34)+' '+(cx+13)+' '+(H-34)+' '+(cx+7)+' '+H
+    if(a.pos===t.read)d='M'+(cx-7)+' '+H+' C'+(cx-13)+' '+(H-34)+' '+(cx+13)+' '+(H-34)+' '+(cx+7)+' '+H
     else{const h=Math.min(H-12,14+.3*Math.abs(cx-tx));d='M'+cx+' '+H+' C'+cx+' '+(H-h*1.33)+' '+tx+' '+(H-h*1.33)+' '+tx+' '+H}
     paths.push([u,'<path class="halo" d="'+d+'" stroke-width="'+(3+8*u).toFixed(2)+'" opacity="'+(.05+.16*u).toFixed(3)+'"/><path class="core" d="'+d+'" stroke-width="'+(.7+2.6*u).toFixed(2)+'" opacity="'+(.32+.68*u).toFixed(3)+'"/><circle cx="'+tx+'" cy="'+(H-1)+'" r="'+(1.2+1.8*u).toFixed(2)+'" opacity="'+(.4+.6*u).toFixed(3)+'"/><path class="hit" data-k="'+k+'" d="'+d+'"/>'])
   })
@@ -204,7 +206,7 @@ function beamTip(k,anchor){
   if(!a)return hideBeamTip()
   const tip=$('#beamTip'),foot=$('footer').getBoundingClientRect(),r=anchor.getBoundingClientRect()
   tip.innerHTML=('<strong>'+(a.w*100).toFixed(1)+'% attention '+glyph('arrow')+' '+rich(showText(t.label(a.pos)??'#'+a.pos))+'</strong><small>'+esc('L'+pad(t.l+1)+' · '+t.where(a.pos)+(a.pos===t.read?(writes()?' · the token it read':' · itself'):''))+'</small>'+
-    '<p>'+(ds()?'The sparse indexer picked this earlier token out of the shared KV cache. Sliding-window layers see only the last 128 tokens, so these beams are how the model reaches far context.':'Sparse attention reads this exact earlier token. Gated DeltaNet layers keep only a compressed running memory, so these beams are how the model recalls something precisely.')+'</p>')
+    '<p>This weight belongs to a token position. It scales a value in the attention sum. The indexer scores groups separately.</p>')
   tip.hidden=false
   // Float above the beam label so the tip never hides the arcs it explains or the Prompt toggle.
   const bar=$('#beamBar').getBoundingClientRect(),x=cap(r.left+r.width/2-foot.left,140,foot.width-140),y=Math.min(r.top,bar.top)-foot.top
@@ -213,6 +215,12 @@ function beamTip(k,anchor){
 function hideBeamTip(){const t=$('#beamTip');if(t&&!t.hidden){t.hidden=true;redraw=true}}
 function beamControls(){
   const svg=$('#beams'),tape=$('.tape')
+  const inspect=k=>{
+    if(!beamTargets()?.attn[k])return
+    pause();hideBeamTip();inspectPoint('attention',k)
+  }
+  $('#beamLabel').onclick=()=>inspect(0)
+  svg.addEventListener('click',e=>{const p=e.target.closest('.hit');if(p)inspect(+p.dataset.k)})
   svg.addEventListener('pointerover',e=>{const p=e.target.closest('.hit');if(p)beamTip(+p.dataset.k,p)})
   svg.addEventListener('pointerout',e=>{if(e.target.closest('.hit'))hideBeamTip()})
   tape.addEventListener('pointerover',e=>{
@@ -494,7 +502,7 @@ function drawBio(g,w,h,f){
 function lensField(){
   const r=selected(),L=r.logitLens
   return {custom:true,name:'Logit lens',desc:'Each row decodes the residual stream after that layer with the final norm and LM head. Early layers guess common tokens. Watch the answer appear, climb and lock in.',
-    width:1,height:source.layers.length,count:source.layers.length,labels:['Layer'],origin:provenance(!!L,'logits'),current:'',L,r,
+    width:1,height:source.layers.length,count:source.layers.length,labels:['Layer'],origin:L?provenance(true,'logits'):'Unreported',current:'',L,r,
     final:r.probs?.[0]?.text??L?.at(-1)?.[0]?.text,get:l=>L?.[l]?.[0]?.p,draw:drawLens,
     profile:(p,w,h)=>bars(p,w,h,r.layerNorms??[],scopeState.i,BODY),activate:l=>{if(l!==layer)setLayer(l)}}
 }
@@ -542,7 +550,7 @@ function logitField(){
   // The profile is the cumulative belief by rank: how much of the router's belief the top K actually hold.
   let run=0;const mass=order.map(e=>run+=b[e]/z)
   return {custom:true,name:deep?'Router scores':'Router logits',mass,cut:c,desc:deep?'The router scores all '+En+' experts with sqrtsoftplus plus a noaux_tc load-balancing bias. Only the '+numWord(K)+' highest open a switch; the output multipliers use unbiased, normalized affinities scaled by 1.5.':'The router scores all '+En+' experts for this token. Only the '+numWord(K)+' highest scores open a switch, so the gap between #'+K+' and #'+(K+1)+' decides who joins.',
-    width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
+    width:cols,height:gr,count:E,labels:['Expert'],origin:provenance(true,deep?'scores':'logits'),v,order,rankOf,ids,soft:e=>b[e]/z,
     aff:e=>v[e],topSum:order.slice(0,K).reduce((t,e)=>t+v[e],0),
     get:e=>v[e],draw:drawLogits,profile:(p,w,h)=>{bars(p,w,h,mass,rankOf.get(scopeState.i),SOFT,K);ink(p,deep?'CUMULATIVE SCORE BY RANK':'CUMULATIVE SOFTMAX BY RANK',K*w/Math.max(1,E)+8,9,{size:9,color:SOFT})},activate:e=>{hoverExpert=e;highlight()}}
 }
@@ -646,19 +654,27 @@ function bars(p,w,h,vals,mark,color,cut){
 // ---------- DeepSeek-V4.1 · Engram microscope ----------
 // Hashed 2-, 3- and 4-grams of the latest tokens fetch static rows from a 384M-row table in host RAM.
 // Eight heads read the fetched rows; one gate decides how much joins the residual. All values come from the trace.
-const ENGRAM_LINE='Static n-gram knowledge lives in host RAM so the GPU’s experts stay free for reasoning!'
+const ENGRAM_LINE='Short token sequences address a table in host RAM.'
 function openEngram(l){
   if(!ds())return
   const banks=arch().engram
   if(!banks.includes(l))l=banks[0]
+  // Keep the memory overview on Back, including a jump between banks.
+  if(scopeState?.meta.tier===0||scopeState?.type==='engram'&&scopeStack.at(-1)?.meta.tier===0){
+    const switching=scopeState.type==='engram'
+    inspectPoint('engram',0,{l},true)
+    if(switching)scopeStack.pop()
+    markLayer(l)
+    return
+  }
   if(l!==layer)markLayer(l)
   inspectPoint('engram',0,{l},!!scopeState&&scopeState.type!=='engram')
 }
 function engramField(){
   const l=layer,e=slice().engram,n=Math.max(1,e?.ngrams?.length??0)
   const run=rows.map(r=>r.slices?.[l]?.engram?.gate)
-  return {custom:true,name:'Engram lookup',desc:ENGRAM_LINE+' Each n-gram hashes to one row of a 384M-row table; eight heads read it and a gate decides how much joins the residual.',
-    width:n,height:1,count:n,labels:['N-gram'],origin:provenance(!!e,'engram'),current:'L'+pad(l+1)+' · '+source.layers[l],e,run,
+  return {custom:true,name:'Engram lookup',desc:ENGRAM_LINE+' Each n-gram hashes to a row in a 384M-row table. Eight heads read the result and a gate scales its contribution to the residual.',
+    width:n,height:1,count:n,labels:['N-gram'],origin:e?provenance(true,'engram'):'Unreported',current:'L'+pad(l+1)+' · '+source.layers[l],e,run,
     get:k=>e?.ngrams?.[k]?.norm,draw:drawEngram,
     profile:(p,w,h)=>{ink(p,'GATE ACROSS THE RUN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,run,at,GREEN);p.restore()},activate:()=>{}}
 }
@@ -674,17 +690,17 @@ function drawEngram(g,w,h,f){
   // N-gram rows: order, text, hash row in the 384M table, fetched-row norm.
   const ty=42+lines.length*17+22,rh=Math.min(30,(h*.42)/Math.max(3,e.ngrams.length)),peak=Math.max(1e-9,...e.ngrams.map(x=>x.norm??0))
   ink(g,'N',0,ty-8,{size:9.5,color:SOFT});ink(g,'TOKENS',28,ty-8,{size:9.5,color:SOFT})
-  ink(g,'TABLE ROW',w*(narrow?.62:.56),ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
+  ink(g,'TABLE ROW',w*.56,ty-8,{size:9.5,color:SOFT});ink(g,'NORM',w,ty-8,{size:9.5,color:SOFT,align:'right'})
   e.ngrams.forEach((x,k)=>{
     const y=ty+k*rh,sel=k===scopeState.i
     if(sel){g.fillStyle='rgba(238,235,229,.08)';roundRect(g,-6,y-2,w+12,rh-2,8)}
     ink(g,x.n+'g',0,y+rh*.58,{size:11,color:GREEN})
-    tokenInk(g,x.text,28,y+rh*.58,{size:12,color:sel?IVORY:BODY,max:w*(narrow?.62:.56)-40})
-    ink(g,Number.isSafeInteger(x.hash)?'#'+(narrow?(x.hash/1e6).toFixed(1)+'M':x.hash.toLocaleString('en-US')):'—',w*(narrow?.62:.56),y+rh*.58,{size:10.5,color:SOFT,max:w*(narrow?.2:.26)})
+    tokenInk(g,x.text,28,y+rh*.58,{size:12,color:sel?IVORY:BODY,max:w*.56-40})
+    ink(g,Number.isSafeInteger(x.hash)?'#'+(narrow?(x.hash/1e6).toFixed(1)+'M':x.hash.toLocaleString('en-US')):'—',w*.56,y+rh*.58,{size:10.5,color:SOFT,max:w*(narrow?.2:.26)})
     const v=(x.norm??0)/peak,bw=Math.min(54,w*.1)
     g.fillStyle='rgba(238,235,229,.09)';roundRect(g,w-bw,y+rh*.78,bw,2,1)
     g.fillStyle=GREEN;roundRect(g,w-bw,y+rh*.78,Math.max(2,bw*v),2,1)
-    ink(g,finite(x.norm)?x.norm.toFixed(2):'—',w-bw-8,y+rh*.58,{size:10.5,align:'right',color:BODY})
+    ink(g,finite(x.norm)?x.norm.toFixed(2):'—',narrow?w:w-bw-8,y+rh*.58,{size:10.5,align:'right',color:BODY})
     hits.push([-6,y-2,w+6,y+rh-2,k])
   })
   // The 384M-row table as one rail; each lookup lands at its hash row.
@@ -699,7 +715,7 @@ function drawEngram(g,w,h,f){
   })
   g.globalAlpha=1
   // Eight heads and the gate.
-  const hy=ry+44,hh=cap(h-hy-24,28,150),hw=Math.min(w*.55,300),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
+  const hy=ry+(narrow?36:44),hh=cap(h-hy-24,28,150),hw=Math.min(w*.55,300),bw=hw/8,hp=Math.max(1e-9,...e.heads.map(Math.abs))
   ink(g,'8 HEADS',0,hy-8,{size:9.5,color:SOFT})
   e.heads.forEach((v,k)=>{
     const a=Math.abs(v)/hp,x=k*bw
@@ -707,66 +723,14 @@ function drawEngram(g,w,h,f){
     roundRect(g,x+3,hy+hh*(1-a),bw-6,Math.max(2,hh*a),3)
     g.globalAlpha=1;ink(g,'H'+(k+1),x+bw/2,hy+hh+14,{size:9.5,color:SOFT,align:'center'})
   })
-  const gx=hw+28,gw=w-gx
-  if(gw>90){
+  const gx=hw+(narrow?12:28),gw=w-gx
+  if(gw>76){
     ink(g,'GATE',gx,hy-8,{size:9.5,color:SOFT})
     g.fillStyle='rgba(238,235,229,.09)';roundRect(g,gx,hy+hh/2-3,gw,6,3)
     g.fillStyle=GREEN;roundRect(g,gx,hy+hh/2-3,Math.max(4,gw*e.gate),6,3)
     ink(g,(e.gate*100).toFixed(1)+'% joins the residual',gx,hy+hh/2+22,{size:10.5,color:BODY,max:gw})
-    ink(g,'Norm '+e.norm.toFixed(2),gx,hy+hh/2-12,{size:10.5,color:SOFT,max:gw})
+    if(hh>48)ink(g,'Norm '+e.norm.toFixed(2),gx,hy+hh/2-12,{size:10.5,color:SOFT,max:gw})
   }
-}
-
-// ---------- DeepSeek-V4.1 · Sinkhorn stream mixer ----------
-// H_res is the 4 × 4 Sinkhorn-20 matrix that blends the four Hyper-Connection streams at this layer. Twenty finite
-// iterations end on a column normalisation: columns sum to 1 exactly, rows land close (about 5% on the real capture).
-
-function mixerField(){
-  const s=slice(),m=s.mixer,pre=s.hcPre,post=s.hcPost
-  const rowSum=r=>m?m[r*4]+m[r*4+1]+m[r*4+2]+m[r*4+3]:NaN,colSum=c=>m?m[c]+m[4+c]+m[8+c]+m[12+c]:NaN
-  let colWorst=0,rowWorst=0;if(m)for(let k=0;k<4;k++){colWorst=Math.max(colWorst,Math.abs(colSum(k)-1));rowWorst=Math.max(rowWorst,Math.abs(rowSum(k)-1))}
-  const diag=rows.length?source.layers.map((_,l)=>{const x=dense(selected().slices?.[l]).mixer;return x?(x[0]+x[5]+x[10]+x[15])/4:undefined}):[]
-  return {custom:true,name:'Sinkhorn stream mixer',desc:'Twenty Sinkhorn iterations alternate row and column normalisation and finish on the columns, so every column of H_res sums to 1 and the rows land close. The four Hyper-Connection streams trade signal without growing or shrinking. hcPre weights how each stream is read; hcPost weights how the output is written back.',
-    width:4,height:4,count:16,labels:['From','To'],origin:provenance(!!m,'mixer'),current:'L'+pad(layer+1)+' · '+source.layers[layer],m,pre,post,rowSum,colSum,colWorst,rowWorst,diag,
-    get:k=>m?.[k],draw:drawMixer,
-    profile:(p,w,h)=>{ink(p,'SELF-MIX BY LAYER · DIAGONAL MEAN',0,9,{size:9,color:SOFT});p.save();p.translate(0,14);bars(p,w,h-14,diag,layer,IVORY);p.restore()},activate:()=>{}}
-}
-function drawMixer(g,w,h,f){
-  const {m,pre,post,rowSum,colSum}=f,hits=f.hits=[],sel=scopeState.i
-  ink(g,'L'+pad(layer+1)+' · H_res · 4 × 4',0,16,{size:13,weight:500})
-  ink(g,m?'Columns ± '+f.colWorst.toExponential(1)+'  ·  rows ± '+f.rowWorst.toFixed(3):'Mixer not recorded',w,16,{align:'right',color:GREEN,size:11})
-  if(!m)return
-  const S=Math.min(w-150,h-150),cs=S/4,x0=Math.max(64,(w-S)/2-20),y0=Math.max(70,(h-S)/2+10)
-  // hcPost over the columns: how strongly the layer writes into each stream.
-  const pp=Math.max(1e-9,...(post??[1]).map(Math.abs)),pr=Math.max(1e-9,...(pre??[1]).map(Math.abs))
-  ink(g,'POST',x0-10,y0-36,{size:9.5,color:SOFT,align:'right'})
-  for(let c=0;c<4;c++){
-    const v=post?.[c],a=finite(v)?Math.abs(v)/pp:0,x=x0+c*cs
-    g.fillStyle=GREEN;g.globalAlpha=.3+.6*a;roundRect(g,x+cs*.2,y0-30,(cs*.6)*a,4,2);g.globalAlpha=1
-    ink(g,'S'+(c+1)+(finite(v)?'  '+v.toFixed(2):''),x+cs/2,y0-10,{size:10,align:'center',color:SOFT})
-  }
-  // hcPre down the rows: how strongly each stream is read into the layer.
-  ink(g,'PRE',x0-10,y0+S+20,{size:9.5,color:SOFT,align:'right'})
-  for(let r=0;r<4;r++){
-    const v=pre?.[r],a=finite(v)?Math.abs(v)/pr:0,y=y0+r*cs
-    g.fillStyle=GREEN;g.globalAlpha=.3+.6*a;roundRect(g,x0-14-40*a,y+cs/2-2,40*a,4,2);g.globalAlpha=1
-    ink(g,'S'+(r+1),x0-14,y+cs/2+16,{size:10,align:'right',color:SOFT})
-  }
-  for(let k=0;k<16;k++){
-    const r=k>>2,c=k&3,x=x0+c*cs,y=y0+r*cs,v=m[k]
-    g.fillStyle=r===c?IVORY:GREEN;g.globalAlpha=.06+.9*Math.sqrt(cap(v))
-    roundRect(g,x+2,y+2,cs-4,cs-4,6)
-    g.globalAlpha=1
-    ink(g,v.toFixed(3),x+cs/2,y+cs/2+4,{size:Math.min(12.5,cs*.2),align:'center',color:v>.45?INK:IVORY})
-    if(k===sel){g.strokeStyle=IVORY;g.lineWidth=1.6;g.strokeRect(x+1.5,y+1.5,cs-3,cs-3);g.lineWidth=1}
-    hits.push([x,y,x+cs,y+cs,k])
-  }
-  // Row sums at the right, column sums below: both stay at 1.00.
-  for(let k=0;k<4;k++){
-    ink(g,'Σ '+rowSum(k).toFixed(3),x0+S+12,y0+k*cs+cs/2+4,{size:10.5,color:BODY})
-    ink(g,'Σ '+colSum(k).toFixed(3),x0+k*cs+cs/2,y0+S+20,{size:10.5,color:BODY,align:'center'})
-  }
-  ink(g,'ROWS',x0+S+12,y0-10,{size:9.5,color:SOFT});ink(g,'COLUMNS',x0+S+12,y0+S+20,{size:9.5,color:SOFT})
 }
 
 // Follow one coordinate through time. Only recorded tensors enter this view.
@@ -780,7 +744,8 @@ function measureAt(m,r){
   if(m.cache.has(r))return m.cache.get(r)
   const s=r.slices?.[m.l],i=m.i
   let value
-  if(m.type==='residual')value=r.vector?.[i]
+  if(['mixer','hcPre','hcPost'].includes(m.type))value=decodeQ8(s?.[m.type])?.[i]
+  else if(m.type==='residual')value=r.vector?.[i]
   else if(m.type==='routes')value=decodeQ8(s?.logits)?.[i]
   else if(m.type==='channels'){
     if(m.owner==='shared'||r.routes[m.l]?.includes(m.owner))value=decodeQ8(s?.channels?.[m.owner])?.[i]
@@ -809,10 +774,11 @@ function seriesField(){
     ss.current=current;ss.first=run[0];ss.i=Math.max(0,run.indexOf(current))
   }
   const l='L'+pad(m.l+1)+' · ',n=m.n||1,d=m.mean&&n===128?4:1
-  const label=m.type==='residual'?'Residual · bin '+m.i:m.type==='routes'?l+'E'+pad(m.i,3)+(ds()?' · score':' · logit'):
+  const hc=['mixer','hcPre','hcPost'].includes(m.type)
+  const label=hc?l+(m.type==='mixer'?'H['+((m.i>>2)+1)+', '+(m.i%4+1)+']':(m.type==='hcPre'?'Read':'Write')+' S'+(m.i+1)):m.type==='residual'?'Residual · bin '+m.i:m.type==='routes'?l+'E'+pad(m.i,3)+(ds()?' · score':' · logit'):
     m.type==='channels'?l+(m.owner==='shared'?'Shared':'E'+pad(m.owner,3))+' · channel '+m.i:
     l+'V'+pad(m.head+1)+(m.mean?' · block ':' · cell ')+'['+Math.floor(m.i/n/d)+', '+Math.floor((m.i%n)/d)+']'
-  const why=m.type==='surface'?m.mean?'Each point averages the same 4 × 4 region. A full state is reduced to that region before comparison.':'Only full 128 × 128 states report this exact cell. Switch to its 4 × 4 mean to include lower-resolution steps.':
+  const why=hc?'Each point tracks the same coefficient at this layer as the input token changes.':m.type==='surface'?m.mean?'Each point averages the same 4 × 4 region. A full state is reduced to that region before comparison.':'Only full 128 × 128 states report this exact cell. Switch to its 4 × 4 mean to include lower-resolution steps.':
     m.type==='channels'?'This tracks the same SwiGLU channel, even when the expert changes slot. A gap means it was inactive or its channels were omitted.':
     m.type==='routes'?'Each point is the same expert’s score before selection. The dashed line marks zero.':'Each point is the same reported residual bin. It summarizes part of the token representation.'
   return {custom:true,name:'Across steps',current:label,desc:why,run,vals,samples,width:1,height:run.length,count:run.length,
@@ -855,10 +821,6 @@ function drawSeries(g,w,h,f){
       continue
     }
     const y=Y(v),c=v<0?PINK:GREEN
-    if(Number.isFinite(vals[k-1])){
-      g.beginPath();g.moveTo(X(k-1),Y(vals[k-1]));g.lineTo(x,y)
-      g.strokeStyle='rgba(243,240,234,.52)';g.stroke()
-    }
     const grad=g.createLinearGradient(x,y===zero?y-1:y,x,zero)
     grad.addColorStop(0,c+'c0');grad.addColorStop(1,c+'20')
     const sw=Math.max(1,Math.min(step*.46,11))

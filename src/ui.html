@@ -16,12 +16,12 @@
 <section id="scope" hidden>
 <div class="row"><button id="return" class="back"></button><small id="proven"></small></div>
 <div id="field"><div id="maparea"><canvas id="map" tabindex="0" aria-label="Sample grid. Move with arrow keys."></canvas></div>
-<div id="readout"><small id="context"></small><h2 id="quantity"></h2><output id="value"></output><p id="why"></p>
+<div id="readout"><small id="context"></small><h2 id="quantity"></h2><output id="value"></output><div id="hcDiagram" hidden role="img" aria-label="The read feeds the experts. The mixed residual and the scaled expert update meet at the write."></div><p id="why"></p>
 <canvas id="profile" aria-label="Cross section"></canvas>
 <div class="row" id="axes"></div><div id="coordBox" hidden><label>Coordinate <input id="coord" type="number" min="0" inputmode="numeric"></label><output id="coordWeight" for="coord"></output></div><div id="calc"></div><div id="experiment" hidden>
 <label>Decay α<input id="decay" type="range" min="0" max="1" step=".001"><output></output></label>
 <label>Write β<input id="write" type="range" min="0" max="1" step=".001"><output></output></label>
-</div><div id="further"></div></div></div></section>
+</div><div id="further"></div><details id="hcMore" hidden><summary>Coordinates and math</summary></details></div></div></section>
 <div id="specEmpty" hidden><small id="specKicker">No draft model in this run</small><h2 id="specTitle">This capture ran greedy (K=1)</h2><p id="specBody">Full Microscope records one token per round without a speculative drafter. Switch to a real M-007 Blackwell run to inspect live 12-node speculative trees with 0 B draft KV.</p><div class="spec-acts"><button class="spec-pri" id="seeVerify" hidden>Verify · 4 Streams</button><button type="button" class="spec-pri" data-spec-preset="pelican">Pelican SVG · 308 tok/s</button><button type="button" class="spec-sec" data-spec-preset="batch100">Batch 100 · 6,465 tok/s</button></div></div>
 <div id="filmMeta"><img class="logo" alt="Axel Labs"><span>Axel Engine &nbsp; / &nbsp; Qwen4-35B-A3B-FP8</span></div><div id="caption"></div><div id="tip" hidden></div>
 </div>
@@ -50,7 +50,7 @@
 <section><button id="summary" class="row" style="width:100%"><h3>Spec tree</h3><output id="treeStats"></output></button></section>
 <section class="obs"><div class="row"><h3>Observations</h3><button id="clock">Run time</button></div><div id="log"></div></section>
 </div></aside>
-<footer><svg id="beams" aria-hidden="true"></svg><div id="beamBar" hidden><small id="beamLabel"></small><small id="beamNote"></small><button id="promptToggle" aria-pressed="true" title="Show the prompt tokens">Prompt</button></div><div id="beamTip" hidden></div><div id="streamExcerpt" aria-hidden="true"></div><div id="lanes" role="group" aria-label="Select stream · itemized token counts"></div><div class="tape" aria-label="Token strip"></div>
+<footer><svg id="beams" aria-hidden="true"></svg><div id="beamBar" hidden><button id="beamLabel" title="Inspect attention by position"></button><small id="beamNote"></small><button id="promptToggle" aria-pressed="true" title="Show the prompt tokens">Prompt</button></div><div id="beamTip" hidden></div><div id="streamExcerpt" aria-hidden="true"></div><div id="lanes" role="group" aria-label="Select stream · itemized token counts"></div><div class="tape" aria-label="Token strip"></div>
 <div id="flight" hidden><button id="pinToken"></button><div id="tracks"></div><output id="checkpoint"></output></div>
 <div class="rail"><button class="tool" id="prev" title="Previous token"></button><button id="play" title="Play or pause"></button><button class="tool" id="next" title="Next token"></button><output id="position"></output>
 <input id="scrub" type="range" aria-label="Token position" min="0"><output id="traceState"></output>
@@ -86,7 +86,7 @@
 </div>
 <span class="preset-head" data-group="deepseek" hidden>DeepSeek-V4.1-Flash-1214</span>
 <div class="presets" data-group="deepseek" hidden>
-  <button type="button" class="preset" data-preset="deepseek" hidden><span><b>Full Microscope · DeepSeek V4.1</b><small>384 logits · Engram · Sinkhorn</small></span><i>v1.2</i></button>
+  <button type="button" class="preset" data-preset="deepseek" hidden><span><b>Full Microscope · DeepSeek V4.1</b><small>384 scores · Engram · Sinkhorn</small></span><i>v1.2</i></button>
   <button type="button" class="preset" data-preset="deepseek4" hidden><span><b>DeepSeek-V4.1-Flash-1214 (4 Streams)</b><small>906.9 tok/s total · inspect rejected drafts</small></span><i>4× GPU</i></button>
 </div>
 </div>
@@ -120,4 +120,4 @@
 <p><span class="k"><kbd>Esc</kbd></span>Back one level</p>
 <p class="note">Select the input token to explore its embedding. Use the arrow keys to browse rows and weights. Press T to trace one token. Shift-click a token on the strip to compare it with the selected one. Select a sparse-attention layer to see its attention beams over the strip. Use Biography to read every token an expert handled. Use Route map to see every recorded decision at once. Pinch or Control-scroll to zoom without changing levels. Drag or scroll the spine to change layers. Select a point to inspect its coordinates, then use the arrow keys. Scroll Observations to review earlier tokens. Drop Prism v1 JSON anywhere. Open the speed control and select Live to catch up. Green underlines mark draft acceptance. Pink marks a target token. Playback samples up to 30 historical paths for dense windows. Each fiber connects the same route rank across layers. The connecting curves and pulse speeds are schematic.</p></dialog>
 <div id="notice" role="status" hidden></div>
-<div id="tour" hidden role="dialog" aria-labelledby="tourTitle"><div class="row"><small id="tourStep"></small><span id="tourDots"></span></div><h2 id="tourTitle"></h2><p id="tourBody"></p><div id="tourFacts"><small></small><span></span><small></small><span></span></div><div class="row"><span id="tourToken"></span><button id="tourSkip">Skip</button><button id="tourNext" class="bone">Next</button></div></div>
+<div id="tour" hidden role="dialog" aria-labelledby="tourTitle"><div class="row"><small id="tourStep"></small><span id="tourDots"></span></div><h2 id="tourTitle"></h2><p id="tourBody"></p><div id="tourFacts"><small></small><span></span><small></small><span></span></div><div class="row"><span id="tourToken"></span><button id="tourSkip">Explore here</button><button id="tourBack">Back</button><button id="tourNext" class="bone">Next</button></div></div>

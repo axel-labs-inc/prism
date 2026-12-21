@@ -20,13 +20,13 @@ function gateBoard(x,h,d,microView=false){
   for(let i=0;i<source.experts;i++){
     const r=route().indexOf(i),sel=i===focusId(),inB=!!twin?.includes(i),both=inB&&r>=0
     const c=sel||both?W:r<0?inB?A:S:G
-    if(inB&&r<0&&!sel){const p=pin(i);rect(p,h*.045,d*.044*cz,A,1,0,.5,.009);lens(p,A,8.5);continue}
+    if(inB&&r<0&&!sel)lens(pin(i),A,8.5)
     const p=pin(i)
     const val=logits?cap((logits[i]-low)/(max-low||1)):0
     rect(p,h*.045,d*.044*cz,c,r>=0||sel?1:.36,0,sel?.76:r>=0?.53:.02+.31*val,.009)
     if(r>=0||sel)lens(p,c,sel?13:both?11:8.5)
     else if(logits)dot(p,c,3.1*Math.sqrt(cz),val*.92);else if(microView)dot(p,W,2.4,.34)
-    pick(p,[.08,h*.119,d*.121*cz],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:En+' × '+Hn+' · gate '+(i+1),desc:'The gate scores each expert and forwards the '+numWord(K)+' winners.',metric:(logits?'Logit '+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top '+K:'No route':weightLabel(weightOf(r))+(ds()?' multiplier':' share'))})
+    pick(p,[.08,h*.119,d*.121*cz],{kind:'router',id:i,title:'Router · E'+pad(i,3),dims:En+' × '+Hn+' · gate '+(i+1),desc:'The gate scores each expert and forwards the '+numWord(K)+' winners.',metric:(logits?(ds()?'Score ':'Logit ')+logits[i].toFixed(2)+' · ':'')+(r<0?route().length?'Outside top '+K:'No route':weightLabel(weightOf(r))+(ds()?' multiplier':' share'))})
   }
   pick([x+.055,0,0],[.29,2*h,2*d],{kind:'router',title:'Router',dims:En+' × '+Hn+' · '+scoring.toLowerCase(),desc:'Each row scores one expert. '+numWord(K,true)+' switches open for this token.',metric:route().length?expName(0)+' · '+weightLabel(weightOf(0)):'No route'})
 }
@@ -88,18 +88,25 @@ function pipeline(){
     tag(p,s,color,dx,dy,'part')
   }
   const wire=(a,b,col,n,h,z,bend,spread)=>bundle(a,b,col,n,h,z,bend,spread)
-  const item=(p,w,h,d,title,dims,desc,metric,kind,slot)=>pick(p,[w,2*h,2*d],{title,dims,desc,metric,kind,slot})
+  const item=(p,w,h,d,title,dims,desc,metric,kind,slot)=>{
+    pick(p,[w,2*h,2*d],{title,dims,desc,metric,kind,slot})
+    if(hcFocus?.title===title&&hcFocus.slot===slot){
+      rect([p[0],p[1],p[2]+d+.02],w*.5+.06,h+.04,W,.93,2,.07)
+      rect([p[0]-w*.5-.03,p[1],p[2]],h+.04,d+.03,W,.68)
+    }
+  }
   if(!only){
     if(layer){tag([plate(layer-1),1.72,-1.65],layer===1?'01':'01–'+pad(layer),S,m?-1.36:-.75,.84,'node');wire([plate(layer-1),0,0],[-8.15,0,0],W,18,1,.43)}
-    if(layer<39){tag([plate(layer+1),1.72,-1.65],layer===38?'40':pad(layer+2)+'–40',S,m?1.35:.91,.84,'node');wire([8.05,0,0],[plate(layer+1),0,0],G,20,1,.4)}
+    if(layer<39){if(!deep||!m)tag([plate(layer+1),1.72,-1.65],layer===38?'40':pad(layer+2)+'–40',S,m?1.35:.91,.84,'node');wire([8.05,0,0],[plate(layer+1),0,0],G,20,1,.4)}
   }
   const streamsX=only?-9.18:-8.06,mixP=[-.56,0,0]
-  if(deep)deepFront(streamsX,c,q,label,wire,item)
+  const branch=deep||!slice().mixer?[.43,0,0]:mixP
+  if(deep)deepFront(streamsX,c,q,label,wire,item,branch)
   else{
   for(let j=0;j<4;j++){
     const p=[streamsX,1.5-j,0]
     slab(p,.34,.42,.99,W,.9,8)
-    item(p,.44,.48,1,'Residual stream '+(j+1),'4 × 2,048','The stream carries a separate copy of the residual through the layer.','Token '+selected().token)
+    item(p,.44,.48,1,'Incoming stream '+(j+1),'2,048 channels · 1 of 4','One of four vectors carrying this token’s state. A gated mean of the four streams feeds the '+(q?'attention':'recurrent')+' block.','Token '+selected().token,undefined,j)
     wire(p,[-6.48,(1.5-j)*1.16,0],c,12,.32,.69,.1,1)
   }
   label([streamsX,-1.95,.58],'4 streams',W,-.94)
@@ -114,34 +121,54 @@ function pipeline(){
   if(q)sparsePages(false);else manifold(false)
   rect(stateAnchor,2.25,1.64,c,.67,0,.025)
   label([-4.12,-2.26,1.5],m?q?'Sparse KV':'State':q?'Sparse attention':'Recurrent state',c,-.98)
-  item(stateAnchor,1.04,2.28,1.57,q?'Sparse attention':'Gated DeltaNet',q?'512 groups × 4 entries':'128 × 128 · 32 V heads',q?'The indexer selects context groups before attention reads their keys and values.':'Each head updates a fixed-size memory in place as tokens arrive.',q?simulation()||slice().pages?'512 scores · 2,048 entries':'512 slots · schematic':'α '+percent(gate('alpha'))+'   β '+percent(gate('beta')),'state')
+  item(stateAnchor,1.04,2.28,1.57,q?'Sparse attention':'Gated DeltaNet',q?'512 slots × 4 entries':'128 × 128 · 32 V heads',q?'The indexer selects context groups before attention reads their keys and values.':'Each head updates a fixed-size memory in place as tokens arrive.',q?simulation()||slice().pages?'512 scores · 2,048 entries':'512 slots · schematic':'α '+percent(gate('alpha'))+'   β '+percent(gate('beta')),'state')
   const proj=[-2.15,0,0]
   wire(stateAnchor,proj,c,45,1.98,1,.06,.87)
   slab(proj,.29,1.94,1.18,W,.79,22)
   label([-2.15,1.97,-1],m?'Proj.':'Projection',W,1.05)
   item(proj,.48,1.96,1.2,'Output projection','→ 2,048 channels','The projection combines head outputs into one residual update.',q?'16 query heads':'32 value heads')
-  wire(proj,mixP,W,26,1.52,.8,-.12,.92)
-  for(let j=0;j<16;j++){
-    const p=[-.56,(1.5-(j>>2))*.76,(j%4-1.5)*.54],val=slice().mixer?.[j]??(simulation()?noise(j):0)
-    slab(p,.22,.339,.25,G,.73,3);dot(p,G,6+val*5,.32+val*.64)
-    item(p,.36,.37,.26,'Stream mixer','4 × 4 · Hyper-Connection','The mixer recombines the four streams before routing.','Mix '+((j>>2)+1)+' → '+((j%4)+1)+' · '+(simulation()||slice().mixer?val.toFixed(3):'—'),undefined,j)
+  if(slice().mixer){
+    wire(proj,mixP,W,26,1.52,.8,-.12,.92)
+    for(let j=0;j<16;j++){
+      const p=[-.56,(1.5-(j>>2))*.76,(j%4-1.5)*.54],val=slice().mixer[j]
+      slab(p,.16,.339,.25,W,.52,2);if(val)dot(p,W,6+val*5,.32+val*.64)
+      item(p,.36,.37,.26,'Stream mixer','4 × 4 · Hyper-Connection','Each row starts at one stream. Each column collects the contributions to a destination stream.','S'+((j>>2)+1)+' into S'+((j%4)+1)+' · '+coefficient(val),undefined,j)
+    }
+    label([-.56,-1.5,.96],'Mix × 4',W,-1.33)
+  }else{
+    // Qwen4 applies an independent sigmoid gate per stream and channel,
+    // then divides the sum by four. No scalar transfer matrix is reported.
+    for(let j=0;j<4;j++){
+      const p=[-.78,(1.5-j)*.93,0]
+      wire([proj[0],p[1],0],p,W,7,.22,.42,0,.77)
+      const path=curve([streamsX,1.5-j,-.9],[p[0],p[1],-.53],W,.19,j/4,2.96+.58*j,42)
+      if(!matrix)pulse(path,W,3.5,j/4,.37)
+      slab(p,.3,.37,.64,W,.87,7)
+      item(p,.4,.41,.67,'Gated stream '+(j+1),'2,048 gates · S'+(j+1),'The layer adds a scaled update to this stream. It gates a normalized copy channel by channel, then averages all four copies.','Architecture · gate values unreported',undefined,j)
+      wire(p,branch,W,7,.19,.42,0,.15)
+      const residual=curve(p,[8.04,p[1],-.4],W,.28,j/4,3.68+.81*j,46)
+      if(!matrix)pulse(residual,W,3.4,j/4,.39)
+    }
+    lens(branch,W,8)
+    label([-.78,-1.84,.54],'Gated mean',W,-1)
   }
-  label([-.56,-1.5,.96],'Mix × 4',G,-1.33)
   }
-  wire(mixP,[1.31,0,0],W,27,1.36,.69,0,1.39)
+  const sumX=deep?7.26:8.04
+  // The FFN residual mixer bypasses the experts. Their input comes from the attention path.
+  wire(branch,[1.31,0,0],W,27,branch===mixP?1.36:.13,branch===mixP?.69:.1,0,branch===mixP?1.39:9)
   gateBoard(1.39,2.22,1.61)
-  label([1.32,2.25,-1.48],'Router',G,1)
+  label([1.32,2.25,-1.48],'Router',G,1,deep?1.32:0)
   // Compare: token B's experts that A did not use run as a pink stream past the bank; shared experts turn ivory.
   const twin=compare?.b.routes[layer]
-  if(twin)for(const [k,e] of twin.entries())if(!ids.includes(e))wire(gatePin(e),[8.04,(1.5-k*.43)*.68,0],A,6,.12,.5,(k%2?1:-1)*.32,.5)
+  if(twin)for(const [k,e] of twin.entries())if(!ids.includes(e))wire(gatePin(e),[sumX,(1.5-k*.43)*.68,0],A,6,.12,.5,(k%2?1:-1)*.32,.5)
   for(let i=0;i<=K;i++){
     const shared=i===K,p=block(i),active=shared||ids[i]!==undefined,sel=!shared&&focusId()===ids[i],both=!shared&&twin?.includes(ids[i]),col=shared?A:sel||both?W:active?G:S
     const w=shared?1.49:.88,h=shared?.395:.416,d=shared?.85:.76
     if(active){
-      const from=shared?mixP:gatePin(ids[i]),y=shared?-1.69:(i%2?1:-1)*.14
+      const from=shared?branch:gatePin(ids[i]),y=shared?-1.69:(i%2?1:-1)*.14
       wire(from,[p[0]-w/2,p[1],p[2]],shared?A:sel?W:beam,sel?15:8,.074,.113,y,3.5)
       if(!matrix)lens(from,col,sel?13:4.4)
-      wire([p[0]+w/2,p[1],p[2]],[8.04,p[1]*.68,0],col,7,.29,.46,.08,.32)
+      wire([p[0]+w/2,p[1],p[2]],[sumX,p[1]*.68,0],col,7,.29,.46,.08,.32)
     }
     slab(p,w,h,d,col,sel?1.41:.98,10)
     for(let j=0;j<3;j++){const z=p[2]+d+.012,x=p[0]+(j-1)*w*.23;edge([x,p[1]-h*.78,z],[x,p[1]+h*.78,z],col,.63);dot([x,p[1]+h*.78,z],col,4.8,.82)}
@@ -150,12 +177,17 @@ function pipeline(){
     const size=3*arch().H*arch().M/1e6
     pick(p,[w,2*h,2*d],{id,rank:i,kind:active?'expert':undefined,title:expName(i),dims:(size<10?size.toFixed(2):size.toFixed(1))+'M weights · '+(shared?deep?'':'BF16 ':routed+' ')+'SwiGLU',desc:shared?deep?'The shared expert runs on every token, beside the routed six.':'An independent gate adds this expert to every token.':'The expert transforms the token and returns a weighted update to the residual.',metric:shared&&deep?'Always on':(shared?'Shared gate ':'Route '+(i+1)+' · ')+weightLabel(weightOf(i))})
   }
-  label([5.02,2.46,-.62],'Experts × '+K,G,1.14)
+  label([5.02,2.46,-.62],'Experts × '+K,G,deep?.91:1.14,deep?.43:0)
   label([5,-3.09,.59],'Shared + 1',A,-.86)
-  const merge=[8.04,0,0]
+  const merge=[sumX,0,0]
   slab(merge,.35,2.13,1.27,W,.92,19)
-  item(merge,.42,2.16,1.32,'Residual merge','4 × '+Hn,'Weighted expert outputs and the shared path rejoin the residual.',ids.length+' routed + 1 shared')
-  label([8.04,-2.13,1.21],'Merge',W,-1.03)
+  if(deep){
+    item(merge,.42,2.16,1.32,'Expert sum',Hn+' channels','The weighted expert outputs and the shared path form one feed-forward update.',ids.length+' routed + 1 shared')
+    deepWrites(label,item,wire,merge)
+  }else{
+    item(merge,.42,2.16,1.32,'Residual merge','4 × '+Hn,'Weighted expert outputs and the shared path rejoin the residual.',ids.length+' routed + 1 shared')
+    label([8.04,-2.13,1.21],'Merge',W,-1.03)
+  }
   matScale=opacity=1
 }
 
@@ -309,12 +341,12 @@ function anatomy(){
     pick([-9.5,0,0],[1.5,5,.4],{title:'Context groups',dims:'Example budget',desc:'The indexer searches the available context before selecting groups.'});note(-9.42,-2.45,'Context',W,-.86)
     bundle(ix,[-4.15,-.84,0],A,48,2.17,1.5,0,.15)
     sparsePages(true)
-    note(0,1.04,wide?'512 groups × 4 entries':'512 × 4',A,1.43,-3.42)
-    pick([0,.06,0],[8.2,1.98,7.42],{title:'Selected KV groups',dims:'512 groups × 4 entries',desc:'Pink marks the selected group scores, ordered by slot in the budget.',metric:sim||s.pages?'512 slots':'512 slots · schematic'})
+    note(0,1.04,wide?'512 slots × 4 entries':'512 × 4',A,1.43,-3.42)
+    pick([0,.06,0],[8.2,1.98,7.42],{title:'Selected KV groups',dims:'512 slots × 4 entries',desc:'The height shows the reported score in each slot. The trace does not identify the original group.',metric:sim||s.pages?'512 slots':'512 slots · schematic'})
     for(let i=0;i<16;i++){
       const y=(i-7.5)*.319,p=[7.04,y,0]
       slab(p,.68,.108,.94,i<8?G:A,.82,3)
-      pick(p,[.68,.23,1.88],{title:'Query head '+(i+1),dims:'KV head '+(1+(i>>3)),desc:'This query shares keys and values with seven other heads.',metric:'Weighted sum · 256 channels'})
+      pick(p,[.68,.23,1.88],{slot:i,title:'Query head '+(i+1),dims:'KV head '+(1+(i>>3)),desc:'This query shares keys and values with seven other heads.',metric:'Weighted sum · 256 channels'})
       const a=[4.17,-.62,(i-7.5)*.45]
       pulse(curve(a,p,A,.7,i/16),A,5,i/16)
       curve(p,[9.65,0,0],W,.66,i/16)
@@ -322,12 +354,13 @@ function anatomy(){
     lens([9.65,0,0],G,12);pick([9.65,0,0],[1,1,1],{title:'Value sum',dims:'16 heads',desc:'Each output is the sum of selected values weighted by attention.'})
     note(7.04,2.56,'16 Q / 2 KV',W,1.07)
     note(9.35,-.45,'Value sum',G,-1.44)
-    pick([7.04,0,0],[.72,5,1.88],{title:'Grouped-query attention',dims:'16 Q · 2 KV',desc:'Eight query heads share each KV head to compute a weighted sum.',metric:'256 channels per head'})
+    pick([7.04,0,0],[.68,5,1.88],{title:'Grouped-query attention',dims:'16 Q · 2 KV',desc:'Eight query heads share each KV head to compute a weighted sum.',metric:'256 channels per head'})
   }else{
     const available=sim||(s.head??0)===head,plane=statePlane()
     for(let i=0;i<2;i++){
-      const y=i?-1.39:1.39,c=i?A:G,v=!plane.measured?(i?plane.beta:plane.decay):available?gate(i?'beta':'alpha'):undefined
-      const p=part(-7.23,y,.86,1.65,.32,c,i?'Write gate β':'Decay α','V head '+pad(head+1),i?'The write gate scales the key and value correction.':'Decay determines how much of the previous memory remains.',(plane.measured?'':'Example · ')+percent(v),14)
+      const y=i?-1.39:1.39,c=i?A:G,actual=available&&!sim?gate(i?'beta':'alpha'):undefined
+      const example=actual==null&&!plane.measured,v=example?(i?plane.beta:plane.decay):actual
+      const p=part(-7.23,y,.86,1.65,.32,c,i?'Write gate β':'Decay α','V head '+pad(head+1),i?'The write gate scales the key and value correction.':'Decay determines how much of the previous memory remains.',(example?'Example · ':'')+coefficient(v),14)
       bundle(p,[-4.05,0,0],c,24,.65,1.48,0,1.36)
       for(let j=0;j<32;j++){
         const x=-10.38+j*.076
@@ -470,29 +503,26 @@ function memory(){
 
 
 // ---------- DeepSeek-V4.1-Flash · X-Ray front half, attention anatomy and the memory budget ----------
-// Hyper-Connection streams, the recorded Sinkhorn mixer, attention by layer kind, then the Engram dock or the HC write.
-function deepFront(streamsX,c,q,label,wire,item){
-  const s=slice(),{Hn,kv,engram}=arch(),kind=source.layers[layer],kvs=kind.startsWith('KVS'),pre=s.hcPre,post=s.hcPost,mx=s.mixer
+// A row is one source, a column is one destination. Keep the bypass clear of the router.
+const mixCell=(r,c)=>[-.26+(c-1.5)*.51,3.97+(1.5-r)*.49,0]
+function deepFront(streamsX,c,q,label,wire,item,branch){
+  const s=slice(),{Hn,kv,engram}=arch(),kind=source.layers[layer],kvs=kind.startsWith('KVS'),pre=s.hcPre,mx=s.mixer
   for(let j=0;j<4;j++){
     const p=[streamsX,1.5-j,0]
     slab(p,.34,.42,.99,W,.9,8)
-    item(p,.44,.48,1,'HC stream '+(j+1),'4 × '+Hn,'A Hyper-Connection stream carries its own copy of the residual. The Sinkhorn mixer blends all four at every layer.','Pre-read weight '+(pre?pre[j].toFixed(3):'—'),undefined,j)
-    wire(p,[-6.48,(1.5-j)*.62,(j-1.5)*.08],W,12,.26,.5,.1,.8)
+    item(p,.44,.48,1,'Incoming stream '+(j+1),Hn.toLocaleString('en-US')+' channels · 1 of 4','One of four vectors carrying this token’s state into the layer. Attention reads a weighted sum of all four. Its update joins a separate, unrecorded mix of the streams.','Architecture · attention read weights unreported',undefined,j)
+    wire(p,[-6.48,(1.5-j)*.38,(j-1.5)*.08],W,12,.26,.5,.1,.52)
   }
   label([streamsX,-1.95,.58],'4 streams',W,-.94)
-  for(let j=0;j<16;j++){
-    const p=[-6.48,(1.5-(j>>2))*.62,(j%4-1.5)*.5],v=mx?.[j]
-    slab(p,.24,.27,.22,G,.73,3);if(finite(v))dot(p,G,5+v*13,.3+.7*v)
-    item(p,.36,.3,.24,'Stream mixer','4 × 4 · Sinkhorn-20','A Sinkhorn-20 mixer blends the four streams: every column sums to 1 and the rows land close.','Mix '+((j>>2)+1)+' → '+((j%4)+1)+' · '+(finite(v)?v.toFixed(3):'—'),undefined,j)
-  }
-  label([-6.48,1.3,-1.1],'Sinkhorn 4 × 4',G,.98)
+  if(engram.includes(layer))engramDock(label,item)
+  else lens([-6.48,0,0],W,9)
   wire([-6.48,0,0],[-4.2,0,0],c,30,1.25,1.05,.06,1.32)
   if(q)sparsePages(false);else slidingWindow(false)
   rect(stateAnchor,2.25,1.64,c,.67,0,.025)
   const src=kv.filter(x=>x<=layer).at(-1)
   label([-4.12,-2.26,1.5],q?kvs?'KV source · 512':'Indexer · 512':'Window · 128',c,-.98)
   item(stateAnchor,1.04,2.28,1.57,q?kvs?'KV source':'Sparse indexer':'Sliding window',q?'512 groups · shared KV':'128 tokens · shared KV',
-    q?kvs?'This layer writes the shared KV cache, and its indexer keeps the 512 best groups for attention.':'The indexer scores the shared KV cache and keeps the 512 best groups for attention.':'Attention reads only the last 128 tokens, from the shared KV cache.',
+    q?kvs?'This layer writes shared keys and values. Its indexer selects up to 512 groups.':'The indexer scores the shared cache and selects up to 512 groups.':'Attention reads at most 128 recent positions.',
     q?s.pages?'512 scores · '+provenance(true,'groups'):'512 slots · schematic':src===undefined?'Own window cache':'Shared KV from L'+pad(src+1),'state')
   // KV sharing: sources send their cache downstream; readers take it from the latest source above them.
   const floorKV=(a,b,t)=>{for(let j=0;j<5;j++){const path=curve([a[0],a[1],a[2]+(j-2)*.09],[b[0],b[1],b[2]+(j-2)*.09],A,.5,j/5,-.55,22);pulse(path,A,4.2,j/5,.34)};label([(a[0]+b[0])/2,-2.75,-1.25],t,A,-.55)}
@@ -502,23 +532,49 @@ function deepFront(streamsX,c,q,label,wire,item){
   wire(stateAnchor,proj,c,45,1.98,1,.06,.87)
   slab(proj,.29,1.94,1.18,W,.79,22)
   // Lean the tag right of its plate so the leader never runs up through the heading's provenance line.
-  label([-2.15,1.97,-1],stageSize.w<600?'Proj.':'Projection',W,.8,stageSize.w<600?0:.75)
-  item(proj,.48,1.96,1.2,'Output projection','→ '+Hn+' channels','The projection returns the attention output to residual width.',q?'512 selected groups':'128-token window')
-  wire(proj,[-.56,0,0],W,22,1.4,.7,-.1,.9)
-  if(engram.includes(layer))engramDock(label,item)
-  else{
-    for(let j=0;j<4;j++){
-      const v=post?.[j],p=[-.56,(1.5-j)*.72,0]
-      slab(p,.22,.2,.55,G,.7,3)
-      if(finite(v)){const a=[-.69,p[1]+.24,-.5],b=[-.69,p[1]+.24,-.5+.5*v];edge(a,b,G,.95);dot(b,G,4,.85)}
-      item(p,.36,.24,.56,'HC write','Stream '+(j+1)+' · post weight','The layer output is written back into each stream with its own weight.',finite(v)?'Post '+v.toFixed(3):'—',undefined,j)
+  label([-2.15,1.97,-1],stageSize.w<600?'Proj.':'Projection',W,.8,stageSize.w<600?0:.24)
+  item(proj,.48,1.96,1.2,'Output projection','→ '+Hn+' channels','The projection returns the attention output to residual width.',q?'Up to 512 groups':'128-token window')
+  // Attention writes back to the incoming residuals. This update is schematic.
+  // The measured read and FFN mixer both take these *post*-attention streams.
+  for(let r=0;r<4;r++){
+    const p=[-.85,(1.5-r)*.93,0]
+    wire([proj[0],p[1],0],p,W,7,.25,.52,0,.9)
+    const skip=curve([streamsX,1.5-r,-.8],[p[0],p[1],-.61],W,.14,r/4,2.9+.61*r,44)
+    if(!matrix)pulse(skip,W,3,r/4,.31)
+    slab(p,.28,.37,.63,W,.92,7)
+    item(p,.39,.41,.66,'HC stream '+(r+1),Hn.toLocaleString('en-US')+' channels · 1 of 4','One of four vectors after attention. Its read weight scales the vector for the feed-forward input. The same vector also enters the mixer.','Read S'+(r+1)+' · '+coefficient(pre?.[r]),undefined,r)
+    wire(p,branch,W,7,.19,.42,0,.15)
+    const fork=curve([p[0],p[1],-.5],mixCell(r,0),W,.45,r/4,0,24)
+    if(!matrix)pulse(fork,W,3.8,r/4,.46)
+    for(let col=0;col<4;col++){
+      const cell=mixCell(r,col),j=r*4+col,v=mx?.[j]
+      slab(cell,.36,.19,.22,W,.54,2)
+      if(finite(v))dot(cell,W,4+v*10,.24+.76*v)
+      item(cell,.42,.22,.24,'Stream mixer','4 × 4 · Sinkhorn-20','Each row starts at one post-attention stream. Each column collects the residual for one destination.','S'+(r+1)+' into S'+(col+1)+' · '+coefficient(v),undefined,j)
     }
-    label([-.56,-1.5,.96],'HC write',G,-1.33)
   }
+  lens(branch,W,8)
+  label([-.85,-1.81,.54],'Read · 4 → 1',W,-.92,.58)
+  if(stageSize.w<600)label(mixCell(1,3),'Mixer',W,0,2.54)
+  else label(mixCell(0,3),'Sinkhorn 4 × 4',W,.5,1.86)
+}
+function deepWrites(label,item,wire,merge){
+  const post=slice().hcPost
+  for(let j=0;j<4;j++){
+    const v=post?.[j],p=[8.44,(1.5-j)*.84,0]
+    wire([merge[0],p[1],0],p,G,7,.19,.6,0,.79)
+    // The residual bypass joins the scaled FFN output at each destination.
+    const path=curve(mixCell(0,j),p,W,.4,j/4,1.21+j*.47,50)
+    if(!matrix)pulse(path,W,4,j/4,.39)
+    slab(p,.22,.2,.55,G,.7,3)
+    if(finite(v)){const a=[8.31,p[1]+.24,-.5],b=[8.31,p[1]+.24,-.5+.5*v];edge(a,b,G,.95);dot(b,G,4,.85)}
+    item(p,.36,.24,.56,'HC write','Stream '+(j+1)+' · post weight','The write weight scales the update added to this destination’s mixed residual.','Write S'+(j+1)+' · '+coefficient(v),undefined,j)
+  }
+  label([8.44,-1.6,.56],'HC write',G,-1.46)
 }
 // Engram on L02 and L15: eight head bars on the dock's face and one fetch line per looked-up n-gram.
 function engramDock(label,item){
-  const e=slice().engram,x=-.56,hp=Math.max(1e-6,...(e?.heads??[1]))
+  const e=slice().engram,x=-6.48,hp=Math.max(1e-6,...(e?.heads??[1]))
   slab([x,0,0],.5,1.6,.9,W,.82,10)
   for(let h=0;h<8;h++){
     const y=1.26-h*.36,v=e?e.heads[h]/hp:0
@@ -535,8 +591,8 @@ function engramDock(label,item){
   lens([x+.32,0,0],G,6+14*(e?.gate??0),.9)
   item([x,0,0],.56,1.6,.9,'Engram lookup','8 heads · n = 2, 3, 4','Hashed 2-, 3- and 4-grams of the latest tokens fetch static embeddings from host RAM. A gate decides how much joins the residual.',e?'Gate '+e.gate.toFixed(3)+' · norm '+e.norm.toFixed(2):'No lookup recorded')
   // Below the dock the attention stage's own label already sits, so the dock is named above it and Host RAM leans right.
-  label([x,1.62,0],'Engram · 8 heads',G,.45,.9)
-  label(host,'Host RAM',W,-.75,1.85)
+  label([x,1.62,0],'Engram · 8 heads',G,1.05,-.45)
+  label(host,'Host RAM',W,-.75,.6)
 }
 // Sliding-window attention is architecture here: the trace records no window weights, so nothing is lit by value.
 function slidingWindow(wide){
@@ -558,15 +614,15 @@ function deepAttention(part,note,wide){
       const p=[-10.1+Math.floor(i/32)*.3,(i%32-15.5)*.15,0]
       dot(p,A,3.4,.62)
     }
-    pick([-9.8,0,0],[1.1,5,.4],{title:'Shared KV',dims:kvs?'Written by this layer':'Read from L'+pad((src??layer)+1),desc:'Only four layers write keys and values. Every other layer reads that shared cache.'})
+    pick([-9.8,0,0],[1.1,5,.4],{title:'Shared KV',dims:kvs?'Written by this layer':'Read from L'+pad((src??layer)+1),desc:'Four layers publish shared keys and values for later layers to read.'})
     note(-9.8,-2.5,from,A,-.86)
-    const ix=part(-7.16,0,2.3,1.9,.6,A,'Sparse indexer','index_topk 512','The indexer scores compressed blocks of the shared KV cache and keeps the top 512 for attention.',s.pages?'512 scores · '+provenance(true,'groups'):'512 slots · schematic',28)
+    const ix=part(-7.16,0,2.3,1.9,.6,A,'Sparse indexer','index_topk 512','The indexer scores compressed blocks of the shared KV cache and selects up to 512 for attention.',s.pages?'512 scores · '+provenance(true,'groups'):'512 slots · schematic',28)
     for(let i=0;i<96;i+=4)curve([-10.1+Math.floor(i/32)*.3,(i%32-15.5)*.15,0],ix,A,.28,i/96)
     note(-7.16,2.32,'Sparse indexer',A,1.06,-1.5)
     bundle(ix,[-4.15,-.84,0],A,48,2.17,1.5,0,.15)
     sparsePages(true)
-    note(0,1.04,wide?'512 selected groups':'512',A,1.43,-3.42)
-    pick([0,.06,0],[8.2,1.98,7.42],{title:'Selected KV groups',dims:'512 groups',desc:'Pink marks the selected group scores, ordered by slot in the budget.',metric:s.pages?'512 slots · '+provenance(true,'groups'):'512 slots · schematic'})
+    note(0,1.04,wide?'512 index slots':'512',A,1.43,-3.42)
+    pick([0,.06,0],[8.2,1.98,7.42],{title:'Selected KV groups',dims:'512 groups',desc:'The height shows the reported score in each slot. The trace does not identify the original group.',metric:s.pages?'512 slots · '+provenance(true,'groups'):'512 slots · schematic'})
     const read=part(6.9,0,2.1,1.5,.5,A,'Attention read','512 groups','Attention weighs the selected keys and sums their values.',s.attn?'Top '+s.attn.length+' targets on the token tape':'Weights not recorded',18)
     for(let i=0;i<16;i++)pulse(curve([4.17,-.62,(i-7.5)*.45],read,A,.6,i/16),A,4.6,i/16)
     bundle(read,[9.65,0,0],W,20,1.2,.9,0,.1)
@@ -593,7 +649,7 @@ function deepAttention(part,note,wide){
   lens([9.65,0,0],G,10);pick([9.65,0,0],[1,1,1],{title:'Value sum',dims:'Attention output',desc:'The weighted sum of window values returns to the residual.'})
   note(6.9,-.7,'Window read',W,-1.2)
 }
-// View 3 for DeepSeek: where 475.24 GiB lives. Host-RAM Engram, the GPU-resident neural model, and four shared KV sources.
+// View 3 for DeepSeek: where 475.24 GiB lives. Host-RAM Engram, the neural weight budget, and four shared KV sources.
 function memoryDeep(){
   const r=selected(),l=indexLayer(),ids=r.routes[l]??[],{engram,kv}=arch(),xs=[-7.7,0,7.7]
   // Host RAM: the two Engram banks, their gates from this token's lookups.
@@ -602,11 +658,12 @@ function memoryDeep(){
     slab(p,1.1,1.55,.9,W,.82,12)
     if(e)lens([p[0],1.62,0],G,5+12*e.gate,.9)
     tag([p[0],-1.75,.9],'L'+pad(el+1),G,0,-.7,'node')
+    pick(p,[1.4,3.4,2.2],{engram:el,title:'Engram bank · L'+pad(el+1),desc:'This bank reads short token sequences from host memory.',metric:e?'Gate '+coefficient(e.gate):'Unreported'})
   }
   tag([xs[0],1.5,-2],'Host RAM',W,0,.89)
   tag([xs[0],-1.4,2],'188.8 GiB Engram',W,0,-1.04,'node')
-  pick([xs[0],0,0],[4.4,3.4,2.2],{tier:0,title:'Host RAM · Engram',dims:'188.8 GiB · 2 n-gram tables',desc:'Static n-gram knowledge lives in host RAM, so the GPU’s memory stays free for the experts that reason.',metric:engram.map(el=>{const e=r.slices?.[el]?.engram;return 'L'+pad(el+1)+' gate '+(e?e.gate.toFixed(2):'—')}).join(' · ')})
-  // GPU: the neural model. The top plate lights this token's experts at the selected layer.
+  pick([xs[0],0,0],[.42,3.4,2.2],{tier:0,title:'Host RAM · Engram',dims:'188.8 GiB · 2 n-gram tables',desc:'Short token sequences select rows from two tables in host memory.',metric:engram.map(el=>{const e=r.slices?.[el]?.engram;return 'L'+pad(el+1)+' gate '+(e?e.gate.toFixed(2):'—')}).join(' · ')})
+  // Neural weights, independent of physical placement. The top plate lights this token's experts at the selected layer.
   for(let z=0;z<5;z++){
     const y=z*.39-.78,top=z===4
     rect([xs[1],y,0],2.6,1.8,G,.64,1,.029,.2)
@@ -617,9 +674,9 @@ function memoryDeep(){
       else if(i%3===0)dot(p,G,1.8,.22)
     }
   }
-  tag([xs[1],1.5,-2],'GPU',G,0,.89)
+  tag([xs[1],1.5,-2],'Weights',G,0,.89)
   tag([xs[1],-1.4,2],'286.4 GiB neural model',G,0,-1.04,'node')
-  pick([xs[1],0,0],[3.8,2.4,5.4],{tier:1,title:'GPU · neural model',dims:'286.4 GiB · 384 MXFP4 experts per layer',desc:'Attention, routers and every routed expert stay resident on the GPU.',metric:ids.length+' of 384 routed at L'+pad(l+1)})
+  pick([xs[1],0,0],[3.8,2.4,5.4],{tier:1,title:'Neural model',dims:'286.4 GiB · 384 MXFP4 experts per layer',desc:'This is the full neural weight budget. The single-GPU recording does not report per-expert residency.',metric:ids.length+' of 384 routed at L'+pad(l+1)})
   // Shared KV: four source layers serve every other layer across a million tokens.
   for(const [k,s] of kv.entries()){
     const y=-.9+k*.6
@@ -629,7 +686,7 @@ function memoryDeep(){
   for(let j=0;j<72;j++){const a=j*pi/36;dot([xs[2]+2.6*cos(a),-1.2,2.6*sin(a)],A,2.6,.42)}
   tag([xs[2],1.5,-2],'Shared KV',A,0,.89)
   tag([xs[2],-1.4,2],'4 sources · 1M context',A,0,-1.04,'node')
-  pick([xs[2],0,0],[5,2.6,5],{tier:2,title:'Shared KV cache',dims:'4 KV sources · 1M context',desc:'Only four layers write keys and values, 2× compressed before L21. Every other layer reads them through a sliding window or the sparse indexer.',metric:'Sources '+kv.map(s=>'L'+pad(s+1)).join(' · ')})
+  pick([xs[2],0,0],[5,2.6,5],{tier:2,title:'Shared KV cache',dims:'4 KV sources · 1M context',desc:'Four layers publish shared keys and values. Later layers can reuse the latest source through a window or a sparse indexer.',metric:'Sources '+kv.map(s=>'L'+pad(s+1)).join(' · ')})
   // Engram fetches flow into the GPU; the GPU writes and reads the shared cache.
   const gate=Math.max(0,...engram.map(el=>r.slices?.[el]?.engram?.gate??0))
   for(let j=0;j<24;j++){

@@ -108,6 +108,8 @@ Any high-dimensional tensor field (`logits`, `channels[id]`, `surface`, `surface
 - `inputVec` (`hiddenSize ?? 2048` values, `number[] | Q8Blob`) — pre-MoE normalized hidden vector `x` entering the layer's router & experts.
 - **v1.2 Hyper-Connections & Engram (optional):**
   - `mixer` (`16` finite values = `4×4` row-major, `number[] | Q8Blob`) — Sinkhorn-20 stream mixing matrix `H_res`.
+  - In the bundled DeepSeek 1214 recording, `scope` identifies three taps. `hcPre` is the feed-forward read (`attn_pre`). The [1214 implementation](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/1589ebaad349c28fa53ee02584ff0b48c1728522/inference/model.py#L984-L996) computes these weights on the attention side but applies them after attention to form the feed-forward input. The other taps report the residual mix (`mixer = ffn_comb`) and scaled update (`hcPost = ffn_post`). For output stream j, add its scaled update to the sum over i of input residual i times `mixer[4*i+j]`. These coefficients alone cannot reconstruct the missing vectors. The diagram uses one-based stream numbers. Wire indices start at zero.
+  - The bundled Qwen4 recordings omit these taps. The Qwen4 read averages four normalized vectors with separate gates per channel. The diagram shows the operation and dimensions only.
   - `hcPre`, `hcPost` (`4` finite values each, `number[] | Q8Blob`) — 4-stream pre-read / post-write weights.
   - `engram` (`{ gate: number, norm: number, heads: number[8], ngrams: Array<{ n: 2|3|4, text: string, hash: number, norm: number }> }`) — real Host-RAM n-gram lookup receipt.
 - `tiles` (up to `16` tiles per layer, `rows * cols <= 4096`):

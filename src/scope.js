@@ -1,24 +1,36 @@
 // The microscope preserves source coordinates. Unknown samples stay empty.
 let scopeState=null,scopeStack=[],renderedScope=null,field=null,heatBounds,draggingMap=false
-const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||t==='mixer'&&ds()
+const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||['mixer','hcPre','hcPost','qRead','attention'].includes(t)
 const axis=(label,n,id)=>{
   const start=oneBased(scopeState.type)?1:0
   return '<label>'+label+'<input type="number" min="'+start+'" max="'+(n-1+start)+'" id="'+id+'"></label>'
 }
+let returnMarks=null
 function dismissScope(){
   if(!scopeState)return
   scopeState=renderedScope=field=null;scopeStack=[];clearTip()
-  $('#scope').hidden=true;stage.classList.remove('studying');dirty()
+  $('#scope').hidden=true;gl.inert=false;stage.classList.remove('studying');dirty()
 }
 function scopeBack(){
   if(scopeStack.length){
     const child=scopeState
     scopeState=scopeStack.pop()
     if(child.type==='compare'&&scopeState.type==='lookup')endCompare()
+    if(child.type==='lens'&&scopeState.type==='prediction')markLayer(child.meta.returnLayer)
+    if(scopeState.type==='part'&&scopeState.meta.tier!==undefined)markLayer(scopeState.meta.layer)
+    $('#map').focus({preventScroll:true,focusVisible:false})
     alignScope();dirty()
   }
   else if(returnRun&&scopeState.meta.fromRun)resumeStreams()
-  else dismissScope()
+  else{
+    if(hcView(scopeState.type)&&!scopeState.meta.band&&view===1&&!micro){
+      const {type,i}=scopeState
+      hcFocus={title:hcTitle(type,i),slot:i,layer,source}
+    }
+    returnMarks=hcMarks(scopeState)
+    dismissScope()
+    gl.focus({preventScroll:true,focusVisible:false})
+  }
 }
 function alignScope(){
   if(scopeState.type==='series'&&scopeState.meta.l!==layer&&scopeState.meta.type!=='residual'){
@@ -30,6 +42,10 @@ function alignScope(){
     return
   }
   if(['lens','compare'].includes(scopeState.type)){if(scopeState.type==='compare'&&scopeState.i!==layer)ribbonGlide={from:scopeState.i,t:performance.now()};scopeState.i=layer;return}
+  // A diagram of a specific component can't follow the spine into a different kind of layer.
+  if(scopeState.type==='part'&&scopeState.meta.layer!==layer){dismissScope();return}
+  if(ds()&&['pages','attention'].includes(scopeState.type)&&!isSparse()){dismissScope();return}
+  if(scopeState.type==='attention'&&!slice().attn?.length){scopeBack();return}
   if(['surface','pages'].includes(scopeState.type)&&!ds()){
     const type=isSparse()?'pages':'surface'
     if(type!==scopeState.type){scopeState.type=type;scopeState.i=0;scopeState.mag=1}
@@ -38,15 +54,20 @@ function alignScope(){
 function inspectPoint(type,i=0,meta={},nested=false){
   if(!nested)scopeStack=[]
   else if(scopeState)scopeStack.push(scopeState)
+  const entering=!scopeState&&hcView(type)&&!tour&&view===1&&!micro
+  hcFocus=null
+  if(!scopeState)all('.hcLandmark').forEach(el=>el.remove())
   clearTip();bioPlay=null
-  scopeState={type,i,meta,locked:type==='receipt'||type==='lookup',mag:['gate','up','down','input','router'].includes(type)?32:1}
+  $('#readout').scrollTop=0
+  scopeState={type,i,meta,locked:['receipt','lookup','mixer','hcPre','hcPost','qRead','part','attention','routes','tree'].includes(type),mag:['gate','up','down','input','router'].includes(type)?32:1}
+  scopeState.entering=entering
   // Picks use the native capture coordinates, even when playback shows the pooled sheet.
   if(type==='surface')scopeState.n=statePlane().n
   // A lens or ribbon opened on a layer moves the whole page there, so spine and inspector agree.
   if(['lens','compare'].includes(type)&&i>=0&&i!==layer)markLayer(i)
-  $('#scope').hidden=false;stage.classList.add('studying')
+  $('#scope').hidden=false;gl.inert=true;stage.classList.add('studying')
   // Auto-advancing chapters must not move keyboard focus away from the surrounding page.
-  if(!query.has('embed')||document.hasFocus())$('#map').focus({preventScroll:true})
+  if(!query.has('embed')||document.hasFocus())$('#map').focus({preventScroll:true,focusVisible:false})
   dirty()
 }
 function openHit(h){
@@ -60,19 +81,18 @@ function openHit(h){
   if(h.id!==undefined)return inspectPoint('routes',h.id)
   const t=h.title
   if(t==='Input token'||t==='Embedding'||t==='Embedding & PLE')return inspectPoint('lookup',t==='Input token'?0:1,{fromRun:h.fromRun})
-  if(t==='LM head')return selected()?.logitLens?inspectPoint('lens',source.layers.length-1,{fromRun:h.fromRun}):inspectPoint('residual',0,h)
+  if((t==='LM head'||t==='Cert-LM')&&selected()?.logitLens)return inspectPoint('lens',source.layers.length-1,{fromRun:h.fromRun})
+  if(t==='Output token'||t==='LM head'||t==='Cert-LM')return inspectPoint('prediction',0,h)
   const matrix={'Gate projection':'gate','Up projection':'up','Down projection':'down','Input vector':'input'}
   if(matrix[t])return inspectPoint(matrix[t],-1)
   if(h.engram!==undefined)return openEngram(h.engram)
   if(t==='Engram lookup')return openEngram(layer)
+  if(/^Gated stream/.test(t))return inspectPoint('qRead',h.slot)
   if(t==='Stream mixer')return inspectPoint('mixer',h.slot??0)
-  if(t==='HC write'||/^HC stream/.test(t))return inspectPoint('mixer',(h.slot??0)*5)
-  if(view===3&&ds()){
-    if(h.tier===0)return openEngram(layer)
-    if(h.tier===1)return inspectPoint('routes',route()[0]??0)
-    const kv=arch().kv
-    setLayer(kv.filter(l=>l<=layer).at(-1)??kv[0]);return dive('state')
-  }
+  if(t==='HC write')return inspectPoint('hcPost',h.slot)
+  if(/^HC stream/.test(t))return inspectPoint('hcPre',h.slot)
+  if(t==='Attention read'&&slice().attn?.length)return inspectPoint('attention')
+  if(view===3&&ds())return inspectPoint('part',1,{title:t,tier:h.tier,layer})
   if(view===3&&!tiers)return inspectPoint('receipt',h.tier??0,h)
   if(view===3){
     const plane=stateOf(selected())?.tiers,code='NRG'[h.tier]
@@ -80,13 +100,12 @@ function openHit(h){
     const first=route().find(inTier)??Array.from({length:source.experts},(_,e)=>e).find(inTier)
     inspectPoint('residency',first??0,h);scopeState.locked=true;return
   }
-  if(t==='Router'||t==='Router share')return inspectPoint('routes',Math.max(0,route()[rank]??0))
-  if(t==='Recurrent state'||/Decay|Write gate|Readout/.test(t)){const n=statePlane().n;return inspectPoint('surface',n/2*n+n/2,h)}
+  if(t==='Router')return inspectPoint('routes',Math.max(0,route()[rank]??0))
+  if(t==='Recurrent state'){const n=statePlane().n;return inspectPoint('surface',n/2*n+n/2,h)}
   if(t==='SiLU(gate) ⊙ up')return inspectPoint('channels',0)
-  if(/Indexer|Selected KV|Context groups|^Sparse indexer$|^KV source$/.test(t))return inspectPoint('pages',0,h)
+  if(t==='Selected KV groups')return inspectPoint('pages',0,h)
   if(/Draft model/.test(t)&&activeTree().parents)return inspectPoint('tree',0)
-  if(/Cert-LM|Output token/.test(t))return inspectPoint('residual',0,h)
-  inspectPoint('part',0,h)
+  inspectPoint('part',1,{title:t,slot:h.slot,layer})
 }
 const stepTitle=()=>showText(selected().text??'#'+selected().token).slice(0,24)
 function ssExperiment(a){
@@ -123,7 +142,10 @@ function dataField(){
   if(type==='bio')return bioField()
   if(type==='lens')return lensField()
   if(type==='engram')return engramField()
-  if(type==='mixer'&&ds())return mixerField()
+  if(type==='mixer')return mixerField()
+  if(hcView(type))return streamField(type)
+  if(type==='part')return lessonField(meta)
+  if(type==='attention'||type==='prediction')return distributionField(type)
   if(type==='routes'&&s.logits)return {...logitField(),current}
   if(type==='journey'){
     const N=source.layers.length
@@ -145,8 +167,7 @@ function dataField(){
     return {...result('SwiGLU channels','The gate controls how much of the up projection reaches the output. Each signed product feeds one column of the down projection.',cw,Math.ceil(M/cw),i=>a.values[i],a.measured?status:'Worked example',['Channel']),...a,count:M}
   }
   if(type==='residual')return result(activePreset&&sourceKind==='file'?'Final residual':'Residual samples','Each bar is one reported sample of the token representation. These 64 values cannot reconstruct the intermediate layers.',8,8,i=>r.vector?.[i],r.vector?status:'Unreported',['Bin'])
-  if(type==='pages')return result('Sparse attention','The indexer selects groups before the attention read. Slot numbers refer to the selection budget. Recovering the original context positions requires group IDs.',32,16,i=>s.pages?.[i],s.pages?status:'Budget only',['Slot'])
-  if(type==='mixer')return result('Stream mixer','One coefficient tells the mixer how strongly an input stream contributes to an output stream.',4,4,i=>s.mixer?.[i],s.mixer?status:'Shape only',['From','To'])
+  if(type==='pages')return result('Indexer slots','A slot holds a group score. The 512 slots describe capacity. Without group IDs you cannot map a score to a token or infer how many groups were used.',32,16,i=>s.pages?.[i],s.pages?status:'Budget only',['Slot'])
   if(type==='residency'||type==='routes'){
     const ids=route(),w=r.weights?.[layer],tier=stateOf(r)?.tiers
     const {cols:side,rows:tall}=arch()
@@ -187,11 +208,7 @@ function dataField(){
     const desc={gate:'This row forms a gate by taking a dot product with the input. SiLU then turns that gate into a signed scale.',up:'This row projects the input onto one intermediate feature. The matching gate scales it.',down:'One row sums the gated features to produce a single output coordinate.',router:'One row scores one expert against all '+Hn+' input features. The routing share comes later, after selection.',input:'These are the input coordinates to this layer’s routing step. The final residual samples belong to a different location.'}[type]
     return {...result(type==='input'?'Router input':'W_'+type,desc,dims[1],dims[0],i=>found.get(i),found.size?status+' · Sparse':'Shape only'),found,ffn}
   }
-  // Structural views avoid borrowing an unrelated activation when the tensor is absent.
-  const t=meta.title??'Layer',q=isSparse()
-  const n=/Query/.test(t)?16:/Key|Value projection/.test(t)&&q?2:/Value projection|Gates/.test(t)?32:/Key/.test(t)?16:/stream|merge/i.test(t)?4:1
-  const size=/Embedding|token|Residual|Output projection|merge/i.test(t)?H:n>1?q?256:128:1
-  return result(t,meta.desc??'',size===H?64:size,size===H?Math.ceil(H/64)*n:n,()=>undefined,'Architecture',['Row','Col'])
+  throw new Error('Unknown inspector '+type)
 }
 function canvas2d(el){
   const w=el.clientWidth,h=el.clientHeight,s=stageSize.ratio
@@ -239,13 +256,15 @@ function drawScope(){
   ss.title=f.sections?.[ss.i]?.title??f.name
   $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
-  const key=[ss.type,f.width,f.height,!!f.tile].join()
+  const key=[ss.type,f.width,f.height,!!f.tile,f.sections?.map(d=>d.name)].join()
   if(axes.dataset.key!==key){
     $('#map').style.cursor='';$('#map').title=''
     axes.dataset.key=key
     axes.innerHTML=f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex')+axis(f.labels[1],f.width,'columnIndex'))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
   }
+  hcDiagram(ss.type)
   renderSample()
+  if(ss.entering){ss.entering=false;unfoldHC(hcMarks(ss),false)}
 }
 function renderSample(){
   const f=field,ss=scopeState,i=ss.i,v=f.get(i),kind=ss.type
@@ -253,16 +272,19 @@ function renderSample(){
   const r=selected(),j=route().indexOf(i)
   const setIndex=(sel,n)=>{const e=$(sel);if(e&&document.activeElement!==e)e.value=n}
   const offset=oneBased(kind)?1:0
-  setIndex('#sample',i+offset);setIndex('#rowIndex',row+(f.tile?0:offset));setIndex('#columnIndex',col+(f.tile?0:offset))
+  const band=ss.meta.band
+  setIndex('#sample',i+offset);setIndex('#rowIndex',band==='column'?'':row+(f.tile?0:offset));setIndex('#columnIndex',band==='row'?'':col+(f.tile?0:offset))
   if($('#magnify'))txt('#magnify',ss.mag+'×')
   const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
   txt('#context',(kind==='tree'||kind==='residual'?stepTitle():f.current)+'  /  '+detail)
   txt('#quantity',f.name)
   let value=signed(v),lines=[],links=[]
-  const add=(action,label,unavailable='')=>links.push('<button data-action="'+action+'"'+(unavailable?' disabled title="'+esc(unavailable)+'"':'')+'>'+esc(label)+glyph('out')+'</button>')
+  const add=(action,label,unavailable='')=>links.push('<button data-action="'+action+'"'+(unavailable?' disabled title="'+esc(unavailable)+'"':'')+'>'+esc(label)+glyph('right')+'</button>')
   $('#experiment').hidden=kind!=='surface'||f.measured
   $('#profile').hidden=f.profile===null
-  if(kind==='series'){
+  if(kind==='part'||kind==='attention'||kind==='prediction'){
+    ({value,lines}=f.read(i,add))
+  }else if(kind==='series'){
     const m=ss.meta,h=f.run[i],probe=compare?.b
     txt('#context',f.current)
     value=Number.isFinite(v)?signed(v):'No sample'
@@ -331,17 +353,11 @@ function renderSample(){
       lines=['Norm '+e.norm.toFixed(3)+'  ·  '+e.ngrams.length+' n-grams  ·  8 heads']
       if(gm)lines.push(gm.n+'-gram  “'+showText(gm.text)+'”','Row '+(Number.isSafeInteger(gm.hash)?gm.hash.toLocaleString('en-US'):'unreported')+' of 384M  ·  norm '+(finite(gm.norm)?gm.norm.toFixed(3):'—'))
       lines.push('Strongest head H'+(hi+1)+'  '+e.heads[hi].toFixed(3))
-    }else lines=['This layer has no Engram bank.']
+    }else lines=[arch().engram.includes(layer)?'No lookup was recorded on this step.':'This layer has no Engram bank.']
     for(const l of arch().engram)if(l!==layer)add('engram'+l,'Engram L'+pad(l+1))
     add('layer3d','L'+pad(layer+1)+' in 3D')
-  }else if(kind==='mixer'&&f.custom){
-    const r0=Math.floor(i/4),c0=i%4,m=f.m
-    txt('#context',f.current+'  /  Stream '+(r0+1)+' into '+(c0+1))
-    value=m?'H['+(r0+1)+', '+(c0+1)+']  '+m[i].toFixed(4):'Unreported'
-    if(m)lines=['Row '+(r0+1)+' sum  '+f.rowSum(r0).toFixed(4)+'  ·  column '+(c0+1)+' sum  '+f.colSum(c0).toFixed(4),
-      'Pre-read S'+(r0+1)+'  '+(f.pre?f.pre[r0].toFixed(3):'—')+'  ·  post-write S'+(c0+1)+'  '+(f.post?f.post[c0].toFixed(3):'—'),
-      'Largest |column − 1|  '+f.colWorst.toExponential(1)+'  ·  |row − 1|  '+f.rowWorst.toFixed(3)]
-    add('layer3d','L'+pad(layer+1)+' in 3D')
+  }else if(hcView(kind)){
+    value=showHC(f,ss,add,lines)
   }else if(kind==='routes'&&f.v){
     const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch(),hasNext=K<E
     value='E'+pad(i,3)+' · '+(deep?'score ':'logit ')+f.v[i].toFixed(3)
@@ -351,7 +367,8 @@ function renderSample(){
     if(j<0&&hasNext)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
     else if(deep)lines.push('Output weights use normalized √softplus × 1.5')
     add('bio','Follow E'+pad(i,3));add('expert','Open expert',j>=0?'':'Outside the selected experts')
-    add('router','W_router tile',tileFor('router',undefined)?'':'No router tile on this step')
+    const tile=tileFor('router',undefined)
+    add('router','W_router tile',!tile?'No router tile on this step':i<tile.row0||i>=tile.row0+tile.rows?'This expert falls outside the recorded tile':'')
   }else if(f.tile){
     const t=f.tile,R=t.row0+row,C=t.col0+col,term=f.term(i),x=f.type==='down'?f.s.channels?.[f.owner]?.[C]:f.s.inputVec?.[C]
     const terms=many(t.cols,c=>f.term(row*t.cols+c)),rowSum=terms.every(Number.isFinite)?terms.reduce((a,b)=>a+b,0).toFixed(5):'—'
@@ -363,7 +380,7 @@ function renderSample(){
       L('= contribution',finite(Math.abs(term))?term.toFixed(6):'—'),
       'Row '+(f.type==='router'?'E'+pad(R,3):R)+' tile sum  '+rowSum+'  ·  '+t.cols+' of '+(f.type==='down'?arch().Mn:arch().Hn)]
     $('#why').textContent=f.desc+' '+(Number.isFinite(term)?term===0?'This term contributes zero.':term>0?'Here the product is positive, so this term pushes '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' up.':'Here the product is negative, so this term pulls '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' down.':'')
-    if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes','Router logits')}
+    if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes',ds()?'Router scores':'Router logits')}
     else add('channel','Channel '+(f.type==='down'?C:R))
   }else if(kind==='input'&&f.sample){
     lines=['Input x['+i+']  ·  '+arch().Hn+' coordinates']
@@ -401,7 +418,11 @@ function renderSample(){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
     if(!f.measured&&Number.isFinite(f.gate?.[i])&&Number.isFinite(f.up?.[i]))lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
     lines.push(rank===SH()&&ds()?'Shared expert · always on':(rank===SH()?'Shared gate ':ds()?'Output weight ':'Route share ')+weightLabel(weightOf(rank)))
-    add('gate','W_gate');add('up','W_up');add('down','W_down')
+    for(const type of ['gate','up','down']){
+      const t=tileFor(type,rank===SH()?'shared':route()[rank]),down=type==='down'
+      const start=t&&(down?t.col0:t.row0)
+      add(type,'W_'+type,t&&(i<start||i>=start+(down?t.cols:t.rows))?'This channel falls outside the recorded tile':'')
+    }
   }else if(kind==='routes'||kind==='residency'){
     const tier=({G:'GPU',R:'Host RAM',N:'NVMe'})[stateOf(r)?.tiers[layer*source.experts+i]]
     const share=r.weights?.[layer]?.[j]
@@ -428,20 +449,23 @@ function renderSample(){
     lines=[f.name+'['+row+', '+col+']',f.found.size+' supplied / '+(f.width*f.height).toLocaleString('en-US')]
     if(f.found.size)add('next','Next sample')
     if(f.ffn)add('channel','Channel '+(kind==='down'?col:row))
-    if(!f.found.size)lines.push('No weights sampled for this matrix.')
+    if(!f.found.size)lines.push(kind==='input'?'Input vector unreported.':'No weights sampled for this matrix.')
     if(kind!=='input')add('example','Try a dot product')
-  }else if(kind==='part'){
-    value=ss.meta.dims??'Architecture'
-    lines=[ss.meta.metric??'', 'Index '+i+' · schematic']
-    if(rich3d())add('route','Token route')
-  }else if(kind==='pages')lines=['Slot '+i+' of 0–511',ds()?'Index top-k 512 of the shared KV':'4 entries per group']
+  }else if(kind==='pages'){
+    lines=['Slot '+i+' of 0–511',ds()?'Up to 512 shared KV groups':'4 entries per group']
+    if(slice().attn?.length)add('targets','Attention by position')
+  }
   else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(rich3d())add('route','Token route')}
   else lines=['Stream '+(row+1)+' → '+(col+1)]
-  if((['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
+  if((hcView(kind)&&!ss.meta.band&&Number.isFinite(v))||(['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
   if(f.sample&&playing)add('capture','Inspect sample')
   const held=!playing&&!f.sample&&['gate','up','down'].includes(kind)&&matrixSample(kind,r,true)
   if(held&&held!==r)add('held','Inspect held step '+held.seq)
   if(f.sections){
+    if(kind==='part'){
+      txt('#proven',i===1?f.origin:'Architecture')
+      $('#proven').dataset.kind=provKind(i===1?f.origin:'Architecture')
+    }
     ss.title=f.sections[i].title??f.sections[i].name
     all('#axes [data-turn]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.turn===i)))
   }
@@ -456,13 +480,28 @@ function renderSample(){
     actions.dataset.key=markup;actions.innerHTML=markup
     if(focus)Array.from(actions.children).find(b=>b.dataset.action===focus)?.focus({preventScroll:true})
   }
+  if(hcView(kind)){
+    syncHCTour(ss)
+    $('#map').setAttribute('aria-label',f.name+'. '+value+'. Use arrow keys to change selection.')
+  }
   renderGrid()
+  // One brief transition per deliberate change, never on a playback tick.
+  if(!reduced&&!capture&&['part','hcPre','mixer','hcPost','qRead'].includes(kind)&&ss.lastPick!==i){
+    if(ss.lastPick!==undefined||ss.meta.from!==undefined||ss.meta.to!==undefined){
+      for(const id of ['#map','#readout']){
+        const el=$(id)
+        el.studyMotion?.cancel()
+        el.studyMotion=el.animate([{opacity:.65,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'})
+      }
+    }
+    ss.lastPick=i
+  }
 }
 function renderGrid(){
   const [g,w,h]=canvas2d($('#map')),[p,pw,ph]=canvas2d($('#profile'))
   if(field.custom){
     // Custom views lay out their own scene inside a quiet margin and register their own hit regions.
-    const m=20;g.save();g.translate(m,m);field.draw(g,w-2*m,h-2*m,field);g.restore()
+    const m=hcView(scopeState.type)&&w<420?8:20;field.margin=m;g.save();g.translate(m,m);field.draw(g,w-2*m,h-2*m,field);g.restore()
     field.hits=field.hits?.map(([a,b,c,d,k])=>[a+m,b+m,c+m,d+m,k])
     heatBounds=null
     if(field.profile&&pw&&ph)field.profile(p,pw,ph)
@@ -579,13 +618,14 @@ function scopeControls(){
       if(k===undefined&&field.paths){
         const g=map.getContext('2d')
         g.save();g.resetTransform();g.lineWidth=12
-        k=field.paths.find(([path])=>g.isPointInStroke(path,x-20,y-20))?.[1]
+        k=field.paths.find(([path])=>g.isPointInStroke(path,x-field.margin,y-field.margin))?.[1]
         g.restore()
       }
       if(k===undefined)return
       if(k.layer!==undefined){if(commit){setLayer(k.layer);dive('state')}return}
       if(k.step){if(commit){const pos=rows.indexOf(k.step);if(pos>=0)seek(pos)}return}
-      if(k!==scopeState.i){
+      if(k!==scopeState.i||scopeState.meta.band){
+        delete scopeState.meta.band
         scopeState.i=k;renderSample()
         if(scopeState.type==='routes')field.activate?.(k)
       }
@@ -606,7 +646,8 @@ function scopeControls(){
     if(scopeState.type==='routes'||scopeState.type==='residency'){hoverExpert=k;highlight()}
     renderSample()
   }
-  map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true);if(flight&&scopeState?.type==='journey')pause()}
+  map.onblur=()=>map.classList.remove('keyFocus')
+  map.onpointerdown=e=>{map.classList.remove('keyFocus');map.setPointerCapture(e.pointerId);draggingMap=true;select(e,true);if(flight&&scopeState?.type==='journey')pause()}
   map.onpointermove=e=>{
     if(scopeState?.type==='lookup'&&scopeState===renderedScope){lookupPick(e,false);return}
     if(field?.sections&&scopeState===renderedScope){
@@ -680,6 +721,7 @@ function scopeControls(){
   map.onkeydown=e=>{
     // The canvas gets focus before the new field's first paint. Let Escape reach the global handler.
     if(!field||!scopeState||scopeState!==renderedScope)return
+    $('#map').classList.add('keyFocus')
     if(scopeState?.type==='lookup'&&scopeState===renderedScope&&lookupKeys(e)){e.preventDefault();e.stopPropagation();return}
     if(e.key==='Enter'&&field.activate){
       e.preventDefault();e.stopPropagation();field.activate(scopeState.i);return
@@ -687,12 +729,30 @@ function scopeControls(){
     const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-field.width,ArrowDown:field.width,PageUp:-field.visible,PageDown:field.visible,Home:-field.count,End:field.count}[e.key]
     if(!d)return
     e.preventDefault();e.stopPropagation()
+    if(scopeState.type==='mixer'&&e.key.startsWith('Arrow')){
+      const {band}=scopeState.meta
+      if(band&&(band==='column')===(Math.abs(d)===4)){
+        delete scopeState.meta.band
+        if(d<0)scopeState.i+=3*Math.abs(d)
+        renderSample();return
+      }
+      const next=scopeState.i+d
+      if(next<0||next>=field.width*field.height)return
+      if(Math.abs(d)===1&&Math.floor(next/field.width)!==Math.floor(scopeState.i/field.width))return
+    }
+    if(!e.key.startsWith('Arrow'))delete scopeState.meta.band
     scopeState.i=cap(scopeState.i+d,0,(field.count??field.width*field.height)-1);renderSample()
     if(['compare','lens','routes'].includes(scopeState.type))field.activate?.(scopeState.i)
   }
   $('#axes').onchange=e=>{
+    if(e.target.value===''){
+      e.target.value=scopeState.meta.band?'' : (e.target.id==='columnIndex'?scopeState.i%field.width:e.target.id==='rowIndex'?Math.floor(scopeState.i/field.width):scopeState.i)+Number(e.target.min)
+      return
+    }
+    if(scopeState.meta.band===(e.target.id==='columnIndex'?'row':'column'))delete scopeState.meta.band
     const offset=+e.target.min,v=cap(Math.floor(+e.target.value),offset,+e.target.max)-offset
-    if(field.custom){scopeState.i=v;e.target.value=v+offset;renderSample();if(scopeState.type!=='match')field.activate?.(v);return}
+    if(field.custom&&field.labels?.length===1){scopeState.i=v;e.target.value=v+offset;renderSample();if(scopeState.type!=='match')field.activate?.(v);return}
+    e.target.value=v+offset
     scopeState.i=e.target.id==='sample'?v:e.target.id==='rowIndex'?v*field.width+scopeState.i%field.width:Math.floor(scopeState.i/field.width)*field.width+v
     e.target.value=v+offset;renderSample()
   }
@@ -715,7 +775,13 @@ function scopeControls(){
       seek(k)
       if(action==='capture')return
     }
-    if(action==='first'){setLayer(0,true)}
+    if(hcView(action))followHC(action)
+    else if(action==='sourceStream'){
+      const slot=scopeState.type==='qRead'?i:i>>2
+      if(scopeStack.at(-1)?.meta.title==='Incoming stream '+(slot+1))scopeBack()
+      else inspectPoint('part',1,{title:'Incoming stream '+(slot+1),slot,layer},true)
+    }
+    else if(action==='first'){setLayer(0,true)}
     else if(action==='map-route'){inspectPoint('journey',layer,{},true)}
     else if(action==='ledger'){
       $('#receipts').click()
@@ -738,13 +804,21 @@ function scopeControls(){
     else if(action==='open3d'){const l=i;dismissScope();setLayer(l,true)}
     else if(action==='layer3d'){const l=layer;dismissScope();setLayer(l,true)}
     else if(action.startsWith('engram'))openEngram(+action.slice(6))
+    else if(action.startsWith('kvSource')){
+      inspectPoint('pages',0,{},true)
+      markLayer(+action.slice(8))
+    }
     else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare={b:a,read:readText(a)};seek(k)}else toast('Pinned step has left the live buffer')}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
     else if(action==='bioplay'){pause();bioPlay=bioPlay?null:{t:0};renderSample()}
     else if(action==='bio')openBio(layer,type==='router'?field.tile.row0+Math.floor(i/field.width):i,true)
     else if(action==='follow-id'){const n=field.width,id=selected().routes[i%n]?.[Math.floor(i/n)];openBio(i%n,id,true)}
-    else if(action==='routes'){scopeBack();if(scopeState?.type!=='routes')inspectPoint('routes',Math.max(0,route()[0]??0),{},!!scopeState)}
+    else if(action==='routes'){
+      const id=field.tile.row0+Math.floor(i/field.width)
+      if(scopeStack.at(-1)?.type==='routes'){scopeBack();scopeState.i=id}
+      else inspectPoint('routes',id,{},true)
+    }
     else if(action==='example'){inspectPoint('example',0,{},true);Object.assign(scopeState,{x:[.4,-1.5,.25,.8],w:[1,.5,-1.5,.25]})}
     else if(['lower','raise','zero'].includes(action)){scopeState.w[i]=action==='zero'?0:scopeState.w[i]+(action==='raise'?.25:-.25);renderSample()}
     else if(action==='follow'){dismissScope();traceToken()}
@@ -759,12 +833,22 @@ function scopeControls(){
     else if(action==='parent'){scopeState.i=field.tree.parents[i];renderSample()}
     else if(action==='next'){const keys=[...field.found.keys()];scopeState.i=keys[(keys.indexOf(i)+1)%keys.length];renderSample()}
     else if(action==='expert'){const id=type==='bio'?scopeState.meta.e:i,n=route().indexOf(id);if(n>=0)dive('expert',n)}
-    else if(action==='route')inspectPoint('routes',route()[0]??0,{},true)
+    else if(action==='route')inspectPoint('journey',layer,{},true)
+    else if(action==='scores')inspectPoint('routes',route()[rank]??route()[0]??0,{},true)
+    else if(action==='stateGrid')inspectPoint('surface',0,{},true)
+    else if(action==='groups'||action==='targets'){
+      const next=action==='groups'?'pages':'attention'
+      if(scopeStack.at(-1)?.type===next)scopeBack()
+      else inspectPoint(next,0,{},true)
+    }
+    else if(action==='bins')inspectPoint('residual',0,{},true)
+    else if(action==='outputLens')inspectPoint('lens',source.layers.length-1,{returnLayer:layer},true)
+    else if(action==='inside')dive('state')
     else if(action==='channel'){
       const j=field.tile?field.tile[type==='down'?'col0':'row0']+(type==='down'?i%field.width:Math.floor(i/field.width)):type==='down'?i%arch().M:Math.floor(i/arch().H)
       if(scopeStack.at(-1)?.type==='channels'){scopeBack();scopeState.i=j}
       else inspectPoint('channels',j,{},true)
-    }else if(action==='router'&&type==='routes'){const t=tileFor('router',undefined);inspectPoint('router',t&&!(i>=t.row0&&i<t.row0+t.rows)?-1:i*arch().H+(t?t.col0:0),{},true)}
+    }else if(action==='router'&&type==='routes')inspectPoint('router',i*arch().H+(tileFor('router',undefined)?.col0??0),{},true)
     else inspectPoint(action,action==='down'?i:i*arch().H,{},true)
   }
 }

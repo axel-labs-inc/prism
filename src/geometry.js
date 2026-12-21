@@ -250,7 +250,7 @@ function backbone(){
   lens(left,G,11);lens(right,A,10)
   const lookup=lookupToken()
   pick(left,[1,1,1],{title:'Input token',desc:'The vocabulary ID selects one learned row in the embedding table.',metric:showText(lookup.text)+(lookup.id==null?'':' · ID '+lookup.id)})
-  pick(right,[1,1,1],{title:'Output token',desc:'The next recorded step can differ from the highest-scoring prediction.',metric:showText(rows[at+1]?.text)})
+  pick(right,[1,1,1],{title:'Output token',desc:writes()?'The token written at this step becomes the input for the next step.':'The recording identifies this token at the selected step.',metric:tokenLabel(selected())})
   if(flight&&switches.fibers){
     // Merge into the residual at every boundary. No direct expert-to-expert transfer.
     for(let l=0;l<40;l++){
@@ -325,10 +325,10 @@ function backbone(){
   if(pose!==1){
     const mobile=stageSize.w<600
     tag(left,(writes()?showText(readText()):tokenLabel(selected())).slice(0,12),G,-.12,-1.31,'input')
-    tag(right,showText(writes()?selected().text:selected().probs?.[0]?.text??rows[at+1]?.text).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
+    tag(right,tokenLabel(selected()).slice(0,12),A,mobile?.68:1.31,mobile?-2.74:-2.16,'output')
     tag([plate(focus),lift(focus)+g.h+.03,-g.d+.01],layerName(focus,mobile),G,0,.86)
-    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45,g.deep&&!capture?'embedding':'')
-    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94,g.deep&&!capture?'lm':'')
+    tag([port,1.85,-1.28],g.deep?mobile?'Embed':'Embedding':mobile?'PLE':'Embedding · PLE',W,-.92,1.45,!capture?'embedding':'')
+    tag([headX,1.67,-1.1],g.deep?'LM head':'Cert-LM',A,.27,.94,!capture?'lm':'')
     if(!mobile&&switches.tree&&activeTree().parents)tag([right[0]+2,0,0],simulation()?'M-007 v3':'Verify',G,.64,1.73)
   }
   opacity=1

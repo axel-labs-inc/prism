@@ -33,7 +33,7 @@ function zoomHeading(){
   const sub=!micro?(q?'QSA · 16 Q / 2 KV · 512 groups':'GDN · 128 × 128 state · 4 streams')+'  /  '+(route().length?'8 routed + 1 shared':'Route unavailable'):
     micro==='expert'?(rank===8?'BF16':'FP8')+'  /  2,048 → 512 → 2,048':
     micro==='router'?s.logits?'256 logits   →   Softmax   →   Top 8   →   Normalize':gridScores()?'256 scores   →   Top 8':'Top 8 by recorded share   /   248 excluded · schematic, no logits':
-    q?(s.attn?'Real attention beams on the token tape':'511K context example')+'   /   512 groups × 4 entries   /   16 Q · 2 KV':plane?.block?'32 × 32 block-avg · 32 value heads':'128 × 128 · 32 value heads'
+    q?(s.attn?'Attention beams on the token tape':'Attention weights unavailable')+'   /   512 groups × 4 entries   /   16 Q · 2 KV':plane?.block?'32 × 32 block-avg · 32 value heads':'128 × 128 · 32 value heads'
   // One provenance badge per micro view: real tensors say so, simulated ones say so, absent ones are worked examples.
   const prov=!micro?q?provenance(!!s.pages||simulation(),'groups'):provenance(plane?.measured,'state'):
     micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'logits'):q?provenance(!!s.pages,'groups'):provenance(plane?.measured,'state')
@@ -129,7 +129,7 @@ function camera(){
   const sy=view===2?10.4:view===3?11.4:view===0&&pose===1?7.2:mix(11.65,10,u)
   const fw=w-inset.r,fh=h-inset.t-inset.b
   const scale=Math.min(fw*(small?.96:.95)/sx,fh*(film?.72:small?.72:.76)/sy)*zoom
-  const shift=fh*(film?.072:view===1?small?.043:.062:.039)
+  const shift=fh*(film?.072:view===1?small?.043:.062:.039)+(small&&ds()&&!film?31*u*(1-v):0)
   let cx=fw/2+panX,cy=inset.t+fh/2+shift+panY,D=54,tg=[0,0,0],sc=scale
   // The 4-stream stage takes over the framing by weight: look-at target, distance and scale all blend toward it.
   if(stageCam){const c=stageCamera(scale,cx,cy);cx=c.cx;cy=c.cy;D=c.D;tg=c.T;sc=c.scale}
@@ -235,7 +235,7 @@ function deepHeading(l,cmp,sharp){
       (source.model.match(/(\d{4})$/)?.[1]??'Flash')+'   /   '+source.layers.length+' layers   /   '+En+' '+routed+' experts   /   '+kv.length+' KV sources   /   '+engram.length+' Engram banks',
     'L'+pad(l+1)+'  /  '+unit+'  /  '+(route().length?K6+' of '+En+' experts':'route unavailable'),
     selected().parents?'Reported tree · N = '+selected().parents.length:'Tree unavailable',
-    '286.4 GiB GPU   /   188.8 GiB host RAM   /   '+kv.length+' KV sources · 1M context'][view]
+    '286.4 GiB neural weights   /   188.8 GiB host RAM   /   '+kv.length+' KV sources · 1M context'][view]
   return {t,s}
 }
 function deepLegend(k){
@@ -244,11 +244,11 @@ function deepLegend(k){
 }
 function deepZoom(q,s,id){
   const {Hn,Mn,En,K,routed}=arch(),k=source.layers[layer],kvs=k.startsWith('KVS'),eng=arch().engram.includes(layer)
-  const sub=!micro?(kvs?'KV source · indexer 512 · '+(layer<arch().boundary?'2×':'1×')+' KV':k==='IDX'?'Sparse indexer · 512 of shared KV':eng?'Engram · window 128 · 4 streams':'Window 128 · 4 HC streams')+'  /  '+(route().length?K+' routed + 1 shared':'Route unavailable'):
+  const sub=!micro&&stageSize.w<=1366?(kvs?'Indexer 512':k==='IDX'?'Shared KV':eng?'Engram · 128':'Window 128')+(stageSize.w<=1160&&stageSize.w>940?'':'  /  '+(route().length?K+' + 1 experts':'Route unavailable')):!micro?(kvs?'KV source · indexer 512 · '+(layer<arch().boundary?'2×':'1×')+' KV':k==='IDX'?'Sparse indexer · 512 of shared KV':eng?'Engram · window 128 · 4 streams':'Window 128 · 4 HC streams')+'  /  '+(route().length?K+' routed + 1 shared':'Route unavailable'):
     micro==='expert'?(rank===SH()?'Shared':routed)+'  /  '+Hn+' → '+Mn+' → '+Hn:
     micro==='router'?s.logits?En+' scores (√softplus + bias)   →   Top '+K+'   →   Unbiased × 1.5':'Top '+K+' by recorded share   /   '+(source.experts-K)+' excluded · schematic, no logits':
     q?(s.attn?realGPU()?'Real attention beams':'Attention beams':'Indexer budget')+'   /   512 groups   /   shared KV':'128-token window   /   shared KV   /   schematic'
-  const prov=!micro?q?provenance(!!s.pages,'groups'):'Architecture':micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'logits'):q?provenance(!!s.pages,'groups'):'Architecture'
+  const prov=!micro?q?provenance(!!s.pages,'groups'):'Architecture':micro==='expert'?provenance(!!s.channels?.[id],'channels'):micro==='router'?provenance(!!s.logits,'scores'):q?s.pages?provenance(true,'groups'):'Budget only':'Architecture'
   if(view!==1)return
   txt('h1',micro?micro==='expert'?'SwiGLU expert':micro==='router'?'Expert selection':q?'Sparse indexer':'Sliding window':DEEP_NAMES[k]??k)
   html('#subtitle',ruled(sub)+'<i class="sep"><span class="sr"> / </span></i>'+provBadge(micro==='router'&&!s.logits?'Schematic profile':prov))

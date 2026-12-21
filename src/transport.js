@@ -363,8 +363,7 @@ function layoutInspector(){
   html('#cells',many(Math.min(1024,source.experts),i=>'<button data-id="'+i+'" aria-label="Expert '+i+'"></button>').join(''))
   $('#layers').style.gridTemplateColumns='repeat('+source.layers.length+',1fr)'
   html('#layers',source.layers.map((k,l)=>'<button style="color:'+(attnLayer(l)?'#f2a6c8':'#e4e0d8')+'" data-layer="'+l+'" title="L'+pad(l+1)+' · '+esc(k)+'"><i></i></button>').join(''))
-  const count=k=>source.layers.filter(x=>x===k||x.split('+').includes(k)).length
-  txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':ds()?count('KVS')+' KV  ·  '+count('IDX')+' IDX  ·  '+count('ENG')+' ENG':source.layers.length+' layers')
+  txt('#lastLayer',source.layers.length);txt('#types',qwen()?'30 GDN  ·  10 QSA':ds()?arch().kv.length+' KV  ·  '+arch().indexLayers.length+' IDX  ·  '+arch().engram.length+' ENG':source.layers.length+' layers')
 }
 function highlight(){
   const l=indexLayer(),e=hoverExpert>=0?hoverExpert:scopeState?.type==='match'?scopeState.id??-1:scopeState?.type==='bio'?scopeState.meta.e:focusId()
@@ -384,6 +383,7 @@ function inspector(){
   $('#truth').className='badge '+(live&&!sim&&transport!=='Offline'?'live':sim?'':'file')
   // A full-microscope capture's speed is the instrumented tensor-dump rate, never the engine's decode speed: say so.
   const inst=activePreset==='microscope'||activePreset==='deepseek'||activePreset==='deepseek4'||/microscope/i.test(source.scope||''),rl=$('#rateLabel')
+  $('.tele').classList.toggle('greedy',!film&&!fourUp&&inst&&!t.parents&&s.acceptedLen===1&&s.draftKV===0)
   if(rl){rl.textContent=inst?'Capture tok/s':'Tok/s';rl.title=inst?ds()?'Instrumented full-tensor dump rate across all 40 layers, not DeepSeek-V4.1-Flash decode speed':'Instrumented 40-layer tensor dump rate (uninstrumented engine runs 182.6 tok/s K=1, 308 tok/s M-007, 6,465 tok/s Batch 100)':'Committed decode tokens per second'}
   txt('#rate',fmt(s.tokS,1));txt('#al',fmt(s.acceptedLen));txt('#round',fmt(s.roundMs,1))
   txt('#kv',s.draftKV===undefined?'—':s.draftKV+' B')

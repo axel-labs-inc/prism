@@ -41,7 +41,7 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     const req=(query.get('trace')||(model.startsWith('deepseek')?'deepseek':'microscope')).toLowerCase()
     if(!await window.__loadPreset(req,true))return
     if(inRun()){
-      if(+query.get('view')||['layer','micro','map','compare','expert','lens','engram','channel','lookup','tour'].some(k=>query.has(k))){
+      if(+query.get('view')||['layer','micro','map','compare','expert','lens','engram','channel','lookup','tour','hc'].some(k=>query.has(k))){
         await inspectLayers()
         if(inRun())return
       }else{
@@ -56,6 +56,12 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     if(Number.isInteger(layerNo)&&layerNo>=1&&layerNo<=source.layers.length)setLayer(layerNo-1)
     if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1)
     if(['router','state','expert'].includes(which))dive(which)
+    const hc=query.get('hc')?.match(/^(read|write|mix)([1-4])(?:,([1-4]))?$/)
+    if(ds()&&hc&&(hc[1]==='mix')===!!hc[3]){
+      pause();changeView(1)
+      const i=+hc[2]-1
+      inspectPoint({read:'hcPre',mix:'mixer',write:'hcPost'}[hc[1]],hc[3]?i*4+(+hc[3]-1):i)
+    }
     const tile=query.get('tile')
     if(which==='expert'&&['gate','up','down'].includes(tile)){pause();inspectPoint(tile,-1)}
     if(query.get('map')==='1')inspectPoint('journey',layer)

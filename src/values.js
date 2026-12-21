@@ -101,7 +101,7 @@ function nearestPoint(x,y){
       desc:'This height summarizes values '+(4*row)+'–'+(4*row+3)+' against keys '+(4*col)+'–'+(4*col+3)+'.',
       metric,pooled:!a.block&&!poolStateInMotion(a)}
   }
-  return {p,i,point:kind,title:coordName(kind,i),dims:kind==='channels'?expName(rank)+' · SiLU(gate) × up':'512 selected groups',
+  return {p,i,point:kind,title:coordName(kind,i),dims:kind==='channels'?expName(rank)+' · SiLU(gate) × up':'512 index slots',
     desc:kind==='channels'?'A signed feature contributes to the down projection.':'A budget slot holds a group of keys and values.',
     metric:(a.measured?provenance(true):a.values?'Worked example':'No score')+(a.values?' · '+signed(a.values[i]):'')}
 }

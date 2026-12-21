@@ -50,10 +50,23 @@
 #axes input{font:400 13px var(--mono);border:none;width:68px;padding:8px;background:#252422;border-radius:8px;color:var(--text)}
 #axes button{margin-left:auto}
 #further{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
-#further button{display:flex;align-items:center;gap:4px;color:var(--green);padding:8px 10px}
+#further button{display:flex;align-items:center;gap:4px;color:var(--body);padding:8px 10px}
 #further button:hover,#follow:hover,#pace:hover,#return:hover{color:white;background-color:rgba(243,240,234,.13)}
-#further .g{width:13px;height:13px}
-.studying :is(#gl,#options,#overlay,#labels,#tip,#heading,#legend){display:none!important}
+#further .g{width:13px;height:13px;transition:transform .38s var(--spring)}
+#further button:hover .g{transform:translateX(2px)}
+.studying #gl{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  #gl{transition:opacity 260ms var(--out)}
+  .studying #gl{transition:opacity 240ms var(--out)}
+  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]):not([hidden]){animation:tourIn 250ms 85ms var(--out) backwards}
+  @media(min-width:941px){
+    #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer])[hidden]{pointer-events:none;opacity:0;transition:opacity 210ms 55ms var(--out),display 265ms allow-discrete}
+    #stage:not(.studying):has(#hcMore:not([hidden])) :is(#labels,#overlay,#heading){animation:hcReturn 180ms 95ms var(--out) backwards}
+    @keyframes hcReturn{from{opacity:0}}
+  }
+}
+.hcLandmark{position:fixed;z-index:5;left:-28px;top:-28px;width:56px;height:56px;border-radius:6px;pointer-events:none;background:#f3f0ea0b;box-shadow:inset 0 0 0 1px var(--text),0 0 10px #f3f0ea22}
+.studying :is(#options,#overlay,#labels,#tip,#heading,#legend){display:none!important}
 #heading{background:radial-gradient(ellipse at 30% 37%,#0a0a0a96,transparent 70%);text-shadow:0 1px 7px #0a0a0a}
 @media(min-width:941px) and (max-width:1160px){.rail .mini,#export b{display:none}#field{gap:1%}}
 @media(max-width:940px){
@@ -114,11 +127,11 @@
 .prov{display:inline-flex;align-items:center;gap:7px;font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text);vertical-align:.1em;white-space:nowrap}
 .prov:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text);flex:none}
 .prov[data-kind=real]{color:var(--green)}.prov[data-kind=real]:before{background:var(--green);box-shadow:0 0 0 3px rgba(159,210,122,.16)}
-.prov[data-kind=example]{color:var(--pink)}.prov[data-kind=example]:before{background:none;box-shadow:inset 0 0 0 1.25px var(--pink)}
+.prov[data-kind=example]{color:var(--soft)}.prov[data-kind=example]:before{background:none;box-shadow:inset 0 0 0 1.25px currentColor}
 #proven{display:inline-flex;align-items:center;gap:7px;padding:6px 10px 6px 9px;border-radius:9px;background:var(--well);color:var(--text)}
 #proven:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text);flex:none}
 #proven[data-kind=real]{color:var(--green)}#proven[data-kind=real]:before{background:var(--green);box-shadow:0 0 0 3px rgba(159,210,122,.16)}
-#proven[data-kind=example]{color:var(--pink)}#proven[data-kind=example]:before{background:none;box-shadow:inset 0 0 0 1.25px var(--pink)}
+#proven[data-kind=example]{color:var(--soft)}#proven[data-kind=example]:before{background:none;box-shadow:inset 0 0 0 1.25px currentColor}
 #tip .cue{display:flex;align-items:center;gap:6px;margin-top:10px;font:500 10px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:var(--soft)}
 #tip .cue:before{content:"";width:5px;height:5px;border-radius:1px;background:var(--text);opacity:.6}
 
@@ -170,13 +183,14 @@
 #beams .halo{filter:blur(2.5px)}
 #beams circle{fill:var(--pink)}
 #beams .origin{fill:var(--text)}
-#beams .hit{stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:help}
+#beams .hit{stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
 #beams .off{stroke-dasharray:2 4}
 #beamBar{position:absolute;left:18px;right:18px;display:flex;align-items:center;gap:12px;pointer-events:none;z-index:2}
 #beamBar small{letter-spacing:.1em;white-space:nowrap}
 #beamNote{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #beamNote b{font-weight:400;text-transform:none;letter-spacing:0;color:var(--text)}
-#beamLabel{color:var(--pink)}
+#beamLabel{color:var(--pink);font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:auto}
+#beamLabel:hover{color:var(--text)}
 #promptToggle{pointer-events:auto;margin-left:auto;font:500 11px/1.4 var(--sans);padding:4px 10px;border-radius:8px;background:var(--glass-strong);box-shadow:var(--shadow-sm);color:var(--body);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 #promptToggle[aria-pressed=true]{color:var(--text)}
 #beamTip{position:absolute;z-index:6;width:270px;translate:-50% calc(-100% - 14px);padding:12px 14px 13px;border-radius:16px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-lg);font-size:13px;line-height:1.38;pointer-events:none;animation:lift 220ms var(--out)}
@@ -197,9 +211,10 @@
 #tour.swap :is(#tourTitle,#tourBody,#tourFacts){animation:tourIn 280ms var(--out)}
 @keyframes tourIn{from{opacity:0;transform:translateY(6px)}}
 #tourStep{color:var(--soft)}
-#tourDots{display:flex;gap:6px}
-#tourDots i{width:6px;height:6px;border-radius:50%;background:rgba(243,240,234,.22);cursor:pointer;transition:background-color 220ms var(--out),transform 420ms var(--spring)}
-#tourDots i[aria-current=true]{background:var(--text);transform:scale(1.25)}
+#tourDots{display:flex;gap:0}
+#tourDots button{width:16px;height:28px;display:grid;place-items:center}
+#tourDots button:before{content:"";width:6px;height:6px;border-radius:50%;background:rgba(243,240,234,.22);cursor:pointer;transition:background-color 220ms var(--out),transform 420ms var(--spring)}
+#tourDots button[aria-current=true]:before{background:var(--text);transform:scale(1.25)}
 #tourTitle{margin:10px 0 6px;font-size:22px;line-height:1.25;letter-spacing:-.03em}
 #tourBody{color:var(--body);font-size:14px;line-height:1.5;height:4.5em;overflow:auto;overscroll-behavior:contain}
 #tourFacts{margin-top:12px;display:grid;grid-template:14px 20px / repeat(2,minmax(0,1fr));grid-auto-flow:column;gap:3px 12px}
@@ -213,7 +228,7 @@
 @media(max-height:380px) and (max-width:940px){#tour:not([hidden]){left:auto;width:min(100vw - 20px,350px);max-height:calc(100dvh - 20px);overflow:auto}}
 @media(max-width:360px){#tourTitle{font-size:20px}#tourFacts span{font-size:12px}#tourBody{font-size:13px}}
 #tour .row:last-child{margin-top:14px;justify-content:flex-end;gap:6px}
-#tourSkip{padding:8px 12px;font:500 13px/1.2 var(--sans);color:var(--body)}
+#tourBack,#tourSkip{padding:8px 9px;font:500 13px/1.2 var(--sans);color:var(--body)}
 .bone{padding:8px 18px;border-radius:11px;background:var(--bone);color:var(--ink);font:500 13px/1.2 var(--sans);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(0,0,0,.4),0 10px 22px -10px rgba(0,0,0,.85)}
 .bone:hover{background-color:#fffdf8;color:var(--ink);transform:translateY(-1px)}
 @media(max-width:940px){
@@ -461,3 +476,130 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
   .run .tele{gap:6px}
   .run #truth{font-size:8.5px;letter-spacing:0;padding-inline:4px}
 }
+
+/* One operation at a time. Stage changes keep the plot and readout anchored. */
+#scope[data-view=part] #axes{gap:3px;background:var(--well);border-radius:12px;padding:3px}
+#scope[data-view=part] #axes button{flex:1;margin:0;background:transparent;padding:10px 6px}
+#scope[data-view=part] #axes button[aria-pressed=true]{background:var(--well-3);box-shadow:inset 0 1px var(--lip)}
+#scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer],[data-view=attention],[data-view=prediction]) #map.keyFocus:focus-visible{outline:1px solid #f3f0ea85;border-radius:14px}
+#scope[data-view=part] #map{cursor:default}
+#scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #calc span{padding:0;text-indent:0}
+@media(max-width:940px){
+  #stage.studying:has(#scope[data-view=attention]){height:946px}
+  #scope[data-view=attention] #maparea{height:500px;flex:none}
+  #scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #further button{padding:9px;font-size:12px}
+  #scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #maparea{height:44%}
+  #scope[data-view=mixer] #maparea{height:49%}
+}
+@media(max-width:520px){
+  .tele .metric:has(#al),.tele .metric:has(#round){display:none}
+}
+@media(max-width:360px){
+  .tele .metric:has(#rate){display:none}
+}
+
+@media(max-width:940px){
+  #stage.studying:has(#scope[data-view=engram]){height:812px}
+  #scope[data-view=engram] #maparea{height:360px;flex:none}
+  #scope #field>#tour{position:relative;inset:auto;flex:none;width:auto;margin:8px -10px 16px;max-height:none}
+  #stage.studying:has(#field>#tour):not(:has(#hcMore:not([hidden]))){height:1030px}
+  #stage.studying:has(#field>#tour) #maparea{height:clamp(250px,100svh - 526px,370px);flex:none}
+  #stage.studying:has(#field>#tour) #scope[data-view=engram] #maparea{min-height:340px}
+  #field>#tour #tourBody{height:auto;min-height:4.5em}
+  #field>#tour #tourNext,#field>#tour #tourSkip{min-height:38px}
+}
+
+/* Two paths share the same four residuals and reunite at the write. */
+#hcDiagram{width:min(100%,320px);margin:14px 0 0}
+#hcDiagram svg{width:100%;display:block;color:var(--soft);font:500 13px var(--sans);text-anchor:middle}
+#hcDiagram g{transition:color 320ms var(--out)}
+#hcDiagram :is(path,circle){fill:none;stroke:currentColor;stroke-opacity:.55;stroke-width:1.25}
+#hcDiagram text{fill:currentColor}
+#hcDiagram[data-path=read] .read,#hcDiagram[data-path=mix] .mix,#hcDiagram[data-path=write] .write{color:var(--green)}
+#scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #axes{margin:10px 0}
+#scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #axes input{width:48px}
+.tele.greedy .metric:has(#al,#kv){display:none}
+#weights,.weight{min-width:0}
+.weight{grid-template-columns:30px minmax(0,1fr) minmax(48px,max-content)}
+#tourBack{color:var(--text);background:var(--well)}
+#tourNext:disabled{opacity:.6;cursor:default}
+#tour #tourBody{height:auto;min-height:4.5em}
+@media(max-width:940px){
+  #bank{grid-template-columns:minmax(0,1fr) minmax(126px,1fr);gap:14px}
+  #inspect{width:100%;min-width:0}
+  body:not(.film,.cinema) #stage:not(.studying):has(#microbar:not(:empty)){min-height:448px}
+  .studying .tele :is(.metric,#toggle){display:none}
+  #stage.studying #scope{top:55px}
+  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #readout{display:flex;flex-direction:column}
+  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #readout>*{flex:none}
+  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) :is(#why,#calc,#axes){order:1}
+  #hcDiagram{margin:6px 0 0;width:min(270px,100%)}
+  #hcDiagram~#further{margin-top:8px}
+  #scope:has(#hcDiagram:not([hidden])) #maparea{height:41%}
+  #scope #field>#tour{padding:12px 16px}
+  #field>#tour #tourTitle{margin-top:4px}
+  #field>#tour #tourFacts,#field>#tour .row:last-child{margin-top:8px}
+  #field>#tour #tourBody{min-height:0}
+  #tour :is(#tourSkip,#tourBack,#tourNext){min-height:38px}
+  #stage.studying:has(#field>#tour) #maparea{height:clamp(210px,100svh - 488px,370px)}
+}
+@media(max-width:360px){
+  #tourToken{display:none}
+  #tour .row:last-child{justify-content:space-between}
+  #tourDots button{width:14px}
+}
+@media(max-height:680px) and (max-width:940px){
+  #stage.studying:has(#field>#tour) #maparea{height:clamp(183px,100svh - 436px,235px)}
+  #stage.studying:has(#field>#tour) .tele{display:none}
+  #stage.studying:has(#field>#tour) #scope{top:6px}
+  #scope #field>#tour{padding:8px 14px;margin-top:0}
+  #field>#tour #tourTitle{font-size:18px;margin:0 0 4px}
+  #field>#tour #tourBody{font-size:13px;line-height:1.35}
+}
+
+#hcMore{margin-top:15px;color:var(--body)}
+#hcMore summary{font-size:13px;color:var(--soft);cursor:pointer;width:fit-content}
+#hcMore summary:hover{color:var(--text)}
+#hcMore[open]{padding-bottom:10px}
+#hcMore[open] summary{color:var(--text)}
+#scope:has(#hcMore:not([hidden])) #readout{align-self:center}
+#scope:has(#hcMore:not([hidden])) #quantity{font-size:clamp(24px,2.22vw,38px)}
+#scope:has(#hcMore:not([hidden])) #calc b{white-space:normal}
+@media(min-width:941px) and (max-height:800px){
+  #scope:has(#hcMore:not([hidden])) #readout{padding-block:2px}
+  #scope:has(#hcMore:not([hidden])) #why{font-size:14px;line-height:1.38;margin:8px 0}
+  #scope:has(#hcMore:not([hidden])) #further{margin-top:6px}
+  #scope:has(#hcMore:not([hidden])) #further button{font-size:12px;padding-inline:6px}
+  #hcMore{margin-top:10px}
+  #hcDiagram{margin:4px 0;width:min(100%,268px)}
+}
+@media(max-width:940px){
+  #scope:has(#hcMore:not([hidden])) #hcMore{order:2}
+  #scope:has(#hcMore:not([hidden])):has(#field>#tour:not([hidden])) #why{display:none}
+  #stage.studying:has(#hcMore:not([hidden])){height:auto;min-height:0;display:flow-root}
+  #stage.studying:has(#hcMore:not([hidden])) #scope{position:relative;inset:auto;margin:55px 20px 18px}
+  #scope:has(#hcMore:not([hidden])) #readout{flex:none;overflow:visible}
+  #stage.studying #scope:has(#hcMore:not([hidden])) #maparea{height:clamp(252px,37svh,365px);flex:none}
+  #scope:has(#hcMore:not([hidden])) #further button{padding-inline:7px}
+  #scope:has(#hcMore:not([hidden])) #proven{font-size:9px;letter-spacing:.06em;white-space:nowrap}
+  #scope:has(#hcMore:not([hidden])) #return{padding-right:3px;font-size:12px}
+}
+@media(max-width:940px) and (max-height:680px){
+  #stage.studying:has(#field>#tour) #scope:has(#hcMore:not([hidden])){margin-top:3px}
+  #stage.studying:has(#field>#tour) #scope:has(#hcMore:not([hidden])) #maparea{height:clamp(181px,100svh - 427px,245px)}
+  #scope #field>#tour #tourToken{font-size:10px}
+  #scope #field>#tour{padding:8px 12px}
+  #field>#tour #tourStep{font-size:9px}
+}
+
+@media(min-width:941px) and (max-width:1160px){
+  #tour{padding:16px 17px 14px}
+  #tourSkip,#tourBack{padding-inline:4px}
+  #tour .row:last-child{gap:3px}
+  #tourNext{padding-inline:12px;min-width:54px}
+  #tourToken{font-size:11px}
+}
+#hcMore summary{list-style:none;display:flex;gap:6px;align-items:center}
+#hcMore summary::-webkit-details-marker{display:none}
+#hcMore summary:before{content:"";height:6px;width:6px;transform:rotate(-45deg);box-shadow:inset -1.5px -1.5px currentColor;transition:transform 240ms var(--out)}
+#hcMore[open] summary:before{transform:rotate(45deg)}

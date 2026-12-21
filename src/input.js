@@ -1,6 +1,8 @@
 function rebuild(){
+  if(hcFocus&&(layer!==hcFocus.layer||source!==hcFocus.source||view!==1||micro||scopeState))hcFocus=null
+  if(tour)placeTour()
   if(tour&&(tour.row!==selected()||tour.layer!==layer||tour.head!==head||tour.other!==compare?.b||tour.playing!==playing))renderTourCard()
-  if(scopeState){heading();inspector();drawScope();specEmpty();changed=false;return}
+  if(scopeState){returnMarks=null;heading();inspector();drawScope();specEmpty();changed=false;return}
   fieldPoints=[]
   for(const b of [bodyGlass,trim,etch,glass,lines,dots])b.reset()
   if(micro==='expert'&&view===1)chosen=route()[rank]??-1
@@ -13,8 +15,13 @@ function rebuild(){
     if(pt){const coords=project(pt.p);hoverHit=nearestPoint(...coords)??null}
     else clearTip()
   }else if(hoverHit){
-    const match=picks.find(m=>hoverHit.node!==undefined?m.userData.node===hoverHit.node:m.userData.rank!==undefined?m.userData.rank===hoverHit.rank:m.userData.title===hoverHit.title)
+    const match=picks.find(({userData:d})=>{
+      if(hoverHit.node!==undefined)return d.node===hoverHit.node
+      if(hoverHit.rank!==undefined)return d.rank===hoverHit.rank
+      return d.title===hoverHit.title&&d.slot===hoverHit.slot&&d.id===hoverHit.id
+    })
     if(match){hoverHit={...match.userData,p:hoverHit.p};if(hoverHit.rank!==undefined)hoverExpert=hoverHit.id??-1}
+    else clearTip()
   }
   if(inRun())runHeading();else{heading();inspector();specEmpty()}
   // The frame insets depend on view, microscope and model; reframe only when one of them changes, never on hover.
@@ -29,6 +36,7 @@ function paint(t){
   if(redraw||film||orbitCap)drawText()
   uniforms.phase.value=t*.42%1
   animatePulses(t);stageFrame();renderer.render(scene,cam);redraw=false
+  if(returnMarks){unfoldHC(returnMarks,true);returnMarks=null}
 }
 function frame(ms){
   requestAnimationFrame(frame)
@@ -91,6 +99,7 @@ function dive(kind,i=0){
   grow(2)
 }
 function back(){
+  if(tour&&scopeStack.length&&scopeState)return scopeBack()
   if(tour)return endTour()
   if(verifyOpen)return toggleVerify(false)
   if(scopeState)return scopeBack()
@@ -108,7 +117,9 @@ function enter(h){
     if(h)return inspectLayers(()=>openHit({...h,fromRun:true}))
     return
   }
-  if(h&&h.l===undefined&&(!h.kind||micro)){
+  // Hold the exact frame being inspected. The dock can resume playback in the detail view.
+  if(h&&h.l===undefined&&(!h.kind||micro||h.id!==undefined&&h.kind==='router')){
+    if(playing)pause()
     if(h.node!==undefined&&view===0){changeView(2);return}
     openHit(h);return
   }
@@ -125,7 +136,9 @@ function cueFor(h){
   if(h.verify)return verifyOpen?'Click to fold':'Click to expand'
   if(h.stage)return h.lane!=null?'Click to pause and inspect':''
   if(inRun())return 'Inspect in the separate 1 GPU recording'
-  if(t==='LM head')return selected()?.logitLens?'Click to open the logit lens':'Click to read the residual'
+  if(t==='LM head'||t==='Cert-LM')return selected()?.logitLens?'Open the final logit lens':'Inspect the output head'
+  if(t==='Output token')return 'Inspect this prediction'
+  if(h.kind==='router'&&h.id!==undefined)return 'Inspect E'+pad(h.id,3)
   if(h.pooled)return 'Click to inspect all 16 cells'
   if(h.point)return 'Click to lock this coordinate'
   if(h.l!==undefined)return view===0?'Click to open Layer X-Ray':'Click to open this layer'
@@ -141,30 +154,35 @@ function cueFor(h){
   if(t==='Input token'||t?.startsWith('Embedding'))return 'Inspect the embedding lookup'
   if(t==='Input vector')return 'Click to read the '+arch().Hn+' inputs'
   if(t==='SiLU(gate) ⊙ up')return 'Click to read '+arch().Mn+' channels'
-  if(t==='Stream mixer'||t==='HC write'||/^HC stream/.test(t))return ds()?'Click to read the Sinkhorn mixer':'Click to read the mixer'
-  if(/Cert-LM|Output token/.test(t))return 'Click to read the residual'
-  if(/Recurrent state|Decay|Write gate|Readout/.test(t))return 'Click to open the state microscope'
-  if(/Indexer|Selected KV|Context groups/.test(t))return 'Click to read the selected groups'
-  if(/Router/.test(t))return 'Click to read the router'
-  if(view===3&&ds()&&h.tier!==undefined)return ['Open Engram lookups','Inspect routed experts','Open the shared KV source'][h.tier]
+  if(/^Gated stream/.test(t))return 'Inspect the gated mean from S'+(h.slot+1)
+  if(t==='Stream mixer')return ds()&&hcTap()?'Inspect this feed-forward mix':'Inspect this mixer cell'
+  if(t==='HC write')return 'Inspect the write to S'+(h.slot+1)
+  if(/^HC stream/.test(t))return 'Inspect the read from S'+(h.slot+1)
+  if(t==='Recurrent state')return 'Inspect the state matrix'
+  if(t==='Selected KV groups')return 'Inspect the selected slots'
+  if(t==='Attention read'&&slice().attn?.length)return 'Inspect attention by position'
+  if(/Decay|Write gate/.test(t))return 'Inspect this gate'
+  if(t==='Router')return 'Inspect selection scores'
+  if(view===3&&ds()&&h.tier!==undefined)return ['Explore both Engram banks','Inspect the weight budget','Explore the four KV sources'][h.tier]
   if(view===3&&tiers&&h.tier!==undefined)return 'Inspect '+h.title+' residency'
   if(view===3&&!tiers&&!ds()&&h.tier!==undefined)return ['Inspect cold prefill','Inspect retained memory','Inspect warm append'][h.tier]
-  return view===3?'Click to inspect':'Click to read its shape'
+  return 'See how it works'
 }
 function tipContent(h){
   html('#tip','<strong>'+rich(h.title)+(h.kind&&!micro?glyph('out'):'')+'</strong>'+(h.dims?'<small>'+rich(h.dims)+'</small>':'')+'<p>'+rich(h.desc)+'</p>'+(h.metric?'<output>'+rich(h.metric)+'</output>':'')+(cueFor(h)?'<em class="cue">'+esc(cueFor(h))+'</em>':''))
 }
 
 
-const labelParts={input:'Input token',lm:'LM head',embedding:'Embedding',verify:'Verify · DSpark'}
+const labelParts={output:'Output token',input:'Input token',lm:'LM head',embedding:'Embedding',verify:'Verify · DSpark'}
 function rayHit(e){
   if(transition)return
   // Floating labels are redrawn on every token. Resolve them from the stable stage.
   if(view===0&&switches.labels){
-    for(const el of all('.tag.input,.tag.lm,.tag.embedding,.tag.verify')){
+    for(const el of all('.tag.input,.tag.lm,.tag.embedding,.tag.verify,.tag.output')){
       const box=el.getBoundingClientRect()
       if(!box.width||e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom+(el.classList.contains('input')?16:0))continue
-      const part=picks.find(m=>m.userData.title===labelParts[el.classList[1]])
+      const key=el.classList[1],name=!ds()&&key==='lm'?'Cert-LM':!ds()&&key==='embedding'?'Embedding & PLE':labelParts[key]
+      const part=picks.find(m=>m.userData.title===name)
       if(part)return {...part.userData,p:part.position.toArray()}
     }
   }
@@ -175,6 +193,20 @@ function rayHit(e){
   const hits=ray.intersectObjects(picks,false)
   const dist=hit=>Math.abs(project(hit.object.position.toArray())[0]-e.clientX+b.left)
   const gateHits=micro==='router'?hits.filter(hit=>hit.object.userData.kind==='router'&&hit.object.userData.id!==undefined):[]
+  // The group envelope sits over 16 separately inspectable heads.
+  const heads=hits.filter(hit=>hit.object.userData.title?.startsWith('Query head '))
+  const mixes=hits.filter(hit=>hit.object.userData.title==='Stream mixer')
+  if(mixes.length){
+    const gap=hit=>{const [x,y]=project(hit.object.position.toArray());return Math.hypot(x-e.clientX+b.left,y-e.clientY+b.top)}
+    const h=mixes.sort((a,b)=>gap(a)-gap(b))[0]
+    return {...h.object.userData,p:h.point.toArray()}
+  }
+  if(heads.length){
+    const y=e.clientY-b.top
+    const gap=hit=>Math.abs(project(hit.object.position.toArray())[1]-y)
+    const h=heads.sort((a,b)=>gap(a)-gap(b))[0]
+    return {...h.object.userData,p:h.point.toArray()}
+  }
   const h=gateHits.length?gateHits.sort((a,b)=>dist(a)-dist(b))[0]:view===0&&pose!==1?hits.sort((a,b)=>dist(a)-dist(b))[0]:hits[0]
   if(!h)return
   return {...h.object.userData,p:h.point.toArray()}
@@ -227,6 +259,7 @@ function inputs(){
   const pointers=new Map()
   let distance=0
   gl.onpointerdown=e=>{
+    if(hcFocus){hcFocus=null;dirty()}
     clearTip();gl.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
     drag={x:e.clientX,y:e.clientY,moved:false,touchPan:destZoom>1.3&&e.pointerType==='touch'}
   }
@@ -503,7 +536,7 @@ function inputs(){
     else if(k==='g'&&!film)tour?endTour():startTour()
     else if(k==='l'&&rich3d()&&selected()?.logitLens)scopeState?.type==='lens'?dismissScope():inspectPoint('lens',indexLayer())
     else if(k===' ')play()
-    else if(k==='arrowleft'||k==='arrowright'){if(tour&&!scopeState){k==='arrowright'?$('#tourNext').click():tour.i>0&&goStop(tour.i-1)}else moveBy(k==='arrowleft'?-1:1)}
+    else if(k==='arrowleft'||k==='arrowright'){if(tour&&(!scopeState||e.target.closest('#tour'))){k==='arrowright'?$('#tourNext').click():tour.i>0&&goStop(tour.i-1)}else moveBy(k==='arrowleft'?-1:1)}
     else if(k==='r')reset()
     else if(k==='enter'&&view<2&&(!e.target.matches('button')||e.target.hasAttribute('data-layer')))enter(hoverHit)
     else if(k==='i')$('#cinema').click()
