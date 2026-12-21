@@ -23,7 +23,7 @@ function hcAxes(ss){
   if(type==='mixer')return [meta.band==='column'?null:i>>2,meta.band==='row'?null:i%4]
   if(type==='hcPre'||type==='qRead')return [i,meta.to]
   if(type==='hcPost')return [meta.from,i]
-  return [meta.slot,null]
+  return meta.family==='incoming'?[i,null]:[meta.slot,null]
 }
 function followHC(action){
   const ss=scopeState,[from,to]=hcAxes(ss)
@@ -223,11 +223,11 @@ function hcDiagram(type){
 // Carry each projected pick to its diagram coordinate. Reproject on return
 // so a changed selection lands on its own mesh, even after resizing.
 let hcFocus=null
-const hcTitle=(type,i)=>type==='qRead'?'Gated stream '+(i+1):type==='mixer'?'Stream mixer':type==='hcPost'?'HC write':'HC stream '+(i+1)
+const hcTitle=(type,i)=>type==='part'?'Incoming stream '+(i+1):type==='qRead'?'Gated stream '+(i+1):type==='mixer'?'Stream mixer':type==='hcPost'?'HC write':'HC stream '+(i+1)
 function hcMarks(ss){
-  if(!ss||!hcView(ss.type)||!field?.hits||reduced||capture||ss!==renderedScope)return
+  if(!ss||!(hcView(ss.type)||ss.meta.family==='incoming')||!field?.hits||reduced||capture||ss!==renderedScope)return
   const box=$('#map').getBoundingClientRect()
-  return {type:ss.type,focus:ss.meta.band?null:ss.i,marks:field.hits.map(([a,b,c,d,k])=>
+  return {type:ss.type,focus:ss.meta.band?null:ss.i,marks:field.hits.filter(h=>Number.isInteger(h[4])).map(([a,b,c,d,k])=>
     [box.left+(a+c)/2,box.top+(b+d)/2,k,c-a,d-b])}
 }
 function unfoldHC(layout,reverse){
@@ -247,7 +247,8 @@ function unfoldHC(layout,reverse){
     const extent=j=>Math.max(...corners.map(p=>p[j]))-Math.min(...corners.map(p=>p[j]))
     const point=(a,b,w,h,opacity)=>({transform:'translate3d('+a+'px,'+b+'px,0) scale('+w/56+','+h/56+')',opacity})
     const origin=point(u+box.left,v+box.top,extent(0),extent(1),active?1:.28)
-    const target=point(x,y,w-4,type==='mixer'?h-4:h*.78,active?.76:.13)
+    const inset=type==='part'?w*.3:0
+    const target=point(x+inset/2,y,w-4-inset,type==='mixer'?h-4:h*.78,active?.76:.13)
     const frames=reverse?[target,origin]:[origin,target]
     const travel=dot.animate(frames,{duration:480,easing:'cubic-bezier(.22,.85,.22,1)',fill:'forwards'})
     travel.onfinish=()=>{

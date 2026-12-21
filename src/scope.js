@@ -1,6 +1,6 @@
 // The microscope preserves source coordinates. Unknown samples stay empty.
 let scopeState=null,scopeStack=[],renderedScope=null,field=null,heatBounds,draggingMap=false
-const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||['mixer','hcPre','hcPost','qRead','attention'].includes(t)
+const oneBased=t=>['journey','compare','lens','bio','engram'].includes(t)||['mixer','hcPre','hcPost','qRead','part','attention'].includes(t)
 const axis=(label,n,id,start=oneBased(scopeState.type)?1:0)=>{
   return '<label>'+label+'<input type="number" min="'+start+'" max="'+(n-1+start)+'" id="'+id+'"></label>'
 }
@@ -16,18 +16,20 @@ function scopeBack(){
     scopeState=scopeStack.pop()
     if(child.type==='compare'&&scopeState.type==='lookup')endCompare()
     if(child.type==='lens'&&scopeState.type==='prediction')markLayer(child.meta.returnLayer)
-    if(scopeState.type==='part'&&scopeState.meta.tier!==undefined)markLayer(scopeState.meta.layer)
+    if(child.meta.restore!=null)markLayer(child.meta.restore)
     $('#map').focus({preventScroll:true,focusVisible:false})
     alignScope();dirty()
   }
   else if(returnRun&&scopeState.meta.fromRun)resumeStreams()
   else{
-    if(hcView(scopeState.type)&&!scopeState.meta.band&&view===1&&!micro){
+    if((hcView(scopeState.type)||scopeState.meta.family==='incoming')&&!scopeState.meta.band&&view===1&&!micro){
       const {type,i}=scopeState
       hcFocus={title:hcTitle(type,i),slot:i,layer,source}
     }
+    const restore=scopeState.meta.restore
     returnMarks=hcMarks(scopeState)
     dismissScope()
+    if(restore!=null)markLayer(restore)
     gl.focus({preventScroll:true,focusVisible:false})
   }
 }
@@ -47,19 +49,21 @@ function alignScope(){
   if(scopeState.type==='attention'&&!slice().attn?.length){scopeBack();return}
   if(['surface','pages'].includes(scopeState.type)&&!ds()){
     const type=isSparse()?'pages':'surface'
-    if(type!==scopeState.type){scopeState.type=type;scopeState.i=0;scopeState.mag=1}
+    if(type!==scopeState.type){scopeState.type=type;scopeState.i=0;scopeState.mag=1;scopeState.meta={}}
   }
 }
 function inspectPoint(type,i=0,meta={},nested=false){
   if(!nested)scopeStack=[]
   else if(scopeState)scopeStack.push(scopeState)
-  const entering=!scopeState&&hcView(type)&&!tour&&view===1&&!micro
+  const entering=!scopeState&&(hcView(type)||meta.family==='incoming')&&!tour&&view===1&&!micro
   hcFocus=null
   if(!scopeState)all('.hcLandmark').forEach(el=>el.remove())
   clearTip();bioPlay=null
   $('#readout').scrollTop=0
   scopeState={type,i,meta,locked:['receipt','lookup','mixer','hcPre','hcPost','qRead','part','attention','routes','tree'].includes(type),mag:['gate','up','down','input','router'].includes(type)?32:1}
   scopeState.entering=entering
+  // Capture the clicked frame before playback can advance to the next expert.
+  if(['gate','up','down'].includes(type)&&!meta.exampleTile)matrixSample(type,selected())
   // Picks use the native capture coordinates, even when playback shows the pooled sheet.
   if(type==='surface')scopeState.n=statePlane().n
   // A lens or ribbon opened on a layer moves the whole page there, so spine and inspector agree.
@@ -91,8 +95,11 @@ function openHit(h){
   if(t==='Stream mixer')return inspectPoint('mixer',h.slot??0)
   if(t==='HC write')return inspectPoint('hcPost',h.slot)
   if(/^HC stream/.test(t))return inspectPoint('hcPre',h.slot)
-  if(t==='Attention read'&&slice().attn?.length)return inspectPoint('attention')
-  if(view===3&&ds())return inspectPoint('part',1,{title:t,tier:h.tier,layer})
+  if(view===3&&ds()){
+    if(h.tier===0)return openEngram(layer)
+    if(h.tier===1)return inspectPoint('routes',route()[0]??0,{tier:1})
+    return inspectCache()
+  }
   if(view===3&&!tiers)return inspectPoint('receipt',h.tier??0,h)
   if(view===3){
     const plane=stateOf(selected())?.tiers,code='NRG'[h.tier]
@@ -100,12 +107,31 @@ function openHit(h){
     const first=route().find(inTier)??Array.from({length:source.experts},(_,e)=>e).find(inTier)
     inspectPoint('residency',first??0,h);scopeState.locked=true;return
   }
-  if(t==='Router')return inspectPoint('routes',Math.max(0,route()[rank]??0))
-  if(t==='Recurrent state'){const n=statePlane().n;return inspectPoint('surface',n/2*n+n/2,h)}
+  if(t==='Router'||t==='Router share')return inspectPoint('routes',route()[rank]??route()[0]??0)
+  if(['Recurrent state','Decay α','Write gate β','Readout'].includes(t)){
+    const n=statePlane().n
+    return inspectPoint('surface',(n+1)*(n/2),{title:t})
+  }
   if(t==='SiLU(gate) ⊙ up')return inspectPoint('channels',0)
-  if(t==='Selected KV groups')return inspectPoint('pages',0,h)
+  if(t==='Shared KV')return inspectCache()
+  if(/Indexer|indexer|Selected KV groups|Context groups|KV source/.test(t))return inspectPoint('pages',0,{title:t})
   if(/Draft model/.test(t)&&activeTree().parents)return inspectPoint('tree',0)
-  inspectPoint('part',1,{title:t,slot:h.slot,layer})
+  if(/^Incoming stream/.test(t))return inspectPoint('part',h.slot??0,{title:t,layer,family:'incoming'})
+  if(['Expert sum','Shared gate','Shared path','Residual merge'].includes(t))
+    return inspectPoint('part',micro==='expert'?rank:0,{title:t,layer,family:'merge'})
+  if(ds()&&t==='Output projection')return inspectPoint('part',0,{title:t,layer,family:'output'})
+  if(ds()&&!isSparse()&&['Window read','Sliding window','Value sum'].includes(t))
+    return inspectPoint('part',0,{title:t,layer,family:'window'})
+  if((t==='Attention read'||t==='Value sum')&&slice().attn?.length)
+    return inspectPoint('attention',0,{title:t})
+  if(/projection$|Query head|Grouped-query|Value sum|Attention read/.test(t))
+    return inspectPoint('part',h.slot??0,{title:t,layer,family:'heads'})
+}
+function inspectCache(l=arch().kv.filter(k=>k<=layer).at(-1)??arch().kv[0]){
+  if(l==null)return
+  const restore=scopeState?.meta.restore??layer
+  markLayer(l)
+  inspectPoint('pages',0,{title:'Shared KV',restore})
 }
 const stepTitle=()=>showText(selected().text??'#'+selected().token).slice(0,24)
 function ssExperiment(a){
@@ -133,7 +159,7 @@ function matrixSample(type,r){
     }
     const own=tiles.filter(t=>t.owner===owner(r)),pool=own.length?own:tiles
     const example=pool.findLast(t=>t.row.seq<=r.seq)??pool[0]
-    ss.weight={type,layer,rank,rows,example,owners:new Set(tiles.map(t=>t.owner)),sample:!playing&&has(r)?r:null}
+    ss.weight={type,layer,rank,rows,example,owners:new Set(tiles.map(t=>t.owner)),sample:has(r)?r:null}
     return ss.weight.sample
   }
   if(has(r))return r
@@ -160,7 +186,7 @@ function dataField(){
   if(type==='engram')return engramField()
   if(type==='mixer')return mixerField()
   if(hcView(type))return streamField(type)
-  if(type==='part')return lessonField(meta)
+  if(type==='part')return instrumentField(meta)
   if(type==='attention'||type==='prediction')return distributionField(type)
   if(type==='routes'&&s.logits)return {...logitField(),current}
   if(type==='journey'){
@@ -173,9 +199,12 @@ function dataField(){
   if(type==='example')return result('One dot product','A weight multiplies one input feature. Summing those products gives one output before the activation. Change a weight to see its effect in this four-input example.',4,1,i=>scopeState.x[i]*scopeState.w[i],'Worked example',['Input'])
   if(type==='surface'){
     const plane=statePlane()
-    const a=poolStateInMotion(plane)?{...plane,block:true,n:32,values:plane.grid32}:plane
+    const gateView=meta.title==='Decay α'||meta.title==='Write gate β'
+    const a=(gateView&&plane.measured||poolStateInMotion(plane))?{...plane,block:true,n:32,values:plane.grid32}:plane
     const fn=ssExperiment(a)
-    return {...result('Recurrent state',a.block?'Each cell averages a 4 × 4 region of the 128 × 128 state. Playback keeps these regions aligned. Pause on a full sample to inspect individual values.':'Each entry connects one key coordinate to one value coordinate. The write gate scales the mismatch between the proposed value and memory’s prediction.',a.n,a.n,fn,a.measured?status+(a.block?' · 32×32 block-avg':' · 128×128'):'Worked example',a.block?['Value block','Key block']:['Value','Key']),...a}
+    const f={...result('Recurrent state',a.block?'Each cell averages a 4 × 4 region of the 128 × 128 state. Playback keeps these regions aligned. Pause on a full sample to inspect individual values.':'Each entry connects one key coordinate to one value coordinate. The write gate scales the mismatch between the proposed value and memory’s prediction.',a.n,a.n,fn,a.measured?status+(a.block?' · 32×32 block-avg':' · 128×128'):'Worked example',a.block?['Value block','Key block']:['Value','Key']),...a}
+    if(['Decay α','Write gate β','Readout'].includes(meta.title))focusMemory(f,meta.title)
+    return f
   }
   if(type==='channels'){
     const a=channels()
@@ -183,7 +212,11 @@ function dataField(){
     return {...result('SwiGLU channels','The gate controls how much of the up projection reaches the output. Each signed product feeds one column of the down projection.',cw,Math.ceil(M/cw),i=>a.values[i],a.measured?status:'Worked example',['Channel']),...a,count:M}
   }
   if(type==='residual')return result(activePreset&&sourceKind==='file'?'Final residual':'Residual samples','Each bar is one reported sample of the token representation. These 64 values cannot reconstruct the intermediate layers.',8,8,i=>r.vector?.[i],r.vector?status:'Unreported',['Bin'])
-  if(type==='pages')return result('Indexer slots','A slot holds a group score. The 512 slots describe capacity. Without group IDs you cannot map a score to a token or infer how many groups were used.',32,16,i=>s.pages?.[i],s.pages?status:'Budget only',['Slot'])
+  if(type==='pages'){
+    const cache=['Shared KV','KV source'].includes(meta.title)
+    const intro=cache?'This layer writes keys and values for later layers. The grid shows the indexer scores for this source. No cache vectors were recorded.':meta.title==='Context groups'?'The indexer groups four context entries at a time, then scores the groups for selection.':'Each slot holds a group score. The indexer narrows the search before attention weighs individual positions.'
+    return result(meta.title??'Indexer slots',intro+' The 512 slots show capacity. Original group IDs are unavailable.',32,16,i=>s.pages?.[i],s.pages?provenance(true,'scores'):'Budget only',['Slot'])
+  }
   if(type==='residency'||type==='routes'){
     const ids=route(),w=r.weights?.[layer],tier=stateOf(r)?.tiers
     const {cols:side,rows:tall}=arch()
@@ -242,8 +275,14 @@ function canvas2d(el){
   const g=el.getContext('2d');g.scale(s,s)
   return [g,w,h]
 }
+function scopeOrigin(origin){
+  const short=origin.replace(/ (tensor|state) · /,' · ').replace(/ (routes|attention|state|gates) \+ diagram$/,' + diagram').replace('32×32 block-avg','4×4 means')
+  txt('#proven',innerWidth<600?short:origin)
+  $('#proven').dataset.kind=provKind(origin)
+}
 function drawScope(){
   if(!scopeState)return
+  const arrival=renderedScope!==scopeState
   renderedScope=scopeState;field=dataField()
   const f=field,ss=scopeState
   if(f.tile!==ss.tileKey){
@@ -269,25 +308,32 @@ function drawScope(){
     }
     ss.n=f.n
   }
-  if(ss.i>=(f.count??f.width*f.height))ss.i=(f.count??f.width*f.height)-1
   if(ss.i<0)ss.i=f.found?.keys().next().value??0
   if(ss.type==='journey'&&flight&&playing&&!ss.locked)ss.i=Math.floor(ss.i/f.width)*f.width+layer
   ss.i=cap(ss.i,0,(f.count??f.width*f.height)-1)
-  const origin=f.origin
-  txt('#proven',origin)
-  $('#proven').dataset.kind=provKind(origin)
+  scopeOrigin(f.origin)
   const table=ss.type==='lookup'&&source.embeddings
   $('#proven').title=table?[table.checkpoint,table.revision,table.tensor].join(' · '):''
-  $('#scope').dataset.view=f.custom?ss.type:''
-  html('#return',icon('left')+esc(scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(ss.meta.fromRun?'4 Streams':micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
+  const scope=$('#scope')
+  scope.dataset.view=f.custom||['surface','pages'].includes(ss.type)||f.tile?ss.type:''
+  scope.classList.toggle('flowView',ss.type==='part'||hcView(ss.type))
+  scope.classList.toggle('expandable',['part','pages','surface','routes','engram','gate','up','down'].includes(scope.dataset.view))
+  if(arrival&&innerWidth<=940&&!query.has('embed')){
+    // On a long phone page a link can be well below the chart it opens.
+    const top=scope.getBoundingClientRect().top
+    if(top<0||top>innerHeight*.45)window.scrollBy({top:top-12,behavior:'instant'})
+  }
+  const held=f.tile&&f.sample&&f.sample!==selected()&&f.owner!==undefined
+  const crumb=held?(f.owner==='shared'?'Shared expert':'Slot '+(rank+1)+' · E'+pad(f.owner,3)+' held'):undefined
+  html('#return',icon('left')+esc(crumb??scopeStack.at(-1)?.title??(scopeStack.at(-1)?.type==='compare'?'Where routes split':undefined)??(ss.meta.fromRun?'4 Streams':micro?microName():view===1?layerName(layer):['Backbone','','Spec Tree',tiers?'Residency':'Context'][view])))
   ss.title=f.sections?.[ss.i]?.title??f.name
   $('#map').setAttribute('aria-label',f.name+'. Move with arrow keys.'+(f.activate?' Enter to open.':''))
   const axes=$('#axes')
-  const key=[ss.type,f.width,f.height,f.tile?.row0,f.tile?.col0,!!f.custom,!!f.e,f.sections?.map(d=>d.name)].join()
+  const key=[ss.type,f.width,f.height,!!f.pathsMenu,f.tile?.row0,f.tile?.col0,f.labels,!!f.custom,!!f.e,f.sections?.map(d=>d.name)].join()
   if(axes.dataset.key!==key){
     $('#map').style.cursor='';$('#map').title=''
     axes.dataset.key=key
-    axes.innerHTML=f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex',f.tile?.row0)+axis(f.labels[1],f.width,'columnIndex',f.tile?.col0))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
+    axes.innerHTML=f.pathsMenu?'<label>Path<select id="sample">'+many(f.count,i=>'<option value="'+(i+1)+'">'+(i===f.count-1?'Shared':i+1)+'</option>').join('')+'</select></label>':f.sections?f.sections.map((d,k)=>'<button data-turn="'+k+'">'+esc(d.name)+'</button>').join(''):(f.labels.length===1?axis(f.labels[0],f.count??f.width*f.height,'sample'):axis(f.labels[0],f.height,'rowIndex',f.tile?.row0)+axis(f.labels[1],f.width,'columnIndex',f.tile?.col0))+(f.custom||f.tile?'':'<button id="magnify" title="Cycle magnification">1×</button>')
     if(ss.type==='engram'&&f.e)axes.insertAdjacentHTML('beforeend','<label>Stream<select id="engramStream"><option value="">All</option>'+[1,2,3,4].map(n=>'<option value="'+(n-1)+'">S'+n+'</option>').join('')+'</select></label>')
   }
   hcDiagram(ss.type)
@@ -298,12 +344,12 @@ function renderSample(){
   const f=field,ss=scopeState,i=ss.i,v=f.get(i),kind=ss.type
   const row=Math.floor(i/f.width),col=i%f.width
   const r=selected(),j=route().indexOf(i)
-  const setIndex=(sel,n)=>{const e=$(sel);if(e&&document.activeElement!==e)e.value=n}
+  const setIndex=(sel,n)=>{const e=$(sel);if(e&&(e.tagName==='SELECT'||document.activeElement!==e))e.value=n}
   const offset=oneBased(kind)?1:0
   const band=ss.meta.band
   setIndex('#sample',i+offset);setIndex('#rowIndex',band==='column'?'':row+(f.tile?.row0??offset));setIndex('#columnIndex',band==='row'?'':col+(f.tile?.col0??offset))
   if($('#magnify'))txt('#magnify',ss.mag+'×')
-  const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
+  const detail=kind==='surface'?'V head '+pad(head+1)+(f.block?innerWidth<600?' · 4 × 4 means':' · 32 × 32 block-avg':''):f.tile?(f.owner===undefined?arch().En+' experts':f.owner==='shared'?'Shared expert':'E'+pad(f.owner,3))+' · '+(ds()?f.owner===undefined?'router':f.owner==='shared'?'shared':'MXFP4':'FP8')+' tile':kind==='channels'||f.ffn?expName(rank):kind==='residual'?'64 bins':f.height+' × '+f.width
   txt('#context',(kind==='tree'||kind==='residual'?stepTitle():f.current)+'  /  '+detail)
   txt('#quantity',f.name)
   let value=signed(v),lines=[],links=[]
@@ -312,6 +358,7 @@ function renderSample(){
   $('#profile').hidden=f.profile===null
   if(kind==='part'||kind==='attention'||kind==='prediction'){
     ({value,lines}=f.read(i,add))
+    if(kind==='part')$('#map').setAttribute('aria-label',ss.title+'. '+value+'. '+lines.join('. ')+'. Use arrow keys to select.')
   }else if(kind==='series'){
     const m=ss.meta,h=f.run[i],probe=compare?.b
     txt('#context',f.current)
@@ -384,8 +431,7 @@ function renderSample(){
     }else lines=[arch().engram.includes(layer)?'No lookup was recorded on this step.':'This layer has no Engram bank.']
     if(f.e)$('#engramStream').value=ss.meta.stream??''
     if(ss.meta.stream!=null&&arch().engram.includes(layer)){
-      txt('#proven',e?'Recorded lookup + diagram':'Architecture')
-      $('#proven').dataset.kind=provKind('Architecture')
+      scopeOrigin(e?'Recorded lookup + diagram':'Architecture')
       const id='S'+(ss.meta.stream+1)
       txt('#quantity','Engram gate · '+id)
       value=id+' + gate × value'
@@ -401,10 +447,11 @@ function renderSample(){
     const k=f.rankOf.get(i),j=f.ids.indexOf(i),o=f.order,{E,K,deep}=arch(),hasNext=K<E
     value='E'+pad(i,3)+' · '+(deep?'score ':'logit ')+f.v[i].toFixed(3)
     lines=['Rank '+(k+1)+' / '+E+'  ·  '+(j>=0?'slot '+(j+1)+(deep?'  ·  gain ':'  ·  share ')+weightLabel(r.weights?.[layer]?.[j]):'excluded'),
-      deep?'Selection score (√softplus + bias)  ·  top-'+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+(hasNext?'  ·  top '+K+' hold '+percent(f.mass[K-1]):''),
+      deep?'√softplus + bias  ·  Top '+K+' sum '+f.topSum.toFixed(3):'Softmax of all '+E+'  '+percent(f.soft(i))+(hasNext?'  ·  top '+K+' hold '+percent(f.mass[K-1]):''),
       hasNext?'Cutoff  #'+K+' '+f.v[o[K-1]].toFixed(3)+'  #'+(K+1)+' '+f.v[o[K]].toFixed(3)+'  gap '+gapText(f.cut):'All '+E+' experts routed']
     if(j<0&&hasNext)lines.push(f.v[o[K-1]]-f.v[i]<f.cut.step/2?'Tied #'+K+' at Q8; the engine’s FP32 logits ranked it out':'Missed the cutoff by '+(f.v[o[K-1]]-f.v[i]).toFixed(3))
     else if(deep)lines.push('Output weights use normalized √softplus × 1.5')
+    if(ss.meta.tier===1)lines.unshift(K+' of '+E+' routed  ·  Residency unreported')
     add('bio','Follow E'+pad(i,3));add('expert','Open expert',j>=0?'':'Outside the selected experts')
     const tile=tileFor('router',undefined)
     add('router','W_router tile',!tile?'No router tile on this step':i<tile.row0||i>=tile.row0+tile.rows?'This expert falls outside the recorded tile':'')
@@ -421,6 +468,7 @@ function renderSample(){
     $('#why').textContent=f.desc+' '+(Number.isFinite(term)?term===0?'This term contributes zero.':term>0?'Here the product is positive, so this term pushes '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' up.':'Here the product is negative, so this term pulls '+(f.type==='down'?'that output coordinate':f.type==='router'?'the expert’s score':'the channel')+' down.':'')
     if(f.type==='router'){add('bio','Follow E'+pad(R,3));add('routes',ds()?'Router scores':'Router logits')}
     else if(f.preview)add('backDiagram','Back to diagram')
+    else if(f.sample!==r&&f.sample)add('channel','Channel '+(f.type==='down'?C:R)+' · step '+f.sample.seq)
     else add('channel','Channel '+(f.type==='down'?C:R))
   }else if(kind==='input'&&f.sample){
     lines=['Input x['+i+']  ·  '+arch().Hn+' coordinates']
@@ -452,8 +500,27 @@ function renderSample(){
       }
       const retained=decay*f.prior[i],corr=write*f.error[row]*f.key[col]
       lines.push('Retain   α × S₀     '+retained.toFixed(6),'Write    β × e × k   '+corr.toFixed(6))
-    }else lines.push('α '+signed(gate('alpha'))+'   β '+signed(gate('beta')))
-    add('head','Next head');if(ss.trial&&!f.measured)add('restore','Reset gates')
+    }else if(!f.focus||f.focus==='Readout')lines.push('α '+signed(gate('alpha'))+'   β '+signed(gate('beta')))
+    if(f.focus){
+      const key=f.focus==='Decay α'?'alpha':f.focus==='Write gate β'?'beta':null
+      if(key){
+        lines[0]='After write  S̄['+row+', '+col+']  '+signed(v)
+        if(f.blocks?.prior){
+          const k=f.block?i:(row>>2)*32+(col>>2)
+          const {prior,kept,change,rounding}=f.blocks
+          lines.push('4×4 mean  ·  prior '+signed(prior[k]),'Retained '+signed(kept[k])+'  ·  change ≈ '+signed(change[k]))
+          if(f.change&&Number.isFinite(rounding))lines.push((Math.abs(change[k])<=rounding?'Within':'Above')+' Q8 rounding  ±'+rounding.toPrecision(3))
+        }
+        value=(key==='alpha'?'α':'β')+'  '+signed(f.measured?gate(key):key==='alpha'?ss.trial?.decay??f.decay:ss.trial?.write??f.beta)
+      }else{
+        lines[0]=(f.block?'Mean  S̄':'State  S')+'['+row+', '+col+']  '+signed(v)
+        value='Readout unreported'
+      }
+      add('stateGrid','State matrix')
+    }
+    const nextHead=(head+1)%32
+    add('head',((slice().head??0)===nextHead&&(slice().surface||slice().surface32)?'Recorded V':'Example V')+pad(nextHead+1))
+    if(ss.trial&&!f.measured)add('restore','Reset gates')
   }else if(kind==='channels'){
     lines=['Channel '+i+'  ·  SiLU(gate) × up']
     if(!f.measured&&Number.isFinite(f.gate?.[i])&&Number.isFinite(f.up?.[i]))lines.push('gate '+f.gate[i].toFixed(4)+'   up '+f.up[i].toFixed(4))
@@ -495,22 +562,19 @@ function renderSample(){
     if(kind!=='input')add('example','Try a dot product')
   }else if(kind==='pages'){
     lines=['Slot '+i+' of 0–511',ds()?'Up to 512 shared KV groups':'4 entries per group']
+    if(ss.meta.title==='Shared KV'&&ss.meta.restore!=null)for(const l of arch().kv)if(l!==layer)add('kvSource'+l,'Source L'+pad(l+1))
     if(slice().attn?.length)add('targets','Attention by position')
   }
   else if(kind==='residual'){lines=['Bin '+i+' of 0–63','Token '+r.token+' · ID '+(r.id??'—')];if(rich3d())add('route','Token route')}
   else lines=['Stream '+(row+1)+' → '+(col+1)]
-  if((hcView(kind)&&!ss.meta.band&&Number.isFinite(v))||(['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series','Across steps')
-  if(f.sample&&playing)add('capture','Inspect sample')
+  if((hcView(kind)&&!ss.meta.band&&Number.isFinite(v))||(['channels','surface'].includes(kind)&&f.measured)||(kind==='residual'&&r.vector)||(kind==='routes'&&f.v))add('series',f.focus?'State history':'Across steps')
+  if(f.sample&&f.sample!==r)add('capture','Go to step '+f.sample.seq)
   if(f.sections){
-    if(kind==='part'){
-      txt('#proven',i===1?f.origin:'Architecture')
-      $('#proven').dataset.kind=provKind(i===1?f.origin:'Architecture')
-    }
     ss.title=f.sections[i].title??f.sections[i].name
     all('#axes [data-turn]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.turn===i)))
   }
   txt('#value',value)
-  $('#value').style.color=kind==='receipt'?reuseSteps[i].color:kind==='lookup'&&i===3?'var(--green)':f.custom?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
+  $('#value').style.color=kind==='receipt'?reuseSteps[i].color:kind==='lookup'&&i===3?'var(--green)':f.custom||f.focus?'var(--text)':Number.isFinite(v)?v<0?'var(--pink)':'var(--green)':'var(--text)'
   if(!f.tile)$('#why').textContent=f.desc
   // A line wraps only at its · separators, so a phrase like “top 8 hold 12.13%” never splits.
   html('#calc',lines.map(l=>'<span>'+(l.includes('  ·  ')?l.split('  ·  ').map(s=>'<b>'+esc(s)+'</b>').join('  ·  '):esc(l))+'</span>').join(''))
@@ -541,13 +605,14 @@ function renderGrid(){
   const [g,w,h]=canvas2d($('#map')),[p,pw,ph]=canvas2d($('#profile'))
   if(field.custom){
     // Custom views lay out their own scene inside a quiet margin and register their own hit regions.
-    const m=hcView(scopeState.type)&&w<420?8:20;field.margin=m;g.save();g.translate(m,m);field.draw(g,w-2*m,h-2*m,field);g.restore()
+    const m=w<420&&(hcView(scopeState.type)||scopeState.type==='part'||field.plan)?8:20;field.margin=m;g.save();g.translate(m,m);field.draw(g,w-2*m,h-2*m,field);g.restore()
     field.hits=field.hits?.map(([a,b,c,d,k])=>[a+m,b+m,c+m,d+m,k])
     heatBounds=null
     if(field.profile&&pw&&ph)field.profile(p,pw,ph)
     return
   }
-  const {width:cols,height:rows,get,name,found,count,tree}=field
+  const {width:cols,height:rows,name,found,count,tree}=field
+  const get=field.change?k=>field.change[k]:field.get
   const {i,mag,type}=scopeState
   const cx=i%cols,cy=Math.floor(i/cols)
   const nx=Math.max(1,Math.ceil(cols/mag)),ny=Math.max(1,Math.ceil(rows/mag))
@@ -566,7 +631,9 @@ function renderGrid(){
   let max=0
   if(found){for(const v of found.values())max=Math.max(max,Math.abs(v))}
   else for(let k=0;k<rows*cols;k++)max=Math.max(max,Math.abs(get(k)??0))
-  const scale=max||1
+  // Reserve signed color for estimates that exceed the uncertainty in both captures.
+  const limit=field.change?field.blocks.rounding:undefined
+  const scale=Math.max(max,limit||0)||1
   const stepX=Math.max(1,Math.ceil(2/xs)),stepY=Math.max(1,Math.ceil(2/ys))
   const journey=type==='journey'
   const dw=Math.max(1,xs*stepX-Math.min(4,xs*.2)),dh=Math.max(1,ys*stepY-Math.min(4,ys*.2))
@@ -574,6 +641,8 @@ function renderGrid(){
     const a=Math.abs(v)/scale
     g.fillStyle=v===undefined?white:v<0||journey&&attnLayer(x)?pink:green
     g.globalAlpha=v===undefined?(x===cx||y===cy?.29:.105):.09+.91*Math.sqrt(a)
+    if(Math.abs(v)<=limit){g.fillStyle=white;g.globalAlpha=.1+.16*a}
+    if(field.readout&&!block&&y!==cy)g.globalAlpha*=.5
     if(field.location){
       const code=field.location(y*cols+x)
       g.fillStyle=({N:white,R:pink,G:green})[code]??white
@@ -612,7 +681,11 @@ function renderGrid(){
     }
     if(found)for(const [k,v] of found)if(k%cols>=x0&&k%cols<x0+nx&&Math.floor(k/cols)>=y0&&Math.floor(k/cols)<y0+ny)mark(k%cols,Math.floor(k/cols),v)
   }
-  if(!block){
+  if(field.readout&&!block){
+    g.strokeStyle=white;g.lineWidth=1
+    g.strokeRect(left-2,Y(cy)-ys*.5-1,width+4,ys+2)
+    junction(g,left+width+9,Y(cy),6,IVORY,'·')
+  }else if(!block){
     g.strokeStyle='#f3f0ea75';g.beginPath();g.moveTo(X(cx),top-5);g.lineTo(X(cx),top+height+5)
     if(!tree&&ny>1){g.moveTo(left-5,Y(cy));g.lineTo(left+width+5,Y(cy))}
     g.stroke()
@@ -627,7 +700,7 @@ function renderGrid(){
   fitText(g,coord,left,top+height+26,width*.5)
   const room=width-Math.min(width*.5,g.measureText(coord).width)-18
   g.textAlign='right';g.fillStyle='#d6d1c7'
-  const legend=field.location?'Disk  /  RAM  /  GPU':field.tile?(g.measureText('1 cell = 1 weight · −  /  +').width*.8<=room?'1 cell = 1 weight · −  /  +':'1 cell = 1 weight'):null
+  const legend=Number.isFinite(limit)?(field.blocks.allWithin?'All within Q8 rounding':'Gray within ±'+limit.toPrecision(3)):field.location?'Disk  /  RAM  /  GPU':field.tile?(g.measureText('1 cell = 1 weight · −  /  +').width*.8<=room?'1 cell = 1 weight · −  /  +':'1 cell = 1 weight'):null
   fitText(g,journey?ds()?'Window  /  KV · indexer':'GDN  /  QSA':legend?legend:found?(found.size?'Sparse samples':'Shape only'):tree?'Parent to child':max?'−  /  +':'Structure',left+width,top+height+26,room)
   // Show a signed cross-section of the selected row (all slots for vectors).
   if(field.profile===null)return
@@ -662,6 +735,14 @@ function scopeControls(){
         g.restore()
       }
       if(k===undefined)return
+      if(k.plane){
+        const ix=cap(Math.floor((x-field.margin-k.x)/k.dx),0,31)
+        const iy=cap(Math.floor((y-field.margin-k.top)/k.dx),0,31)
+        k=iy*32+ix
+      }
+      if(k.section!=null){scopeState.section=k.section;renderSample();return}
+      if(k.attention!=null){if(commit)inspectPoint('attention',k.attention,{},true);return}
+      if(k.action){if(commit)$('#further [data-action="'+k.action+'"]')?.click();return}
       if(k.projection){if(commit)followInput(k.projection);return}
       if(k.stream!==undefined){
         if(commit){scopeState.meta.stream=k.stream;dirty()}
@@ -791,6 +872,9 @@ function scopeControls(){
     if(['compare','lens','routes'].includes(scopeState.type))field.activate?.(scopeState.i)
   }
   $('#axes').onchange=e=>{
+    if(field.pathsMenu&&e.target.id==='sample'){
+      scopeState.i=+e.target.value-1;renderSample();return
+    }
     if(e.target.id==='engramStream'){
       scopeState.meta.stream=e.target.value===''?undefined:+e.target.value
       dirty();return
@@ -813,6 +897,7 @@ function scopeControls(){
     const action=e.target.closest('[data-action]')?.dataset.action
     if(!action||e.target.closest('button')?.disabled)return
     const {type,i}=scopeState
+    if(action==='recordedHead'){scopeState.i=field.recordedIndex;renderSample();return}
     if(action==='recordedTile'){
       const sample=scopeState.weight?.example
       if(sample)inspectPoint(type,-1,{exampleTile:{...sample,layer}},true)
@@ -826,11 +911,26 @@ function scopeControls(){
       seek(k)
       if(action==='capture')return
     }
-    if(hcView(action))followHC(action)
+    if(action.startsWith('port')){
+      const title=['Query','Key','Value','Gates'][+action.slice(4)]+' projection'
+      inspectPoint('part',0,{title,layer,family:'heads'},true)
+    }
+    else if(action==='pathExpert')dive('expert',i)
+    else if(action==='windowNext'){
+      const title={'Sliding window':'Window read','Window read':'Value sum','Value sum':'Output projection'}[field.name]
+      const output=title==='Output projection'
+      inspectPoint('part',output?0:i,{title,layer,family:output?'output':'window'},true)
+    }
+    else if(action==='windowCache'){
+      const l=arch().kv.filter(k=>k<=layer).at(-1)
+      inspectPoint('pages',0,{title:'KV source',restore:layer},true)
+      markLayer(l)
+    }
+    else if(hcView(action))followHC(action)
     else if(action==='sourceStream'){
       const slot=scopeState.type==='qRead'?i:i>>2
-      if(scopeStack.at(-1)?.meta.title==='Incoming stream '+(slot+1))scopeBack()
-      else inspectPoint('part',1,{title:'Incoming stream '+(slot+1),slot,layer},true)
+      if(scopeStack.at(-1)?.meta.family==='incoming'){scopeBack();scopeState.i=slot}
+      else inspectPoint('part',slot,{title:'Incoming stream '+(slot+1),layer,family:'incoming'},true)
     }
     else if(action==='first'){setLayer(0,true)}
     else if(action==='map-route'){inspectPoint('journey',layer,{},true)}
@@ -855,10 +955,7 @@ function scopeControls(){
     else if(action==='open3d'){const l=i;dismissScope();setLayer(l,true)}
     else if(action==='layer3d'){const l=layer;dismissScope();setLayer(l,true)}
     else if(action.startsWith('engram'))openEngram(+action.slice(6))
-    else if(action.startsWith('kvSource')){
-      inspectPoint('pages',0,{},true)
-      markLayer(+action.slice(8))
-    }
+    else if(action.startsWith('kvSource'))inspectCache(+action.slice(8))
     else if(action==='swap'){const a=selected(),k=rows.indexOf(compare.b);if(k>=0){compare={b:a,read:readText(a)};seek(k)}else toast('Pinned step has left the live buffer')}
     else if(action==='endcompare')endCompare()
     else if(action==='jump')field.activate(i)
@@ -880,13 +977,21 @@ function scopeControls(){
       else changeView(1)
     }
     else if(action==='restore'){delete scopeState.trial;dirty()}
-    else if(action==='head'){head=(head+1)%32;drillChoices();dirty()}
+    else if(action==='head'){head=(head+1)%32;delete scopeState.trial;drillChoices();dirty()}
     else if(action==='parent'){scopeState.i=field.tree.parents[i];renderSample()}
     else if(action==='next'){const keys=[...field.found.keys()];scopeState.i=keys[(keys.indexOf(i)+1)%keys.length];renderSample()}
     else if(action==='expert'){const id=type==='bio'?scopeState.meta.e:i,n=route().indexOf(id);if(n>=0)dive('expert',n)}
     else if(action==='route')inspectPoint('journey',layer,{},true)
-    else if(action==='scores')inspectPoint('routes',route()[rank]??route()[0]??0,{},true)
-    else if(action==='stateGrid')inspectPoint('surface',0,{},true)
+    else if(action==='scores')inspectPoint('routes',route()[scopeState.meta.family==='merge'?i:rank]??route()[0]??0,{},true)
+    else if(action==='stateGrid'||action==='decay'||action==='writeGate'){
+      const title=action==='decay'?'Decay α':action==='writeGate'?'Write gate β':'Recurrent state'
+      if(type==='part')head=slice().head??0
+      const section=scopeState.section??16,col=columnSection(scopeState.meta.title?.split(' ')[0])
+      const n=statePlane().n,scale=n/32
+      const cell=((col?16:section)*n+(col?section:16))*scale
+      inspectPoint('surface',type==='surface'?i:cell,{title},true)
+      if(type==='surface')scopeState.n=field.n
+    }
     else if(action==='groups'||action==='targets'){
       const next=action==='groups'?'pages':'attention'
       if(scopeStack.at(-1)?.type===next)scopeBack()

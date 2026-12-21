@@ -103,16 +103,18 @@ function pipeline(){
   const branch=deep||!slice().mixer?[.43,0,0]:mixP
   if(deep)deepFront(streamsX,c,q,label,wire,item,branch)
   else{
+  const read=[(streamsX-6.48)/2,0,0]
   for(let j=0;j<4;j++){
     const p=[streamsX,1.5-j,0]
     slab(p,.34,.42,.99,W,.9,8)
     item(p,.44,.48,1,'Incoming stream '+(j+1),'2,048 channels · 1 of 4','One of four vectors carrying this token’s state. A gated mean of the four streams feeds the '+(q?'attention':'recurrent')+' block.','Token '+selected().token,undefined,j)
-    wire(p,[-6.48,(1.5-j)*1.16,0],c,12,.32,.69,.1,1)
+    wire(p,read,W,6,.31,.52,.04,.21)
   }
   label([streamsX,-1.95,.58],'4 streams',W,-.94)
   const n=q?3:4
   for(let j=0;j<n;j++){
     const y=(.5*(n-1)-j)*4.54/n,p=[-6.48,y,0]
+    wire(read,p,c,6,.06,.09,.04,3)
     slab(p,.39,2/n,1.31,c,.98,12)
     item(p,.49,2/n,1.31,['Query','Key','Value','Gates'][j]+' projection',q?'16 Q · 2 KV heads':'16 QK · 32 V heads',['Queries describe what the token needs to retrieve.','Keys describe how to find the stored information.','Values carry the information returned to the residual.','Gates control how much memory persists and how much is written.'][j],q?'512 groups':j===3?'Write β '+percent(gate('beta')):'128 channels per head')
     wire(p,[-4.2,y*.93,0],c,18,1.8/n,1.06,.08,1.36)

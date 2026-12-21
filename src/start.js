@@ -62,6 +62,14 @@ window.__PRISM_READY=window.__ATLAS_READY=(async()=>{
     if(query.has('step')&&/^\d+$/.test(query.get('step')))seek(+query.get('step')-1,true)
     const slot=Number(query.get('slot'))
     if(['router','state','expert'].includes(which))dive(which,which==='expert'&&Number.isInteger(slot)&&slot>0&&slot<=route().length?slot-1:0)
+    // Resolve a lesson link against the objects in this layer, just like a click.
+    const part=query.get('part')
+    if(part&&view===1&&rich3d()){
+      transition=null;depth=micro?2:1
+      rebuild()
+      const target=picks.find(({userData:h})=>h.title===part&&!h.kind&&h.l===undefined)
+      if(target)enter(target.userData)
+    }
     const hc=query.get('hc')?.match(/^(read|write|mix)([1-4])(?:,([1-4]))?$/)
     if(ds()&&hc&&(hc[1]==='mix')===!!hc[3]){
       pause();changeView(1)

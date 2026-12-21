@@ -22,6 +22,31 @@ function poolStateInMotion(a){
     return s?.surface32&&!s.surface&&(s.head??0)===head
   })
 }
+function meanGrid(v){
+  const g=new Float64Array(1024)
+  for(let i=0;i<v.length;i++)g[(i>>9)*32+((i>>2)&31)]+=v[i]/16
+  return new Float32Array(g)
+}
+// Consecutive captures can have different resolutions. Compare at the
+// common 4 × 4 mean only. The difference includes recording error.
+function memoryBlocks(){
+  const s=slice(),prev=rows[at-1],now=s.surface32??(s.surface&&meanGrid(s.surface))
+  if(!now)return
+  const p=prev&&prev.seq+1===selected().seq&&slice(prev)
+  if(!p||p.head!==s.head||!Number.isFinite(s.alpha))return {now}
+  const prior=p.surface32??(p.surface&&meanGrid(p.surface))
+  if(!prior)return {now}
+  const kept=prior.map(v=>v*s.alpha)
+  // Rounding to Q8 costs at most half a step per value, including
+  // after averaging. The prior's rounding contribution decays too.
+  const scale=r=>{
+    const a=r.slices[layer]
+    return (a.surface32??a.surface)?.scale
+  }
+  const rounding=(scale(selected())+s.alpha*scale(prev))/2
+  const change=now.map((v,i)=>v-kept[i])
+  return {prior,kept,now,change,rounding,allWithin:change.every(v=>Math.abs(v)<=rounding)}
+}
 function statePlane(){
   const r=selected()
   if(waveCache?.r===r&&waveCache.l===layer&&waveCache.h===head)return waveCache
@@ -53,12 +78,7 @@ function statePlane(){
   // One 32 × 32 sheet for every step: the exact 4 × 4 block mean of a 128 × 128 state, so playback never strobes in density.
   if(a.n===32){a.grid32=a.values;a.scale32=a.scale}
   else{
-    const g=new Float32Array(1024);let m=1e-6
-    for(let bi=0;bi<32;bi++)for(let bj=0;bj<32;bj++){
-      let sum=0
-      for(let di=0;di<4;di++)for(let dj=0;dj<4;dj++)sum+=a.values[(bi*4+di)*128+(bj*4+dj)]
-      const v=sum/16;g[bi*32+bj]=v;const av=Math.abs(v);if(av>m)m=av
-    }
+    const g=meanGrid(a.values),m=Math.max(1e-6,...g.map(Math.abs))
     a.grid32=g;a.scale32=observed?1.8/m:1
   }
   return a

@@ -16,6 +16,8 @@ test('the object under the pointer keeps its operation, token and coordinate', {
   const errors = []
   page.on('pageerror',e=>errors.push(e.message))
   const html = readFileSync(new URL('../index.html',import.meta.url),'utf8').replace('window.__PRISM_READY=', `
+    window.layerNumber=()=>layer+1
+    window.sectionPoint=j=>{const [x,y,u,v]=field.hits.find(h=>h[4].section===j),b=$('#map').getBoundingClientRect();return [b.left+(x+u)/2,b.top+(y+v)/2]}
     window.settled=()=>!changed&&scopeState===renderedScope
     window.positionOf=({title,slot})=>{
       if(changed||scopeState)return
@@ -120,16 +122,56 @@ test('the object under the pointer keeps its operation, token and coordinate', {
   assert.match(await text('#value'),/^H\[1, 4\]/)
   await page.setViewportSize({width:1512,height:940})
   await open('trace=deepseek&step=29&layer=10&view=3')
-  for(const [title,action] of [['Neural model','scores'],['Host RAM · Engram','engram1'],['Shared KV cache','kvSource14']]){
+  for(const [title,target,l] of [['Host RAM · Engram','Engram lookup','02'],['Shared KV cache','Shared KV','09'],['Neural model','Router scores','10']]){
     await pick(title)
-    assert.equal(await text('#quantity'),title)
-    await act(action)
-    if(action==='engram1')await act('engram14')
+    assert.equal(await text('#quantity'),target)
+    assert.match(await text('#context'),new RegExp('L'+l+' '))
+    assert.match(await text('#proven'),/Real GPU/)
+    if(l==='02')await act('engram14')
+    if(l==='09')await act('kvSource14')
     await escape()
-    assert.equal(await text('#quantity'),title)
-    assert.match(await text('#context'),/L10 /)
-    await escape()
+    assert.equal(await page.evaluate(()=>window.layerNumber()),10)
+    assert.equal(await page.isHidden('#scope'),true)
   }
+  await open('trace=deepseek&step=29&view=1&layer=15&part=Incoming%20stream%204')
+  await settled()
+  await act('engram14')
+  await act('engram1')
+  await escape()
+  assert.equal(await text('#quantity'),'Incoming stream 4')
+  assert.match(await text('#context'),/L15/)
+  await open('trace=deepseek&step=29&view=1&layer=10&micro=state&part=Sliding%20window')
+  await settled()
+  await page.press('#map','ArrowDown')
+  for(const name of ['Window read','Value sum','Output projection']){
+    await act('windowNext')
+    assert.equal(await text('#quantity'),name)
+  }
+  assert.equal(await text('#value'),'Heads 1–8')
+  await escape()
+  assert.equal(await page.inputValue('#sample'),'2')
+  await open('trace=microscope&step=31&view=1&layer=15')
+  await pick('Incoming stream 2',1)
+  await page.press('#map','ArrowDown')
+  assert.equal(await text('#quantity'),'Incoming stream 3')
+  await act('port1')
+  assert.equal(await text('#quantity'),'Key projection')
+  assert.match(await text('#calc'),/V01.*V02/)
+  await page.press('#map','End')
+  assert.match(await text('#calc'),/V31.*V32/)
+  assert.equal(await text('#proven'),'Architecture')
+  await act('recordedHead')
+  assert.match(await text('#calc'),/V01.*V02/)
+  await escape()
+  assert.equal(await text('#quantity'),'Incoming stream 3')
+  await act('qRead')
+  assert.match(await text('#value'),/^S3/)
+  await escape()
+  await escape()
+  await pick('Residual merge')
+  assert.match(await text('#value'),/E119/)
+  await act('scores')
+  assert.match(await text('#value'),/E119/)
   await open('trace=microscope&step=20&layer=18&view=1')
   await pick('Gated stream 2',1)
   assert.equal(await text('#quantity'),'Gated stream mean')
@@ -141,10 +183,39 @@ test('the object under the pointer keeps its operation, token and coordinate', {
   await act('qRead')
   assert.equal(await text('#value'),'S2  ·  2,048 gates')
   await escape()
+  // A column follows the change across values. Query follows a row across keys.
+  for(const op of ['Value','Query']){
+    await open('trace=microscope&step=41&layer=15&view=1&part='+op+'%20projection')
+    await settled()
+    await page.mouse.click(...await page.evaluate(()=>window.sectionPoint(7)))
+    await act('stateGrid')
+    assert.equal(await page.inputValue('#rowIndex'),op==='Query'?'7':'16')
+    assert.equal(await page.inputValue('#columnIndex'),op==='Query'?'16':'7')
+  }
+  // The same Write chart must distinguish rounding from a resolved change.
+  for(const step of [29,41]){
+    await open('trace=microscope&layer=15&micro=state&step='+step)
+    await pick('Write gate β')
+    await settled()
+    const colored=await page.locator('#map').evaluate(c=>{
+      const {width:w,height:h}=c
+      const data=c.getContext('2d').getImageData(w*.25,h*.25,w*.5,h*.5).data
+      for(let k=0;k<data.length;k+=4)if(data[k+3]>100&&Math.abs(data[k]-data[k+1])>30)return true
+      return false
+    })
+    assert.equal(colored,step===41)
+  }
   await open('trace=microscope&step=29&layer=18&micro=state')
   for(const name of ['Decay α','Write gate β','Readout']){
     await pick(name)
     assert.equal(await text('#quantity'),name)
+    assert.match(await text('#proven'),name==='Readout'?/Real GPU.*128×128/:name==='Decay α'?/Real GPU.*calculated/:/Real GPU.*estimate/)
+    if(name==='Readout')assert.equal(await text('#value'),'Readout unreported')
+    else{
+      assert.match(await text('#value'),name==='Decay α'?/^α /:/^β /)
+      assert.match(await text('#calc'),/Retained .*change ≈/)
+      if(name==='Write gate β')assert.match(await text('#calc'),/Q8 rounding  ±/)
+    }
     await act('stateGrid')
     assert.equal(await text('#quantity'),'Recurrent state')
     await escape()
@@ -152,10 +223,34 @@ test('the object under the pointer keeps its operation, token and coordinate', {
     await escape()
   }
   await open('trace=microscope&step=29&layer=20&micro=state')
+  for(const name of ['Lightning Indexer','Context groups']){
+    await pick(name)
+    assert.match(await text('#proven'),/Real GPU scores/)
+    assert.match(await text('#calc'),/0–511/)
+    await escape()
+  }
   for(const n of [1,8,9,16]){
     await pick('Query head '+n)
     assert.equal(await text('#value'),'KV head '+(n<=8?1:2))
     await escape()
+  }
+  // Slow the transport just enough to make the clicked frame deterministic.
+  for(const [tr,l,step,title] of [['microscope',15,29,'Up'],['deepseek',1,31,'Down']]){
+    await open('trace='+tr+'&step='+step+'&layer='+l+'&micro=expert')
+    await page.click('#pace')
+    await page.click('[data-rate=n1]')
+    await page.keyboard.press('Escape')
+    await page.click('#play')
+    await pick(title+' projection')
+    const ctx=await text('#context'),calc=await text('#calc')
+    const held=ctx.match(/E\d{3}/)?.[0]
+    assert.ok(held)
+    assert.match(calc,/tile sum/)
+    await page.waitForFunction(n=>document.querySelector('#proven').textContent.includes('Held step '+n),step)
+    assert.ok((await text('#return')).includes(held))
+    assert.equal(await text('#context'),ctx)
+    assert.equal(await text('#calc'),calc)
+    assert.equal(await page.getAttribute('#play','aria-pressed'),'true')
   }
   // A routed expert is not evidence that we captured its projection.
   await open('trace=deepseek&step=35&layer=1&micro=expert&slot=3')

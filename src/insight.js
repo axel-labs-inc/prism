@@ -560,7 +560,7 @@ function drawLogits(g,w,h,f){
   ink(g,'L'+pad(layer+1)+' · '+En+' router '+(deep?'scores':'logits'),0,16,{size:13,weight:500})
   ink(g,'Top '+K+' open',w,16,{align:'right',color:GREEN,size:11})
   // The grid keeps the 3D switchboard's shape: 16 × 16 on Qwen4, 16 rows × 24 columns on DeepSeek.
-  const S=Math.min(h-176,w*.46),cs=Math.min(S/gr,(w*.5)/cols),GW=cs*cols,top=36
+  const S=Math.min(Math.max(h-176,Math.min(w*.33,h-130)),w*.46),cs=Math.min(S/gr,(w*.5)/cols),GW=cs*cols,top=36
   for(let e=0;e<E;e++){
     const x=(e%cols)*cs,y=top+Math.floor(e/cols)*cs,sel=ids.includes(e),t=norm(v[e])
     g.fillStyle=sel?GREEN:IVORY;g.globalAlpha=sel?.55+.45*t:.04+.5*t*t
@@ -586,7 +586,7 @@ function drawLogits(g,w,h,f){
     const cy=top+K*rh+9,cut=f.cut.tied?'CUTOFF · #'+K+' AND #'+(K+1)+' TIE AT Q8':'CUTOFF · #'+(K+1)+' MISSED BY '+f.cut.gap.toFixed(3)
     g.font='400 9.5px "IBM Plex Mono",monospace'
     const lw=g.measureText(cut).width
-    g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])
+    if(w-lw-10>rx){g.strokeStyle=GREEN;g.setLineDash([4,3]);g.beginPath();g.moveTo(rx,cy);g.lineTo(w-lw-10,cy);g.stroke();g.setLineDash([])}
     ink(g,cut,w,cy+3.5,{align:'right',size:9.5,color:GREEN})
   }
   // All E, sorted, square-root rank axis like the 3D view.
@@ -661,16 +661,12 @@ function openEngram(l,stream=scopeState?.type==='engram'?scopeState.meta.stream:
   if(!ds())return
   const banks=arch().engram
   if(!banks.includes(l))l=banks[0]
-  // Keep the memory overview on Back, including a jump between banks.
-  if(scopeState?.meta.tier===0||scopeState?.type==='engram'&&scopeStack.at(-1)?.meta.tier===0){
-    const switching=scopeState.type==='engram'
-    inspectPoint('engram',0,{l,stream},true)
-    if(switching)scopeStack.pop()
-    markLayer(l)
-    return
-  }
+  const switching=scopeState?.type==='engram'
+  const restore=switching?scopeState.meta.restore:view===3||scopeState?layer:undefined
+  // Changing banks replaces this lookup, retaining its original parent.
+  inspectPoint('engram',0,{l,stream,restore},!!scopeState)
+  if(switching)scopeStack.pop()
   if(l!==layer)markLayer(l)
-  inspectPoint('engram',0,{l,stream},!!scopeState&&scopeState.type!=='engram')
 }
 function engramField(){
   const l=layer,e=slice().engram,n=Math.max(1,e?.ngrams?.length??0)

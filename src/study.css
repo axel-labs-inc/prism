@@ -58,9 +58,9 @@
 @media(prefers-reduced-motion:no-preference){
   #gl{transition:opacity 260ms var(--out)}
   .studying #gl{transition:opacity 240ms var(--out)}
-  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]):not([hidden]){animation:tourIn 250ms 85ms var(--out) backwards}
+  #scope.flowView:not([hidden]){animation:tourIn 250ms 85ms var(--out) backwards}
   @media(min-width:941px){
-    #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer])[hidden]{pointer-events:none;opacity:0;transition:opacity 210ms 55ms var(--out),display 265ms allow-discrete}
+    #scope.flowView[hidden]{pointer-events:none;opacity:0;transition:opacity 210ms 55ms var(--out),display 265ms allow-discrete}
     #stage:not(.studying):has(#hcMore:not([hidden])) :is(#labels,#overlay,#heading){animation:hcReturn 180ms 95ms var(--out) backwards}
     @keyframes hcReturn{from{opacity:0}}
   }
@@ -479,18 +479,14 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
   .run #truth{font-size:8.5px;letter-spacing:0;padding-inline:4px}
 }
 
-/* One operation at a time. Stage changes keep the plot and readout anchored. */
-#scope[data-view=part] #axes{gap:3px;background:var(--well);border-radius:12px;padding:3px}
-#scope[data-view=part] #axes button{flex:1;margin:0;background:transparent;padding:10px 6px}
-#scope[data-view=part] #axes button[aria-pressed=true]{background:var(--well-3);box-shadow:inset 0 1px var(--lip)}
-#scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer],[data-view=attention],[data-view=prediction]) #map.keyFocus:focus-visible{outline:1px solid #f3f0ea85;border-radius:14px}
-#scope[data-view=part] #map{cursor:default}
-#scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #calc span{padding:0;text-indent:0}
+#scope:is(.flowView,[data-view=attention],[data-view=prediction]) #map.keyFocus:focus-visible{outline:1px solid #f3f0ea85;border-radius:14px}
+#scope[data-view=part] #map{cursor:pointer}
+#scope.flowView #calc span{padding:0;text-indent:0}
 @media(max-width:940px){
   #stage.studying:has(#scope[data-view=attention]){height:946px}
   #scope[data-view=attention] #maparea{height:500px;flex:none}
-  #scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #further button{padding:9px;font-size:12px}
-  #scope:is([data-view=part],[data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #maparea{height:44%}
+  #scope.flowView #further button{padding:9px;font-size:12px}
+  #scope.flowView #maparea{height:44%}
   #scope[data-view=mixer] #maparea{height:49%}
 }
 @media(max-width:520px){
@@ -518,8 +514,8 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 #hcDiagram :is(path,circle){fill:none;stroke:currentColor;stroke-opacity:.55;stroke-width:1.25}
 #hcDiagram text{fill:currentColor}
 #hcDiagram[data-path=read] .read,#hcDiagram[data-path=mix] .mix,#hcDiagram[data-path=write] .write{color:var(--green)}
-#scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #axes{margin:10px 0}
-#scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #axes input{width:48px}
+#scope.flowView #axes{margin:10px 0}
+#scope.flowView #axes input{width:48px}
 .tele.greedy .metric:has(#al,#kv){display:none}
 #weights,.weight{min-width:0}
 .weight{grid-template-columns:30px minmax(0,1fr) minmax(48px,max-content)}
@@ -532,9 +528,9 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
   body:not(.film,.cinema) #stage:not(.studying):has(#microbar:not(:empty)){min-height:448px}
   .studying .tele :is(.metric,#toggle){display:none}
   #stage.studying #scope{top:55px}
-  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #readout{display:flex;flex-direction:column}
-  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) #readout>*{flex:none}
-  #scope:is([data-view=hcPre],[data-view=hcPost],[data-view=qRead],[data-view=mixer]) :is(#why,#calc,#axes){order:1}
+  #scope.flowView #readout{display:flex;flex-direction:column}
+  #scope.flowView #readout>*{flex:none}
+  #scope.flowView :is(#calc,#axes){order:1}
   #hcDiagram{margin:6px 0 0;width:min(270px,100%)}
   #hcDiagram~#further{margin-top:8px}
   #scope:has(#hcDiagram:not([hidden])) #maparea{height:41%}
@@ -605,3 +601,25 @@ body.run #inspect,body.run .tape,body.run .mini,body.run #follow,body.run #beams
 #hcMore summary::-webkit-details-marker{display:none}
 #hcMore summary:before{content:"";height:6px;width:6px;transform:rotate(-45deg);box-shadow:inset -1.5px -1.5px currentColor;transition:transform 240ms var(--out)}
 #hcMore[open] summary:before{transform:rotate(45deg)}
+
+/* Keep measurements and follow-up actions in the same reading order on a phone. */
+@media(max-width:940px){
+  #stage.studying:has(#scope.expandable){
+    height:auto;min-height:735px
+  }
+  #stage.studying #scope.expandable{
+    position:relative;inset:auto;margin:68px 16px 10px
+  }
+  #scope.expandable #maparea{
+    flex:none;height:clamp(275px,34svh,345px)
+  }
+  #scope.expandable #readout{
+    flex:none;overflow:visible;max-height:none
+  }
+  #scope.expandable #proven{font-size:9px;letter-spacing:.04em;max-width:58%}
+}
+@media(min-width:941px) and (max-height:930px){
+  #scope[data-view=routes] #why{margin:10px 0}
+  #scope[data-view=routes] #axes{margin:10px 0}
+  #scope[data-view=routes] #calc{line-height:1.58}
+}

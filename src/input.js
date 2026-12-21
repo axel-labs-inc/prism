@@ -167,8 +167,8 @@ function cueFor(h){
   if(t==='Selected KV groups')return 'Inspect the selected slots'
   if(t==='Attention read'&&slice().attn?.length)return 'Inspect attention by position'
   if(/Decay|Write gate/.test(t))return 'Inspect this gate'
-  if(t==='Router')return 'Inspect selection scores'
-  if(view===3&&ds()&&h.tier!==undefined)return ['Explore both Engram banks','Inspect the weight budget','Explore the four KV sources'][h.tier]
+  if(t==='Router'||t==='Router share')return 'Inspect selection scores'
+  if(view===3&&ds()&&h.tier!==undefined)return ['Open the Engram lookup','Inspect the expert router','Inspect the KV source scores'][h.tier]
   if(view===3&&tiers&&h.tier!==undefined)return 'Inspect '+h.title+' residency'
   if(view===3&&!tiers&&!ds()&&h.tier!==undefined)return ['Inspect cold prefill','Inspect retained memory','Inspect warm append'][h.tier]
   return 'See how it works'

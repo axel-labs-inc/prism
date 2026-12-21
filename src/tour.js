@@ -38,7 +38,7 @@ function weightFacts(){
   const e=route()[0],t=tileFor('gate',e)
   const name=e==null?'—':'E'+pad(e,3)
   // A tile exists only on spotlight steps. Keep a continuous channel readout during playback.
-  if(playing||!t||scopeState?.weight&&!scopeState.weight.sample){
+  if(!t||scopeState?.weight&&!scopeState.weight.sample){
     const v=slice().channels?.[e]
     if(!v)return ['Expert',name,'Peak channel','Unreported']
     let peak=0
